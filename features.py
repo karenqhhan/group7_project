@@ -1,0 +1,227 @@
+"""MVP features around the v2 model (Flask blueprint).
+
+Roadmap features (Feature Identification deck), in build order:
+  1 Student email verification     4 Required hours and rates      7 Project chat box
+  2 Producer credential check      5 Personalized discovery feed   8 Skill endorsements and reviews
+  3 Crew profiles (interests/skills) 6 Crew-call screening         9 Last-minute cancellation fee
+Feature 5 is the v2 model itself (/api/predict in app.py). Verification is a demo stand-in
+(a code shown on screen instead of an email), and screening uses keyword rules, not an LLM.
+Tables are created on first use (features_schema.sql).
+"""
+import os
+import random
+import re
+
+import psycopg2
+from flask import Blueprint, jsonify, request
+
+bp = Blueprint("features", __name__)
+SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "features_schema.sql")
+_ready = False
+
+CANCEL_WINDOW_HOURS = 48     # cancelling within 48 h of call time triggers the fee
+CANCEL_FEE_SHARE = 0.25      # 25% of the posted pay for the shoot
+MIN_FLAT_FEE = 15            # unpaid / low-pay roles: flat fee in dollars
+
+
+def db():
+    global _ready
+    conn = psycopg2.connect(os.getenv("DATABASE_URL"))
+    if not _ready:
+        with conn, conn.cursor() as cur, open(SCHEMA) as f:
+            cur.execute(f.read())
+        _ready = True
+    return conn
+
+
+def query(sql, args=(), one=False, write=False):
+    conn = db()
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute(sql, args)
+            if cur.description is None:
+                return None
+            cols = [c[0] for c in cur.description]
+            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+            return (rows[0] if rows else None) if one else rows
+    finally:
+        conn.close()
+
+
+# ---------------- 1. Student email verification ----------------
+@bp.route("/api/verify/start", methods=["POST"])
+def verify_start():
+    email = (request.get_json(force=True) or {}).get("email", "").strip().lower()
+    if not re.fullmatch(r"[a-z0-9._%+-]+@nyu\.edu", email):
+        return jsonify({"error": "Use your @nyu.edu email."}), 400
+    code = f"{random.randint(0, 999999):06d}"
+    query("INSERT INTO app_users (email, code) VALUES (%s, %s) "
+          "ON CONFLICT (email) DO UPDATE SET code = EXCLUDED.code", (email, code))
+    # Demo stand-in: a real app would email this code. We return it so the demo works.
+    return jsonify({"sent": True, "demo_code": code})
+
+
+@bp.route("/api/verify/confirm", methods=["POST"])
+def verify_confirm():
+    body = request.get_json(force=True) or {}
+    email, code = body.get("email", "").strip().lower(), body.get("code", "").strip()
+    user = query("SELECT * FROM app_users WHERE email = %s", (email,), one=True)
+    if not user or user["code"] != code:
+        return jsonify({"error": "That code doesn't match."}), 400
+    query("UPDATE app_users SET email_verified = TRUE WHERE email = %s", (email,))
+    return jsonify(public_user(email))
+
+
+def public_user(email):
+    u = query("SELECT email, email_verified, producer_verified, production_name, course "
+              "FROM app_users WHERE email = %s", (email,), one=True)
+    return u or {}
+
+
+@bp.route("/api/me")
+def me():
+    return jsonify(public_user(request.args.get("email", "").lower()))
+
+
+# ---------------- 2. Producer credential verification ----------------
+@bp.route("/api/producer/verify", methods=["POST"])
+def producer_verify():
+    body = request.get_json(force=True) or {}
+    email = body.get("email", "").lower()
+    user = public_user(email)
+    if not user.get("email_verified"):
+        return jsonify({"error": "Verify your NYU email first."}), 400
+    production, course = body.get("production_name", "").strip(), body.get("course", "").strip()
+    if len(production) < 3 or not course:
+        return jsonify({"error": "Add your production's name and the course it's for."}), 400
+    # Demo stand-in: real version checks the course roster / faculty sign-off.
+    query("UPDATE app_users SET producer_verified = TRUE, production_name = %s, course = %s "
+          "WHERE email = %s", (production, course, email))
+    return jsonify(public_user(email))
+
+
+# ---------------- 3. Crew profiles: interests and skills ----------------
+@bp.route("/api/profile", methods=["GET", "POST"])
+def profile():
+    if request.method == "GET":
+        email = request.args.get("email", "").lower()
+        return jsonify(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True) or {})
+    body = request.get_json(force=True) or {}
+    email = body.get("email", "").lower()
+    if not public_user(email).get("email_verified"):
+        return jsonify({"error": "Verify your NYU email first."}), 400
+    query("""INSERT INTO crew_profiles (email, display_name, roles_wanted, skills, has_license, portfolio_url,
+                                        min_rate, availability)
+             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+             ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name,
+               roles_wanted = EXCLUDED.roles_wanted, skills = EXCLUDED.skills,
+               has_license = EXCLUDED.has_license, portfolio_url = EXCLUDED.portfolio_url,
+               min_rate = EXCLUDED.min_rate, availability = EXCLUDED.availability""",
+          (email, body.get("display_name", ""), body.get("roles_wanted", ""), body.get("skills", ""),
+           bool(body.get("has_license")), body.get("portfolio_url", ""),
+           float(body.get("min_rate") or 0), body.get("availability", "")))
+    return jsonify(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True))
+
+
+# ---------------- 4 + 6 + 9. Postings: hours/rates, screening, cancellation ----------------
+SCREEN_RULES = [
+    (lambda p: p["pay_per_day"] == 0 and p["hours_per_day"] > 12,
+     "Unpaid and over 12 hours a day: hard to fill. Consider pay, meals or shorter days."),
+    (lambda p: p["hours_per_day"] > 14, "Over 14 hours a day breaks most set-safety guidelines."),
+    (lambda p: len(p["description"].split()) < 8,
+     "Description is very short. Add dates, location and what the role involves."),
+    (lambda p: not re.search(r"\b(\d{1,2}/\d{1,2}|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)",
+                             p["description"].lower()),
+     "No shoot dates found in the description."),
+    (lambda p: re.search(r"\b(exposure|experience only|for credit only)\b", p["description"].lower())
+     and p["pay_per_day"] == 0, "\"Exposure\" as pay reads as a red flag to crew. Be specific about credit, meals, reel."),
+    (lambda p: re.search(r"\b(venmo me|deposit|pay to apply|application fee)\b", p["description"].lower()),
+     "Asks crew to pay: not allowed."),
+]
+
+
+def screen_posting(p):
+    flags = [msg for rule, msg in SCREEN_RULES if rule(p)]
+    return {"status": "needs_changes" if any("not allowed" in f for f in flags) else
+            ("review" if flags else "clear"), "flags": flags}
+
+
+def cancellation_fee(pay_per_day, days):
+    total = pay_per_day * max(days, 1)
+    return round(max(total * CANCEL_FEE_SHARE, MIN_FLAT_FEE), 2)
+
+
+@bp.route("/api/postings", methods=["GET", "POST"])
+def postings():
+    if request.method == "GET":
+        return jsonify(query("SELECT * FROM postings ORDER BY id DESC LIMIT 50"))
+    body = request.get_json(force=True) or {}
+    email = body.get("email", "").lower()
+    if not public_user(email).get("producer_verified"):
+        return jsonify({"error": "Only verified producers can post roles."}), 400
+    p = {
+        "role_text": body.get("Role_Text", ""), "project_text": body.get("Project_Text", ""),
+        "hours_per_day": float(body.get("Daily_Hours") or 0), "days": int(body.get("Days") or 1),
+        "crew_size": int(body.get("Crew_Size") or 0), "pay_per_day": float(body.get("Pay_Per_Day") or 0),
+        "required_hours": float(body.get("Required_Hours") or 0), "description": body.get("Description", ""),
+    }
+    screening = screen_posting(p)
+    row = query("""INSERT INTO postings (producer_email, role_text, project_text, hours_per_day, days, crew_size,
+                                         pay_per_day, required_hours, description, screening_status,
+                                         screening_flags, cancellation_fee)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
+                (email, p["role_text"], p["project_text"], p["hours_per_day"], p["days"], p["crew_size"],
+                 p["pay_per_day"], p["required_hours"], p["description"], screening["status"],
+                 "\n".join(screening["flags"]), cancellation_fee(p["pay_per_day"], p["days"])), one=True)
+    return jsonify(row)
+
+
+@bp.route("/api/postings/<int:pid>/book", methods=["POST"])
+def book(pid):
+    crew_id = (request.get_json(force=True) or {}).get("crew_id")
+    query("INSERT INTO bookings (posting_id, crew_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (pid, crew_id))
+    return jsonify(query("SELECT * FROM bookings WHERE posting_id = %s", (pid,)))
+
+
+@bp.route("/api/postings/<int:pid>/cancel", methods=["POST"])
+def cancel(pid):
+    body = request.get_json(force=True) or {}
+    hours_before = float(body.get("hours_before_call") or 0)
+    posting = query("SELECT * FROM postings WHERE id = %s", (pid,), one=True)
+    if not posting:
+        return jsonify({"error": "No such posting"}), 404
+    fee = posting["cancellation_fee"] if hours_before < CANCEL_WINDOW_HOURS else 0
+    query("UPDATE bookings SET status = 'cancelled', fee_charged = %s WHERE posting_id = %s AND crew_id = %s",
+          (fee, pid, body.get("crew_id")))
+    return jsonify({"fee": fee, "window_hours": CANCEL_WINDOW_HOURS,
+                    "note": "Fee goes to the production to cover a last-minute replacement." if fee else
+                            "Cancelled more than 48 hours ahead: no fee."})
+
+
+# ---------------- 7. Project chat ----------------
+@bp.route("/api/postings/<int:pid>/messages", methods=["GET", "POST"])
+def messages(pid):
+    if request.method == "POST":
+        body = request.get_json(force=True) or {}
+        text = body.get("text", "").strip()[:1000]
+        if text:
+            query("INSERT INTO messages (posting_id, author, text) VALUES (%s, %s, %s)",
+                  (pid, body.get("author", "anon")[:100], text))
+    return jsonify(query("SELECT author, text, created_at FROM messages WHERE posting_id = %s ORDER BY id", (pid,)))
+
+
+# ---------------- 8. Skill endorsements and reviews ----------------
+@bp.route("/api/crew/<crew_id>/reviews", methods=["GET", "POST"])
+def reviews(crew_id):
+    if request.method == "POST":
+        body = request.get_json(force=True) or {}
+        rating = int(body.get("rating") or 0)
+        if not 1 <= rating <= 10:
+            return jsonify({"error": "Rating must be 1-10"}), 400
+        query("INSERT INTO reviews (crew_id, reviewer, rating, skill, comment) VALUES (%s,%s,%s,%s,%s)",
+              (crew_id, body.get("reviewer", "")[:100], rating, body.get("skill", "")[:60],
+               body.get("comment", "")[:500]))
+    rows = query("SELECT reviewer, rating, skill, comment, created_at FROM reviews WHERE crew_id = %s "
+                 "ORDER BY id DESC", (crew_id,))
+    avg = round(sum(r["rating"] for r in rows) / len(rows), 1) if rows else None
+    return jsonify({"reviews": rows, "average": avg, "count": len(rows)})

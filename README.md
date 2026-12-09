@@ -115,3 +115,19 @@ python load_crew.py ugftv_crew_railway.csv   # creates crew_directory, loads 864
 ```
 
 The fitted models live in `model/` (copied from the group7_v2_model repo; no fitting code).
+
+## MVP features (v2 demo app)
+
+| # | Feature | Where | Real or demo stand-in |
+|---|---|---|---|
+| 1 | Student email verification | Account tab | Stand-in: the code is shown on screen instead of emailed |
+| 2 | Producer credential verification | Account tab | Stand-in: approved on submit (real: course roster check) |
+| 3 | Crew profiles: interests and skills | My crew profile | Real (saved in `crew_profiles`) |
+| 4 | Required hours and rates | Post a role | Real (saved in `postings`) |
+| 5 | Personalized discovery feed | Post a role → results | Real: the v2 model (`/api/predict`) |
+| 6 | Crew-call screening | Post a role → crew-call check | Real keyword rules (`features.py`) |
+| 7 | Project chat box | Postings & chat | Real (saved in `messages`; refresh to see new messages) |
+| 8 | Skill endorsements and reviews | Results → Profile | Real (saved in `reviews`) |
+| 9 | Last-minute cancellation fee | Postings & chat | Real rule: 25% of posted pay (min $15) if cancelled < 48 h before call |
+
+Feature tables are created automatically on first use (`features_schema.sql`).

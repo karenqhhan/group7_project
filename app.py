@@ -19,6 +19,9 @@ from crew_routing_rules import recommend_crew, ROLE_TO_POSITIONS  # noqa: E402
 FRONTEND_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "dist")
 app = Flask(__name__, static_folder=FRONTEND_DIST, static_url_path="")
 
+from features import bp as features_bp  # noqa: E402  (MVP features: verification, postings, chat, reviews)
+app.register_blueprint(features_bp)
+
 # What a producer might type -> (tree role, optional exact directory position).
 # Matching ignores case, punctuation and extra spaces.
 ROLE_ALIASES = {
@@ -201,6 +204,15 @@ def get_data():
 @app.route("/api/options")
 def options():
     return jsonify({"role_suggestions": ROLE_SUGGESTIONS, "project_suggestions": PROJECT_SUGGESTIONS})
+
+
+@app.route("/api/crew/<crew_id>")
+def crew_detail(crew_id):
+    person = next((c for c in load_crew() if c["crew_id"] == crew_id), None)
+    if not person:
+        return jsonify({"error": "Not found"}), 404
+    person["positions"] = [k[4:].replace("_", " ") for k in person if k.startswith("pos_")]
+    return jsonify(person)
 
 
 @app.route("/api/predict", methods=["POST"])
