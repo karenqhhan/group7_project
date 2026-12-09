@@ -24,7 +24,8 @@ A deployed 3-tier skeleton: **Browser (React app in `frontend/`) → Flask (app.
 | `GET /` | Serves the built React app (`frontend/dist/index.html`) | frontend |
 | `GET /api/productions` | Production names (and details) from Postgres as JSON | backend → database |
 | `GET /api/role-stats` | Per crew role: avg ease of finding, performance, % rehired, % flaked | model in SQL |
-| `POST /api/recommend` | Takes a crew role, ranks sourcing channels by the performance of hires found through them | user input → model → database |
+| `POST /api/predict` | **v2:** takes a posted role (role, project type, hours/day, crew size). The decision tree predicts how hard it is to fill (Tier 1–3). Tier 1 returns every eligible person in random order; Tier 2–3 returns the top 10 by the fitted performance regression | user input → model → database |
+| `GET /api/options` | Role and project-type values the form offers | backend |
 | `GET /health` | Confirms the app can reach the database | ops |
 
 ## Step 0 — Workspace setup & Git protection
@@ -102,3 +103,15 @@ git push
 - [x] Interactive UI: **Shuffle Names** reorders the list in the browser via JavaScript
 - [x] Deployed public URL: https://team-app-repo-production.up.railway.app
 - [x] Team repo: https://github.com/karenqhhan/group7_project
+
+## v2: crew directory (load once)
+
+The app recommends people from `crew_directory`, the pseudonymized UGFTV directory.
+The CSV is personal data, so it is **not** in this public repo (`*crew*.csv` is git-ignored).
+Put `ugftv_crew_railway.csv` in this folder, then:
+
+```bash
+python load_crew.py ugftv_crew_railway.csv   # creates crew_directory, loads 864 people
+```
+
+The fitted models live in `model/` (copied from the group7_v2_model repo; no fitting code).
