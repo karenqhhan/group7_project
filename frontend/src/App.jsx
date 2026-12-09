@@ -12,7 +12,7 @@ export default function App() {
   const [options, setOptions] = useState({ role_suggestions: [], project_suggestions: [] });
   const [form, setForm] = useState({
     Role_Text: "Director of Photography",
-    Project_Text: "Advanced Production Workshop",
+    Project_Text: "Advanced Production Workshop (Year-long) [Senior]",
     Daily_Hours: 10,
     Crew_Size: 11,
   });
@@ -75,7 +75,7 @@ export default function App() {
           Project{" "}
           <input
             list="project-suggestions"
-            placeholder="e.g. Sight & Sound, Thesis, Indie"
+            placeholder="e.g. Sight & Sound, Narrative Workshop, Music Video"
             value={form.Project_Text}
             onChange={(e) => update("Project_Text", e.target.value)}
             required

@@ -61,27 +61,56 @@ ROLE_SUGGESTIONS = [
 ]
 
 
-PROJECT_ALIASES = {
-    "sight and sound": "Sophomore_SightSound", "s and s": "Sophomore_SightSound", "s s": "Sophomore_SightSound",
-    "sight and sound filmmaking": "Sophomore_SightSound", "sight and sound documentary": "Sophomore_SightSound",
-    "sight and sound studio": "Sophomore_SightSound", "sophomore": "Sophomore_SightSound",
-    "intermediate": "Junior_Intermediate", "intermediate narrative": "Junior_Intermediate",
-    "intermediate narrative production": "Junior_Intermediate", "intermediate documentary": "Junior_Intermediate",
-    "junior": "Junior_Intermediate", "inter": "Junior_Intermediate",
-    "advanced production workshop": "Senior_Workshop", "advanced production": "Senior_Workshop",
-    "apw": "Senior_Workshop", "advanced": "Senior_Workshop", "senior": "Senior_Workshop",
-    "thesis": "Senior_Workshop", "senior thesis": "Senior_Workshop", "workshop": "Senior_Workshop",
-    "narrative workshop": "Senior_Narrative", "senior narrative": "Senior_Narrative",
-    "experimental": "Senior_Experimental", "experimental workshop": "Senior_Experimental",
-    "advanced experimental": "Senior_Experimental", "experimental production": "Senior_Experimental",
-    "independent": "Independent", "indie": "Independent", "personal": "Independent",
-    "personal project": "Independent", "independent student film": "Independent",
-    "independent short": "Independent", "passion project": "Independent", "student film": "Independent",
-}
-PROJECT_SUGGESTIONS = [
-    "Sight and Sound", "Intermediate Narrative", "Advanced Production Workshop", "Narrative Workshop",
-    "Experimental Workshop", "Thesis", "Independent student film",
+# The 18 project types from the survey ("What was this project for?") -> value the tree uses.
+# The tree only distinguishes Advanced Production Workshop (Senior_Workshop); every other
+# class project behaves the same in the tree. "Independent" = not a class project, so the
+# Tisch safety-training rule does not apply.
+PROJECT_OPTIONS = [
+    ("Frame & Sequence [Freshmen]", "Freshman_Course"),
+    ("First Person Narrative [Freshmen]", "Freshman_Course"),
+    ("Sound Image [Freshmen]", "Freshman_Course"),
+    ("Sight & Sound: Filmmaking [Sophomore]", "Sophomore_SightSound"),
+    ("Sight & Sound: Documentary [Sophomore]", "Sophomore_SightSound"),
+    ("Sight & Sound: Studio [Sophomore]", "Sophomore_SightSound"),
+    ("Intermediate Narrative Production [Junior]", "Junior_Intermediate"),
+    ("Intermediate Documentary Production [Junior]", "Junior_Intermediate"),
+    ("Intermediate Experimental Workshop I [Junior]", "Junior_Intermediate"),
+    ("TV Bootcamp / Intermediate TV Production [Junior]", "Junior_Intermediate"),
+    ("Short Form Commercials [Junior]", "Junior_Intermediate"),
+    ("Narrative Workshop (Semester) [Senior]", "Senior_Narrative"),
+    ("Advanced Production Workshop (Year-long) [Senior]", "Senior_Workshop"),
+    ("Advanced Documentary Production Workshop [Senior]", "Senior_Documentary"),
+    ("Advanced Experimental Workshop Film [Senior]", "Senior_Experimental"),
+    ("Advanced TV Production Workshop [Senior]", "Senior_TV"),
+    ("Independent Student Short Film", "Independent"),
+    ("Music Video / Micro-budget Commercial", "Independent"),
 ]
+PROJECT_SUGGESTIONS = [label for label, _ in PROJECT_OPTIONS]
+
+# Short forms people type. Full survey labels (with or without the [Year] part) also match.
+PROJECT_ALIASES = {
+    "frame and sequence": "Freshman_Course", "f and s": "Freshman_Course",
+    "first person narrative": "Freshman_Course", "fpn": "Freshman_Course",
+    "sound image": "Freshman_Course", "freshman": "Freshman_Course", "freshmen": "Freshman_Course",
+    "sight and sound": "Sophomore_SightSound", "s and s": "Sophomore_SightSound",
+    "sophomore": "Sophomore_SightSound",
+    "intermediate": "Junior_Intermediate", "intermediate narrative": "Junior_Intermediate",
+    "intermediate documentary": "Junior_Intermediate", "intermediate experimental": "Junior_Intermediate",
+    "tv bootcamp": "Junior_Intermediate", "intermediate tv": "Junior_Intermediate",
+    "short form commercials": "Junior_Intermediate", "commercials": "Junior_Intermediate",
+    "junior": "Junior_Intermediate",
+    "narrative workshop": "Senior_Narrative",
+    "advanced production workshop": "Senior_Workshop", "apw": "Senior_Workshop",
+    "advanced production": "Senior_Workshop", "thesis": "Senior_Workshop", "senior thesis": "Senior_Workshop",
+    "senior": "Senior_Workshop", "advanced": "Senior_Workshop",
+    "advanced documentary": "Senior_Documentary", "advanced doc": "Senior_Documentary",
+    "advanced experimental": "Senior_Experimental", "experimental workshop": "Senior_Experimental",
+    "advanced tv": "Senior_TV", "advanced tv production": "Senior_TV",
+    "independent": "Independent", "indie": "Independent", "personal": "Independent",
+    "personal project": "Independent", "student film": "Independent", "independent short": "Independent",
+    "passion project": "Independent", "music video": "Independent", "mv": "Independent",
+    "micro budget commercial": "Independent", "micro budget": "Independent",
+}
 
 
 def _norm(text):
@@ -91,9 +120,16 @@ def _norm(text):
 
 def resolve_project(text):
     """Typed project -> tree Project_Type, or None if we don't recognise it."""
-    key = _norm(text)
-    key = re.sub(r"\b(film|project|shoot|class|course|short)$", "", key).strip() or key
-    return PROJECT_ALIASES.get(key) or PROJECT_ALIASES.get(_norm(text))
+    typed = _norm(text)
+    no_tags = _norm(re.sub(r"[\[(].*?[\])]", " ", text or ""))  # drop "[Junior]", "(Semester)"
+    for label, value in PROJECT_OPTIONS:
+        full, short = _norm(label), _norm(re.sub(r"[\[(].*?[\])]", " ", label))
+        if typed in (full, short) or no_tags == short:
+            return value
+    for key in (typed, no_tags, re.sub(r" (film|project|shoot|class|course|short)$", "", no_tags)):
+        if key in PROJECT_ALIASES:
+            return PROJECT_ALIASES[key]
+    return None
 
 
 def resolve_role(text):
