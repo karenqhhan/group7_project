@@ -1,21 +1,5 @@
 import { useEffect, useState } from "react";
 
-// Labels for the role values the decision tree knows (keys of ROLE_TO_POSITIONS).
-const ROLE_LABELS = {
-  AD: "Assistant Director (AD)",
-  Camera_AC: "Camera Assistant (AC)",
-  Post_Color: "Colorist",
-  Art_Dept: "Art Department",
-  BTS_Photo: "BTS Photographer",
-  Grip_Electric: "Grip & Electric",
-  Post_Audio_Music: "Post Sound / Music",
-  Production_Sound: "Production Sound",
-  DP: "Director of Photography (DP)",
-  Driver: "Driver",
-  Hair_Makeup: "Hair & Makeup",
-  UPM: "UPM / Line Producer",
-};
-
 const PROJECT_LABELS = {
   Sophomore_SightSound: "Sight & Sound (Sophomore)",
   Junior_Intermediate: "Intermediate (Junior)",
@@ -23,14 +7,6 @@ const PROJECT_LABELS = {
   Senior_Narrative: "Narrative Workshop (Senior)",
   Senior_Experimental: "Experimental Workshop (Senior)",
   Independent: "Independent student film",
-};
-
-// Grip & Electric covers three directory positions; Gaffer and Key Grip need safety training.
-const GRIP_POSITIONS = {
-  "": "Any grip / electric",
-  pos_gaffer: "Gaffer",
-  pos_key_grip: "Key Grip",
-  pos_grip: "Grip",
 };
 
 const TIER_TEXT = {
@@ -42,10 +18,9 @@ const TIER_TEXT = {
 const PAGE = 20;
 
 export default function App() {
-  const [options, setOptions] = useState({ roles: [], project_types: [] });
+  const [options, setOptions] = useState({ role_suggestions: [], project_types: [] });
   const [form, setForm] = useState({
-    Role_Hired: "DP",
-    Position: "",
+    Role_Text: "Director of Photography",
     Project_Type: "Senior_Workshop",
     Daily_Hours: 10,
     Crew_Size: 11,
@@ -61,7 +36,7 @@ export default function App() {
   }, []);
 
   function update(key, value) {
-    setForm({ ...form, [key]: value, ...(key === "Role_Hired" ? { Position: "" } : {}) });
+    setForm({ ...form, [key]: value });
   }
 
   async function handleSubmit(e) {
@@ -91,22 +66,19 @@ export default function App() {
       <form onSubmit={handleSubmit}>
         <label>
           Role{" "}
-          <select value={form.Role_Hired} onChange={(e) => update("Role_Hired", e.target.value)}>
-            {options.roles.map((r) => (
-              <option key={r} value={r}>{ROLE_LABELS[r] || r}</option>
+          <input
+            list="role-suggestions"
+            placeholder="e.g. Gaffer, 1st AD, Boom Op"
+            value={form.Role_Text}
+            onChange={(e) => update("Role_Text", e.target.value)}
+            required
+          />
+          <datalist id="role-suggestions">
+            {options.role_suggestions.map((r) => (
+              <option key={r} value={r} />
             ))}
-          </select>
+          </datalist>
         </label>
-        {form.Role_Hired === "Grip_Electric" && (
-          <label>
-            {" "}Position{" "}
-            <select value={form.Position} onChange={(e) => update("Position", e.target.value)}>
-              {Object.entries(GRIP_POSITIONS).map(([v, l]) => (
-                <option key={v} value={v}>{l}</option>
-              ))}
-            </select>
-          </label>
-        )}
         <br />
         <label>
           Project{" "}
