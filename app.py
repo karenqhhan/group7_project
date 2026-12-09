@@ -1,90 +1,67 @@
 import os
-import math
+import sys
+from pathlib import Path
 import psycopg2
 from flask import Flask, request, jsonify, send_from_directory
 from dotenv import load_dotenv
 
 load_dotenv()
 
+MODEL_DIR = Path(__file__).resolve().parent / "model"
+if str(MODEL_DIR) not in sys.path:
+    sys.path.insert(0, str(MODEL_DIR))
+from difficulty_tree import ROLE_SKILL_LEVEL, predict_role_tier
+from crew_routing_rules import recommend_crew
+
+# Roles the depth-3 tree was not fit on (for example "PA") use AD, skill level 1.
+BASIC_ROLE = "AD"
+
+
+def role_for_tree(role_hired):
+    if role_hired in ROLE_SKILL_LEVEL:
+        return role_hired
+    return BASIC_ROLE
+
+ACTIONS = {
+    "Tier 1": "filter_database_by_availability",
+    "Tier 2": "send_to_partner_regression_ranker",
+    "Tier 3": "send_to_partner_regression_ranker",
+}
+
 # The React build (frontend/dist) is served as static files from the site root.
 FRONTEND_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "dist")
 app = Flask(__name__, static_folder=FRONTEND_DIST, static_url_path="")
 
-# ------------------------------------------------------------------
-# Fitted v1 Model Parameters (from group7_v1_model, k=3 on 29 hires)
-# ------------------------------------------------------------------
-FEATURES = [
-    "Asking Classmates",
-    "Asking Someone You Already Know",
-    "Asking Someone You've Worked With",
-    "Instagram ISOs (\"In Search Of\")",
-    "Word-of-mouth / Peer Recommendations",
-]
 
-# Feature means and population stds from the 29 training hires (StandardScaler)
-SCALER_MEAN = [13 / 29, 18 / 29, 13 / 29, 11 / 29, 15 / 29]
-SCALER_SCALE = [
-    math.sqrt((13 / 29) * (16 / 29)),
-    math.sqrt((18 / 29) * (11 / 29)),
-    math.sqrt((13 / 29) * (16 / 29)),
-    math.sqrt((11 / 29) * (18 / 29)),
-    math.sqrt((15 / 29) * (14 / 29)),
-]
-
-# Fitted unscaled cluster centroids (in FEATURES order)
-CENTROIDS = {
-    "Segment 1": [0.0, 0.82, 0.55, 0.0, 0.0],
-    "Segment 2": [0.5, 0.1, 0.0, 0.8, 0.8],
-    "Segment 3": [1.0, 1.0, 0.88, 0.38, 0.88],
-}
-
-NAMES = {
-    "Segment 1": "Trusted network",
-    "Segment 2": "Open search",
-    "Segment 3": "Scramble",
-}
-
-RECOMMENDATIONS = {
-    "Segment 1": "Re-book: people they have worked with, and people those crew members recommend",
-    "Segment 2": "Feed of new people who fit the role",
-    "Segment 3": "Hand-picked shortlist of available, reviewed people",
-}
-
-
-def standardize(vec):
-    return [(val - m) / s for val, m, s in zip(vec, SCALER_MEAN, SCALER_SCALE)]
-
-
-def predict_segment(feature_values):
-    """Assigns a producer's search-method profile to the nearest fitted centroid."""
-    z_input = standardize(feature_values)
-    best_seg = None
-    best_dist = float("inf")
-
-    for seg, center in CENTROIDS.items():
-        z_center = standardize(center)
-        dist = math.sqrt(sum((a - b) ** 2 for a, b in zip(z_input, z_center)))
-        if dist < best_dist:
-            best_dist = dist
-            best_seg = seg
-
-    return best_seg
-
-
-def decide(feature_values):
-    """Decision logic: hiring pattern -> discover page recommendation."""
-    seg = predict_segment(feature_values)
-    return {
-        "segment": f"{seg} ({NAMES[seg]})",
-        "recommendation": RECOMMENDATIONS[seg],
-    }
-
-
-# ------------------------------------------------------------------
-# Database & Routes
-# ------------------------------------------------------------------
 def get_db_connection():
     return psycopg2.connect(os.getenv("DATABASE_URL"))
+
+
+def candidates_from_db():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT hire_id, role_hired, ease_of_finding, performance_rating,
+               would_hire_again, flaked_last_minute
+        FROM role_hires
+        ORDER BY hire_id ASC
+    """)
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    people = []
+    for hire_id, role_hired, ease, performance, hire_again, flaked in rows:
+        people.append({
+            "hire_id": hire_id,
+            "role_hired": role_hired,
+            "ease_of_finding": ease,
+            "performance_rating": performance,
+            "would_hire_again": hire_again,
+            "flaked_last_minute": flaked,
+            # schema.sql has no availability column. Stand-in: not a last-minute flake.
+            "available": str(flaked or "").strip().lower() != "yes",
+        })
+    return people
 
 
 @app.route("/")
@@ -105,15 +82,29 @@ def get_data():
 
 @app.route("/api/predict", methods=["POST"])
 def predict():
-    data = request.get_json()
-    values = [
-        float(data.get("classmates", 0)),
-        float(data.get("already_know", 0)),
-        float(data.get("worked_before", 0)),
-        float(data.get("insta_iso", 0)),
-        float(data.get("peer_rec", 0)),
-    ]
-    return jsonify(decide(values))
+    body = request.get_json(force=True) or {}
+    role = {
+        "Role_Hired": role_for_tree(body.get("Role_Hired")),
+        "Project_Type": body.get("Project_Type"),
+        "Days": body.get("Days"),
+        "Daily_Hours": body.get("Daily_Hours"),
+        "Total_Hours": body.get("Total_Hours"),
+        "Crew_Size": body.get("Crew_Size"),
+        "Grad_Year": body.get("Grad_Year"),
+    }
+    if body.get("candidates") is not None:
+        candidates = body["candidates"]
+    else:
+        candidates = candidates_from_db()
+    predicted_tier, tier_probabilities = predict_role_tier(role)
+    return jsonify({
+        "predicted_tier": predicted_tier,
+        "tier_probabilities": tier_probabilities,
+        "action": ACTIONS[predicted_tier],
+        "recommended_crew": recommend_crew(role, candidates),
+        "segment": body.get("segment"),
+        "recommendation": body.get("recommendation"),
+    })
 
 
 if __name__ == "__main__":

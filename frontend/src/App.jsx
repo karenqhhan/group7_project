@@ -1,20 +1,43 @@
 import { useEffect, useState } from "react";
 
-// Checkbox ids match the keys POST /api/predict expects.
-const METHODS = [
-  { id: "classmates", label: "Asking Classmates" },
-  { id: "already_know", label: "Asking Someone You Already Know" },
-  { id: "worked_before", label: "Asking Someone You've Worked With" },
-  { id: "insta_iso", label: 'Instagram ISOs ("In Search Of")' },
-  { id: "peer_rec", label: "Word-of-mouth / Peer Recommendations" },
+const ROLE_FIELDS = [
+  { name: "Role_Hired", label: "Role", type: "text", defaultValue: "DP" },
+  { name: "Project_Type", label: "Project type", type: "text", defaultValue: "Independent" },
+  { name: "Days", label: "Days", type: "number", defaultValue: "4" },
+  { name: "Daily_Hours", label: "Hours per day", type: "number", defaultValue: "10" },
+  { name: "Total_Hours", label: "Total hours", type: "number", defaultValue: "40" },
+  { name: "Crew_Size", label: "Crew size", type: "number", defaultValue: "11" },
+  { name: "Grad_Year", label: "Grad year", type: "number", defaultValue: "2026" },
 ];
+
+const NUMBER_FIELDS = ["Days", "Daily_Hours", "Total_Hours", "Crew_Size", "Grad_Year"];
+
+function httpErrorMessage(res, text, data) {
+  if (data && typeof data === "object") {
+    const fromJson = data.message || data.error || data.description;
+    if (fromJson) return String(fromJson);
+  }
+  const title = text && text.match(/<title>([^<]+)<\/title>/i);
+  if (title) {
+    const decoded = title[1]
+      .replace(/&#39;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/\s*\/\/\s*Werkzeug Debugger\s*/i, "")
+      .trim();
+    if (decoded) return decoded;
+  }
+  const plain = (text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  if (plain && plain.length <= 300) return plain;
+  return `${res.status} ${res.statusText}`.trim() || `HTTP ${res.status}`;
+}
 
 export default function App() {
   const [rows, setRows] = useState([]);
-  const [checked, setChecked] = useState(
-    Object.fromEntries(METHODS.map((m) => [m.id, false]))
-  );
-  const [result, setResult] = useState("");
+  const [routeResult, setRouteResult] = useState(null);
+  const [routeError, setRouteError] = useState("");
 
   useEffect(() => {
     fetch("/api/data")
@@ -22,18 +45,34 @@ export default function App() {
       .then(setRows);
   }, []);
 
-  async function handleSubmit(e) {
+  async function handleRouteSubmit(e) {
     e.preventDefault();
-    const payload = Object.fromEntries(
-      METHODS.map((m) => [m.id, checked[m.id] ? 1 : 0])
-    );
-    const res = await fetch("/api/predict", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+    const fields = Object.fromEntries(new FormData(e.target).entries());
+    NUMBER_FIELDS.forEach((key) => {
+      fields[key] = Number(fields[key]);
     });
-    const out = await res.json();
-    setResult(`Pattern: ${out.segment} -> Recommendation: ${out.recommendation}`);
+    setRouteError("");
+    try {
+      const res = await fetch("/api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fields),
+      });
+      const text = await res.text();
+      let data = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data) {
+        throw new Error(httpErrorMessage(res, text, data));
+      }
+      setRouteResult(data);
+    } catch (err) {
+      setRouteResult(null);
+      setRouteError(err.message || `HTTP ${err.status || ""}`.trim());
+    }
   }
 
   return (
@@ -58,29 +97,49 @@ export default function App() {
 
       <hr />
 
-      <h3>New Job Post: Past Search Methods Used</h3>
-      <form onSubmit={handleSubmit}>
-        {METHODS.map((m) => (
-          <span key={m.id}>
+      <h3>Route a posted role</h3>
+      <form id="predict-form" onSubmit={handleRouteSubmit}>
+        {ROLE_FIELDS.map((field) => (
+          <span key={field.name}>
             <label>
+              {field.label}{" "}
               <input
-                type="checkbox"
-                id={m.id}
-                checked={checked[m.id]}
-                onChange={(e) =>
-                  setChecked({ ...checked, [m.id]: e.target.checked })
-                }
-              />{" "}
-              {m.label}
+                name={field.name}
+                type={field.type}
+                defaultValue={field.defaultValue}
+                required
+              />
             </label>
             <br />
           </span>
         ))}
         <br />
-        <button type="submit">Get Hiring Pattern &amp; Recommendation</button>
+        <button type="submit">Predict</button>
       </form>
 
-      <p>{result}</p>
+      {routeError && <p>{routeError}</p>}
+      {routeResult && (
+        <div id="predict-result">
+          <p>
+            <strong>{routeResult.predicted_tier}</strong>
+            {" — "}
+            {routeResult.action}
+          </p>
+          {(routeResult.segment || routeResult.recommendation) && (
+            <p>
+              {[routeResult.segment, routeResult.recommendation].filter(Boolean).join(" ")}
+            </p>
+          )}
+          <ul>
+            {(routeResult.recommended_crew || []).map((person, i) => (
+              <li key={`${person.hire_id ?? "hire"}-${i}`}>
+                {person.role_hired || ""}
+                {person.score == null ? "" : ` (${person.score})`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </>
   );
 }
