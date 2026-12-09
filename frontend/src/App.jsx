@@ -1,14 +1,5 @@
 import { useEffect, useState } from "react";
 
-const PROJECT_LABELS = {
-  Sophomore_SightSound: "Sight & Sound (Sophomore)",
-  Junior_Intermediate: "Intermediate (Junior)",
-  Senior_Workshop: "Advanced Production Workshop (Senior)",
-  Senior_Narrative: "Narrative Workshop (Senior)",
-  Senior_Experimental: "Experimental Workshop (Senior)",
-  Independent: "Independent student film",
-};
-
 const TIER_TEXT = {
   "Tier 1": "Easy to fill: everyone eligible, shown in a fair random order",
   "Tier 2": "Somewhat hard to fill: top 10 ranked by predicted performance",
@@ -18,10 +9,10 @@ const TIER_TEXT = {
 const PAGE = 20;
 
 export default function App() {
-  const [options, setOptions] = useState({ role_suggestions: [], project_types: [] });
+  const [options, setOptions] = useState({ role_suggestions: [], project_suggestions: [] });
   const [form, setForm] = useState({
     Role_Text: "Director of Photography",
-    Project_Type: "Senior_Workshop",
+    Project_Text: "Advanced Production Workshop",
     Daily_Hours: 10,
     Crew_Size: 11,
   });
@@ -82,11 +73,18 @@ export default function App() {
         <br />
         <label>
           Project{" "}
-          <select value={form.Project_Type} onChange={(e) => update("Project_Type", e.target.value)}>
-            {options.project_types.map((p) => (
-              <option key={p} value={p}>{PROJECT_LABELS[p] || p}</option>
+          <input
+            list="project-suggestions"
+            placeholder="e.g. Sight & Sound, Thesis, Indie"
+            value={form.Project_Text}
+            onChange={(e) => update("Project_Text", e.target.value)}
+            required
+          />
+          <datalist id="project-suggestions">
+            {options.project_suggestions.map((p) => (
+              <option key={p} value={p} />
             ))}
-          </select>
+          </datalist>
         </label>
         <br />
         <label>

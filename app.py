@@ -61,6 +61,41 @@ ROLE_SUGGESTIONS = [
 ]
 
 
+PROJECT_ALIASES = {
+    "sight and sound": "Sophomore_SightSound", "s and s": "Sophomore_SightSound", "s s": "Sophomore_SightSound",
+    "sight and sound filmmaking": "Sophomore_SightSound", "sight and sound documentary": "Sophomore_SightSound",
+    "sight and sound studio": "Sophomore_SightSound", "sophomore": "Sophomore_SightSound",
+    "intermediate": "Junior_Intermediate", "intermediate narrative": "Junior_Intermediate",
+    "intermediate narrative production": "Junior_Intermediate", "intermediate documentary": "Junior_Intermediate",
+    "junior": "Junior_Intermediate", "inter": "Junior_Intermediate",
+    "advanced production workshop": "Senior_Workshop", "advanced production": "Senior_Workshop",
+    "apw": "Senior_Workshop", "advanced": "Senior_Workshop", "senior": "Senior_Workshop",
+    "thesis": "Senior_Workshop", "senior thesis": "Senior_Workshop", "workshop": "Senior_Workshop",
+    "narrative workshop": "Senior_Narrative", "senior narrative": "Senior_Narrative",
+    "experimental": "Senior_Experimental", "experimental workshop": "Senior_Experimental",
+    "advanced experimental": "Senior_Experimental", "experimental production": "Senior_Experimental",
+    "independent": "Independent", "indie": "Independent", "personal": "Independent",
+    "personal project": "Independent", "independent student film": "Independent",
+    "independent short": "Independent", "passion project": "Independent", "student film": "Independent",
+}
+PROJECT_SUGGESTIONS = [
+    "Sight and Sound", "Intermediate Narrative", "Advanced Production Workshop", "Narrative Workshop",
+    "Experimental Workshop", "Thesis", "Independent student film",
+]
+
+
+def _norm(text):
+    key = re.sub(r"[^a-z0-9 ]", " ", (text or "").lower().replace("&", " and "))
+    return re.sub(r"\s+", " ", key).strip()
+
+
+def resolve_project(text):
+    """Typed project -> tree Project_Type, or None if we don't recognise it."""
+    key = _norm(text)
+    key = re.sub(r"\b(film|project|shoot|class|course|short)$", "", key).strip() or key
+    return PROJECT_ALIASES.get(key) or PROJECT_ALIASES.get(_norm(text))
+
+
 def resolve_role(text):
     """Typed role -> (Role_Hired, Position) or (None, None) if we don't recognise it."""
     key = re.sub(r"[^a-z0-9 ]", " ", (text or "").lower().replace("&", " and "))
@@ -71,12 +106,6 @@ def resolve_role(text):
     if key.endswith("s") and key[:-1] in ROLE_ALIASES:  # plurals, e.g. "grips"
         return ROLE_ALIASES[key[:-1]]
     return None, None
-
-
-PROJECT_TYPES = [
-    "Sophomore_SightSound", "Junior_Intermediate", "Senior_Workshop",
-    "Senior_Narrative", "Senior_Experimental", "Independent",
-]
 
 
 # ------------------------------------------------------------------
@@ -135,7 +164,7 @@ def get_data():
 
 @app.route("/api/options")
 def options():
-    return jsonify({"role_suggestions": ROLE_SUGGESTIONS, "project_types": PROJECT_TYPES})
+    return jsonify({"role_suggestions": ROLE_SUGGESTIONS, "project_suggestions": PROJECT_SUGGESTIONS})
 
 
 @app.route("/api/predict", methods=["POST"])
@@ -146,7 +175,7 @@ def predict():
     role = {
         "Role_Hired": role_hired,
         "Position": position,
-        "Project_Type": body.get("Project_Type"),
+        "Project_Type": resolve_project(body.get("Project_Text")),
         "Daily_Hours": body.get("Daily_Hours"),
         "Crew_Size": body.get("Crew_Size"),
     }
@@ -155,6 +184,11 @@ def predict():
             "error": f"We don't recognise \"{body.get('Role_Text', '')}\" yet. Pick the closest role from the suggestions.",
             "suggestions": ROLE_SUGGESTIONS,
         }), 400
+    if role["Project_Type"] is None:
+        return jsonify({
+            "error": f"We don't recognise the project \"{body.get('Project_Text', '')}\" yet. Pick the closest one from the suggestions.",
+            "suggestions": PROJECT_SUGGESTIONS,
+        }), 400
     try:
         role["Daily_Hours"] = float(role["Daily_Hours"])
         role["Crew_Size"] = float(role["Crew_Size"])
@@ -162,7 +196,8 @@ def predict():
         return jsonify({"error": "Daily_Hours and Crew_Size must be numbers"}), 400
 
     result = recommend_crew(role, load_crew())
-    result["matched_role"] = {"Role_Hired": role_hired, "Position": position}
+    result["matched_role"] = {"Role_Hired": role_hired, "Position": position,
+                              "Project_Type": role["Project_Type"]}
     return jsonify(result)
 
 
