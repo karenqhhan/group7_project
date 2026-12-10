@@ -58,6 +58,8 @@ ROLE_ALIASES = {
     "production manager": ("UPM", None),
     # Camera department short forms
     "1st camera assistant": ("Camera_AC", "pos_1st_camera_assistant"),
+    "1st assistant camera": ("Camera_AC", "pos_1st_camera_assistant"),
+    "2nd assistant camera": ("Camera_AC", "pos_2nd_camera_assistant"),
     "2nd camera assistant": ("Camera_AC", "pos_2nd_camera_assistant"),
     "loader": ("Camera_AC", "pos_2nd_camera_assistant"), "clapper loader": ("Camera_AC", "pos_2nd_camera_assistant"),
     "dit": ("Camera_AC", None), "camera": ("Camera_AC", None), "camera dept": ("Camera_AC", None),

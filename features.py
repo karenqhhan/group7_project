@@ -78,7 +78,9 @@ def public_user(email):
               (email,), one=True)
     if not u:
         return {}
-    u["has_crew_profile"] = bool(query("SELECT 1 FROM crew_profiles WHERE email = %s", (email,), one=True))
+    prof = query("SELECT photo FROM crew_profiles WHERE email = %s", (email,), one=True)
+    u["has_crew_profile"] = bool(prof)
+    u["photo"] = prof["photo"] if prof else None
     return u
 
 
@@ -142,22 +144,27 @@ def profile():
     email = body.get("email", "").lower()
     if not public_user(email).get("email_verified"):
         return jsonify({"error": "Verify your NYU email first."}), 400
+    photo = body.get("photo") or None
+    if photo and (not photo.startswith("data:image/") or len(photo) > 400_000):
+        return jsonify({"error": "Photo must be an image under about 300 KB."}), 400
     query("""INSERT INTO crew_profiles (email, display_name, roles_wanted, skills, has_license, portfolio_url,
                                         min_rate, availability, safety_completed, past_experience,
-                                        bio, safety_status, contact_link)
-             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                        bio, safety_status, contact_link, photo)
+             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
              ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name,
                roles_wanted = EXCLUDED.roles_wanted, skills = EXCLUDED.skills,
                has_license = EXCLUDED.has_license, portfolio_url = EXCLUDED.portfolio_url,
                min_rate = EXCLUDED.min_rate, availability = EXCLUDED.availability,
                safety_completed = EXCLUDED.safety_completed, past_experience = EXCLUDED.past_experience,
-               bio = EXCLUDED.bio, safety_status = EXCLUDED.safety_status, contact_link = EXCLUDED.contact_link""",
+               bio = EXCLUDED.bio, safety_status = EXCLUDED.safety_status, contact_link = EXCLUDED.contact_link,
+               photo = EXCLUDED.photo""",
           (email, body.get("display_name") or public_user(email).get("display_name") or "",
            body.get("roles_wanted", ""), body.get("skills", ""),
            bool(body.get("has_license")), body.get("portfolio_url", ""),
            float(body.get("min_rate") or 0), body.get("availability", ""),
            body.get("safety_status") == "Completed", body.get("past_experience", ""),
-           body.get("bio", ""), body.get("safety_status", "Not completed"), body.get("contact_link", "")))
+           body.get("bio", ""), body.get("safety_status", "Not completed"), body.get("contact_link", ""),
+           photo))
     return jsonify(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True))
 
 
@@ -192,7 +199,11 @@ def cancellation_fee(pay_per_day, days):
 @bp.route("/api/postings", methods=["GET", "POST"])
 def postings():
     if request.method == "GET":
-        return jsonify(query("SELECT * FROM postings ORDER BY id DESC LIMIT 50"))
+        rows = query("SELECT * FROM postings ORDER BY id DESC LIMIT 50")
+        for r in rows:
+            for k in ("start_date", "end_date"):
+                r[k] = r[k].isoformat() if r.get(k) else None
+        return jsonify(rows)
     body = request.get_json(force=True) or {}
     email = body.get("email", "").lower()
     if not public_user(email).get("producer_verified"):
@@ -203,14 +214,21 @@ def postings():
         "crew_size": int(body.get("Crew_Size") or 0), "pay_per_day": float(body.get("Pay_Per_Day") or 0),
         "required_hours": float(body.get("Required_Hours") or 0), "description": body.get("Description", ""),
     }
+    extra = {k: (body.get(k) or "").strip() or None for k in
+             ("project_title", "logline", "director_name", "production_role", "other_contact",
+              "start_date", "end_date", "location", "details")}
     screening = screen_posting(p)
     row = query("""INSERT INTO postings (producer_email, role_text, project_text, hours_per_day, days, crew_size,
                                          pay_per_day, required_hours, description, screening_status,
-                                         screening_flags, cancellation_fee)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
+                                         screening_flags, cancellation_fee, project_title, logline, director_name,
+                                         production_role, other_contact, start_date, end_date, location, details)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
                 (email, p["role_text"], p["project_text"], p["hours_per_day"], p["days"], p["crew_size"],
                  p["pay_per_day"], p["required_hours"], p["description"], screening["status"],
-                 "\n".join(screening["flags"]), cancellation_fee(p["pay_per_day"], p["days"])), one=True)
+                 "\n".join(screening["flags"]), cancellation_fee(p["pay_per_day"], p["days"]),
+                 *extra.values()), one=True)
+    for k in ("start_date", "end_date"):
+        row[k] = row[k].isoformat() if row.get(k) else None
     return jsonify(row)
 
 
@@ -226,7 +244,7 @@ def interest(pid):
               "ON CONFLICT (posting_id, email) DO UPDATE SET note = EXCLUDED.note",
               (pid, email, body.get("note", "").strip()))
     return jsonify(query("""SELECT i.email, i.note, u.display_name, u.grad_year, c.roles_wanted, c.past_experience,
-                                   c.portfolio_url, c.safety_status, c.bio
+                                   c.portfolio_url, c.safety_status, c.bio, c.photo
                             FROM interests i JOIN app_users u ON u.email = i.email
                             LEFT JOIN crew_profiles c ON c.email = i.email
                             WHERE i.posting_id = %s ORDER BY i.created_at""", (pid,)))

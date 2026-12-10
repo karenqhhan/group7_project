@@ -77,3 +77,14 @@ ALTER TABLE app_users ADD COLUMN IF NOT EXISTS phone VARCHAR(30);
 ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS bio TEXT;
 ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS safety_status VARCHAR(20);
 ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS contact_link TEXT;
+-- Crew-call details (same questions as the UGFTV crew-call form).
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS project_title   VARCHAR(255);
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS logline         TEXT;
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS director_name   VARCHAR(255);
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS production_role VARCHAR(100);
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS other_contact   VARCHAR(255);
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS start_date      DATE;
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS end_date        DATE;
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS location        VARCHAR(255);
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS details         TEXT;
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS photo TEXT;  -- small data: URL, resized in the browser

@@ -119,3 +119,11 @@ label.check { margin-top: 12px; font-size: 15px; }
 .chip:hover { border-color: var(--ink); }
 .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
 input:disabled { background: var(--bg-soft); color: var(--text-3); }
+.gate { background: var(--sky-soft); border-radius: var(--r); padding: 12px var(--s3); font-weight: 600; margin: 0 0 var(--s3); }
+header .who button { padding: 6px 12px; font-size: 13px; }
+.avatar { border-radius: 50%; object-fit: cover; flex: none; background: var(--bg-soft); vertical-align: middle; }
+.who-cell { display: inline-flex; align-items: center; gap: var(--s2); }
+.photo-row { gap: var(--s3); margin-bottom: var(--s4); }
+label.upload { cursor: pointer; display: inline-block; }
+.card.summary { display: flex; gap: var(--s4); align-items: center; }
+header .who { gap: var(--s2); }
