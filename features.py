@@ -311,7 +311,7 @@ def postings():
 
 @bp.route("/api/postings/<int:pid>/interest", methods=["GET", "POST"])
 def interest(pid):
-    """Browse roles: a signed-up student says "I'm interested"; the producer sees the list."""
+    """Apply to a crew call (LinkedIn-style); the poster sees the applicants."""
     if request.method == "POST":
         body = request.get_json(force=True) or {}
         email = body.get("email", "").lower()
@@ -320,11 +320,28 @@ def interest(pid):
         query("INSERT INTO interests (posting_id, email, note) VALUES (%s, %s, %s) "
               "ON CONFLICT (posting_id, email) DO UPDATE SET note = EXCLUDED.note",
               (pid, email, body.get("note", "").strip()))
-    return jsonify(query("""SELECT i.email, i.note, u.display_name, u.grad_year, c.roles_wanted, c.past_experience,
+    return applicants(pid)
+
+
+def applicants(pid):
+    return jsonify(query("""SELECT i.email, i.note, i.status, u.display_name, u.grad_year, u.phone, c.roles_wanted, c.past_experience,
                                    c.portfolio_url, c.safety_status, c.bio, c.photo
                             FROM interests i JOIN app_users u ON u.email = i.email
                             LEFT JOIN crew_profiles c ON c.email = i.email
                             WHERE i.posting_id = %s ORDER BY i.created_at""", (pid,)))
+
+
+@bp.route("/api/postings/<int:pid>/applicants/status", methods=["POST"])
+def applicant_status(pid):
+    """The poster marks an applicant Booked (or back to Applied)."""
+    body = request.get_json(force=True) or {}
+    p = query("SELECT producer_email FROM postings WHERE id = %s", (pid,), one=True)
+    if not p or p["producer_email"] != body.get("email", "").lower():
+        return jsonify({"error": "Only the poster can update applicants."}), 403
+    status = body.get("status") if body.get("status") in ("Applied", "Booked") else "Applied"
+    query("UPDATE interests SET status = %s WHERE posting_id = %s AND email = %s",
+          (status, pid, body.get("applicant", "").lower()))
+    return applicants(pid)
 
 
 @bp.route("/api/me/interests")
@@ -367,6 +384,69 @@ def messages(pid):
                   (pid, body.get("author", "anon")[:100], (body.get("email") or "").lower() or None, text))
     return jsonify(query("SELECT id, author, author_email, text, created_at FROM messages WHERE posting_id = %s ORDER BY id",
                          (pid,)))
+
+
+# ---------------- 7. Direct messages (1:1, LinkedIn-style) ----------------
+def person(email):
+    u = query("SELECT u.email, u.display_name, c.photo FROM app_users u LEFT JOIN crew_profiles c ON c.email = u.email "
+              "WHERE u.email = %s", (email,), one=True)
+    return u or {"email": email, "display_name": email, "photo": None}
+
+
+def iso(row, *keys):
+    for k in keys:
+        if row.get(k) is not None:
+            row[k] = row[k].isoformat()
+    return row
+
+
+@bp.route("/api/dms")
+def dm_list():
+    """One row per person you've messaged with: last message, time, unread count, related crew call."""
+    email = request.args.get("email", "").lower()
+    rows = query("""
+        SELECT other, MAX(id) AS last_id,
+               SUM(CASE WHEN recipient = %s AND read_at IS NULL THEN 1 ELSE 0 END) AS unread
+        FROM (SELECT id, recipient, read_at, CASE WHEN sender = %s THEN recipient ELSE sender END AS other
+              FROM dms WHERE sender = %s OR recipient = %s) t
+        GROUP BY other ORDER BY last_id DESC""", (email, email, email, email))
+    out = []
+    for r in rows:
+        last = query("SELECT d.text, d.sender, d.created_at, d.posting_id, p.role_text, p.project_title "
+                     "FROM dms d LEFT JOIN postings p ON p.id = d.posting_id WHERE d.id = %s", (r["last_id"],), one=True)
+        out.append({**person(r["other"]), "unread": int(r["unread"] or 0), "last_text": last["text"],
+                    "last_from_me": last["sender"] == email, "last_at": last["created_at"].isoformat()})
+    return jsonify(out)
+
+
+@bp.route("/api/dms/thread")
+def dm_thread():
+    email, other = request.args.get("email", "").lower(), request.args.get("with", "").lower()
+    query("UPDATE dms SET read_at = NOW() WHERE recipient = %s AND sender = %s AND read_at IS NULL", (email, other))
+    msgs = query("""SELECT d.id, d.sender, d.text, d.created_at, d.posting_id, p.role_text, p.project_title,
+                           p.project_text, p.start_date, p.end_date, p.location
+                    FROM dms d LEFT JOIN postings p ON p.id = d.posting_id
+                    WHERE (sender = %s AND recipient = %s) OR (sender = %s AND recipient = %s) ORDER BY d.id""",
+                 (email, other, other, email))
+    for m in msgs:
+        iso(m, "created_at", "start_date", "end_date")
+        if m.get("role_text"):
+            m["role_text"], m["project_text"] = display_role(m["role_text"]), display_project(m["project_text"])
+    return jsonify({"with": person(other), "messages": msgs})
+
+
+@bp.route("/api/dms", methods=["POST"])
+def dm_send():
+    body = request.get_json(force=True) or {}
+    email, to = body.get("email", "").lower(), body.get("to", "").lower()
+    text = (body.get("text") or "").strip()[:2000]
+    if not public_user(email).get("email_verified"):
+        return jsonify({"error": "Sign up first."}), 400
+    if not to or to == email or not text:
+        return jsonify({"error": "Write a message first."}), 400
+    query("INSERT INTO dms (sender, recipient, posting_id, text) VALUES (%s, %s, %s, %s)",
+          (email, to, body.get("posting_id") or None, text))
+    return jsonify({"ok": True})
 
 
 @bp.route("/api/postings/<int:pid>/read", methods=["POST"])

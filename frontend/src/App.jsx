@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+
+// Any crew call or applicant row can start a 1:1 conversation through this.
+const DM = createContext(() => {});
 
 // ---------------------------------------------------------------- helpers
 async function api(path, body) {
@@ -119,8 +122,10 @@ export default function App() {
   const [unread, setUnread] = useState(0);
   useEffect(() => {   // unread count for the menu; refreshed when you change tabs
     if (!onboarded) return;
-    api(`/api/inbox?email=${encodeURIComponent(user.email)}`).then((l) => setUnread(l.reduce((n, c) => n + Number(c.unread), 0)));
+    api(`/api/dms?email=${encodeURIComponent(user.email)}`).then((l) => setUnread(l.reduce((n, c) => n + Number(c.unread), 0)));
   }, [onboarded, user.email, tab]);
+  const [dmTarget, setDmTarget] = useState(null);
+  const startDM = (t) => { setDmTarget(t); go("messages"); };
   const tabs = [
     ["home", "Home"],
     ["discover", "Discover"],
@@ -147,7 +152,7 @@ export default function App() {
                 <div className="menu" onClick={() => setMenu(false)}>
                   <button onClick={() => go("account")}>My Profile</button>
                   <button onClick={() => go("mine")}>My Postings</button>
-                  <button onClick={() => go("messages")}>Messages{unread > 0 && <span className="count">{unread}</span>}</button>
+                  <button onClick={() => { setDmTarget(null); go("messages"); }}>Messages{unread > 0 && <span className="count">{unread}</span>}</button>
                   <button onClick={logOut}>Log Out</button>
                 </div>
               )}
@@ -156,14 +161,17 @@ export default function App() {
         </span>
       </header>
       {tab === "home" && <Landing go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
+      <DM.Provider value={startDM}>
       <main>
         {tab === "account" && <Profile user={user} onUser={signedIn} go={go} want={want} />}
         {tab === "post" && <PostRole key={presetRole} presetRole={presetRole} user={user} onUser={signedIn} goAccount={() => go("account")} />}
         {tab === "discover" && <Discover user={user} />}
         {tab === "search" && <Search user={user} />}
         {tab === "mine" && <MyPostings user={user} />}
-        {tab === "messages" && <Inbox user={user} />}
+        {tab === "messages" && <Messages key={dmTarget ? dmTarget.email : "all"} user={user} target={dmTarget}
+          onRead={(l) => setUnread(l.reduce((n, c) => n + Number(c.unread), 0))} />}
       </main>
+      </DM.Provider>
     </>
   );
 }
@@ -858,69 +866,169 @@ function MyPostings({ user }) {
     <>
       <div className="card">
         <h2>Roles You Posted</h2>
-        <p className="hint">See who's interested, chat with crew, handle cancellations, or remove a crew call.</p>
+        <p className="hint">Review applicants, message crew, handle cancellations, or remove a crew call.</p>
         <PostingList list={list && list.filter((p) => p.producer_email === user.email)} user={user} empty="You haven't posted any roles yet." />
       </div>
       <div className="card">
-        <h2>Roles You're Interested In</h2>
-        <p className="hint">Open one to chat with the production.</p>
-        <PostingList list={list && list.filter((p) => ids.includes(p.id))} user={user} empty="You haven't marked any roles yet. Try Discover." />
+        <h2>Roles You've Applied To</h2>
+        <p className="hint">Open one to see your status or message the production.</p>
+        <PostingList list={list && list.filter((p) => ids.includes(p.id))} user={user} empty="You haven't applied to any roles yet. Try Discover." />
       </div>
     </>
   );
 }
 
-function Inbox({ user }) {
+function timeShort(iso) {
+  if (!iso) return "";
+  const d = new Date(iso), now = new Date();
+  return d.toDateString() === now.toDateString()
+    ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function Messages({ user, target, onRead }) {
   const [convos, setConvos] = useState(null);
-  const [open, setOpen] = useState(null);
-  const [posts, setPosts] = useState([]);
-  useEffect(() => {
-    api(`/api/inbox?email=${encodeURIComponent(user.email)}`).then(setConvos);
-    api("/api/postings").then(setPosts);
-  }, [user.email]);
-  if (!convos) return <div className="card"><p className="stat">Loading…</p></div>;
-  const posting = open && posts.find((p) => p.id === open);
+  const [active, setActive] = useState(target ? target.email : null);
+  const [thread, setThread] = useState(null);
+  const [text, setText] = useState("");
+  const [err, setErr] = useState("");
+  const endRef = useRef(null);
+  const loadList = () => api(`/api/dms?email=${encodeURIComponent(user.email)}`).then((l) => { setConvos(l); onRead && onRead(l); });
+  const loadThread = (other) => api(`/api/dms/thread?email=${encodeURIComponent(user.email)}&with=${encodeURIComponent(other)}`).then(setThread);
+  useEffect(() => { loadList(); }, [user.email]);
+  useEffect(() => { if (active) loadThread(active).then(loadList); }, [active]);
+  useEffect(() => { endRef.current && endRef.current.scrollIntoView({ block: "end" }); }, [thread]);
+
+  // A new conversation started from a crew call or profile shows up at the top before the first message.
+  const list = convos ? [...convos] : [];
+  if (target && !list.some((c) => c.email === target.email)) {
+    list.unshift({ email: target.email, display_name: target.name || target.email, photo: target.photo, last_text: "New conversation", unread: 0 });
+  }
+  const context = thread && [...thread.messages].reverse().find((m) => m.posting_id && m.role_text);
+  const pendingPosting = target && target.email === active && target.posting;
+
+  async function send() {
+    setErr("");
+    try {
+      await api("/api/dms", { email: user.email, to: active, text, posting_id: (pendingPosting && pendingPosting.id) || (context && context.posting_id) });
+      setText(""); await loadThread(active); loadList();
+    } catch (e) { setErr(e.message); }
+  }
+
   return (
-    <div className="card">
-      <h2>Messages</h2>
-      <p className="hint">Each crew call has its own chat between the production and interested crew.</p>
-      {!convos.length && (
-        <p className="stat">No conversations yet. Chats start when you message a production from a crew call in Discover or Search,
-          or when crew write on a crew call you posted.</p>
-      )}
-      <ul className="inbox">
-        {convos.map((c) => (
-          <li key={c.posting_id} className={open === c.posting_id ? "on" : ""}
-            onClick={() => { setOpen(open === c.posting_id ? null : c.posting_id); setConvos(convos.map((x) => (x.posting_id === c.posting_id ? { ...x, unread: 0 } : x))); }}>
-            <div className="inbox-top">
-              <b>{c.role_text}{c.project_title && ` · ${c.project_title}`}</b>
-              {Number(c.unread) > 0 && <span className="count">{c.unread}</span>}
-            </div>
-            <div className="stat">{c.producer_email === user.email ? "Your crew call" : c.project_text}</div>
-            <div className="inbox-last"><b>{c.last_author}:</b> {c.last_text}</div>
-          </li>
+    <div className="card dm">
+      <aside className="dm-list">
+        <h2>Messages</h2>
+        {convos && !list.length && <p className="stat">No messages yet. Open a crew call and click Message to start a conversation.</p>}
+        {list.map((c) => (
+          <button key={c.email} className={`dm-row ${active === c.email ? "on" : ""}`} onClick={() => setActive(c.email)}>
+            <Avatar src={c.photo} size={44} />
+            <span className="dm-row-text">
+              <span className="dm-row-top"><b>{c.display_name}</b><span className="stat">{timeShort(c.last_at)}</span></span>
+              <span className={`dm-snippet ${c.unread ? "unread" : ""}`}>{c.last_from_me ? "You: " : ""}{c.last_text}</span>
+            </span>
+            {c.unread > 0 && <span className="dot" />}
+          </button>
         ))}
-      </ul>
-      {posting && <PostingDetail key={posting.id} posting={posting} user={user} />}
+      </aside>
+      <section className="dm-thread">
+        {!active ? <p className="stat dm-empty">Pick a conversation.</p> : (
+          <>
+            <div className="dm-head">
+              <Avatar src={thread && thread.with.photo} size={36} /><b>{thread ? thread.with.display_name : ""}</b>
+            </div>
+            {(context || pendingPosting) && (() => {
+              const c = context || { role_text: pendingPosting.role_text, project_title: pendingPosting.project_title, project_text: pendingPosting.project_text, start_date: pendingPosting.start_date, end_date: pendingPosting.end_date, location: pendingPosting.location };
+              return (
+                <div className="dm-context">
+                  <span className="stat">About this crew call</span>
+                  <b>{c.role_text}{c.project_title && ` · ${c.project_title}`}</b>
+                  <span className="stat">{[c.project_text, c.start_date && dateRange(c.start_date, c.end_date), c.location].filter(Boolean).join(" · ")}</span>
+                </div>
+              );
+            })()}
+            <div className="dm-msgs">
+              {thread && thread.messages.map((m) => (
+                <div key={m.id} className={`bubble-row ${m.sender === user.email ? "mine" : ""}`}>
+                  <div className="bubble">{m.text}</div>
+                  <span className="bubble-time">{timeShort(m.created_at)}</span>
+                </div>
+              ))}
+              {thread && !thread.messages.length && <p className="stat">Say hello. Mention your availability or a link to your reel.</p>}
+              <div ref={endRef} />
+            </div>
+            <div className="dm-input">
+              <input placeholder="Write a message…" value={text} onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && text.trim()) send(); }} />
+              <button className="primary" disabled={!text.trim()} onClick={send}>Send</button>
+            </div>
+            {err && <p className="error">{err}</p>}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function ApplyModal({ posting, user, onClose, onDone }) {
+  const [prof, setProf] = useState(null);
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => { api(`/api/profile?email=${encodeURIComponent(user.email)}`).then(setProf); }, [user.email]);
+  async function submit() {
+    setErr("");
+    try { onDone(await api(`/api/postings/${posting.id}/interest`, { email: user.email, note })); }
+    catch (e) { setErr(e.message); }
+  }
+  const exps = (prof && prof.experiences) || [];
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h2>Apply to {posting.role_text}</h2>
+          <button className="ghost" onClick={onClose}>Close</button>
+        </div>
+        <p className="stat">{posting.project_title || posting.project_text}{posting.director_name && ` · Directed by ${posting.director_name}`}</p>
+        <h3 className="section">Contact Info</h3>
+        <div className="who-cell"><Avatar src={user.photo} size={48} />
+          <span><b>{user.display_name}</b><div className="stat">{user.email}{user.phone && ` · ${user.phone}`}{user.grad_year && ` · Class of ${user.grad_year}`}</div></span></div>
+        <h3 className="section">From Your Profile</h3>
+        {!prof ? <p className="stat">Loading…</p> : (
+          <div className="apply-facts">
+            <p><b>Roles:</b> {prof.roles_wanted || "None added"}</p>
+            <p><b>Safety Training:</b> {prof.safety_status || "Not given"}</p>
+            {prof.portfolio_url && <p><b>Portfolio:</b> <a href={prof.portfolio_url} target="_blank" rel="noreferrer">{prof.portfolio_url}</a></p>}
+            <p><b>Experience:</b></p>
+            {exps.length ? <ul>{exps.slice(0, 3).map((x, k) => <li key={k}>{x.role} · {x.project}{x.director && `, dir. ${x.director}`}</li>)}</ul>
+              : <p className="stat">No set experience on your profile yet.</p>}
+          </div>
+        )}
+        <p className="hint">The production sees your full profile. To change these, edit My Profile.</p>
+        <label className="f">Note to the Production (Optional)
+          <textarea placeholder="Your availability, why you're a fit, or anything they should know" value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        {err && <p className="error">{err}</p>}
+        <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+          <button className="ghost" onClick={onClose}>Cancel</button>
+          <button className="primary" onClick={submit}>Submit Application</button>
+        </div>
+      </div>
     </div>
   );
 }
 
 function PostingDetail({ posting, user }) {
-  const [msgs, setMsgs] = useState([]);
-  const [text, setText] = useState("");
+  const startDM = useContext(DM);
+  const [applying, setApplying] = useState(false);
   const [cancel, setCancel] = useState({ crew_id: "", hours_before_call: 24 });
   const [cancelOut, setCancelOut] = useState(null);
 
   const [interested, setInterested] = useState([]);
-  const [note, setNote] = useState("");
-  const [ierr, setIerr] = useState("");
   const mine = user.email && user.email === posting.producer_email;
-  const already = interested.some((i) => i.email === user.email);
+  const myApp = interested.find((i) => i.email === user.email);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removed, setRemoved] = useState(false);
   useEffect(() => {
-    api(`/api/postings/${posting.id}/messages`).then(setMsgs);
     api(`/api/postings/${posting.id}/interest`).then(setInterested);
     if (user.email) api(`/api/postings/${posting.id}/read`, { email: user.email });
   }, [posting.id]);
@@ -942,40 +1050,36 @@ function PostingDetail({ posting, user }) {
       ) : <p style={{ marginTop: 0 }}>{posting.description}</p>}
       {mine ? (
         <>
-          <h3 style={{ marginTop: 18 }}>Interested Crew ({interested.length})</h3>
+          <h3 style={{ marginTop: 18 }}>Applicants ({interested.length})</h3>
           {interested.length ? (
             <table><tbody>{interested.map((i) => (
-              <tr key={i.email}><td><span className="who-cell"><Avatar src={i.photo} size={32} /><b>{i.display_name}</b></span></td><td>Class of {i.grad_year}</td>
-                <td>{i.roles_wanted}</td><td>Safety: {i.safety_status || "Not given"}</td><td>{i.note}</td></tr>
+              <tr key={i.email}>
+                <td><span className="who-cell"><Avatar src={i.photo} size={36} /><span><b>{i.display_name}</b>
+                  <div className="stat">Class of {i.grad_year}</div></span></span></td>
+                <td>{i.roles_wanted}<div className="stat">Safety: {i.safety_status || "Not given"}</div></td>
+                <td>{i.note || <span className="stat">No note</span>}
+                  {i.portfolio_url && <div><a href={i.portfolio_url} target="_blank" rel="noreferrer">Portfolio</a></div>}</td>
+                <td><span className={`badge ${i.status === "Booked" ? "ok" : ""}`}>{i.status || "Applied"}</span></td>
+                <td><div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                  <button className="ghost" onClick={() => startDM({ email: i.email, name: i.display_name, photo: i.photo, posting })}>Message</button>
+                  <button className="ghost" onClick={async () => setInterested(await api(`/api/postings/${posting.id}/applicants/status`,
+                    { email: user.email, applicant: i.email, status: i.status === "Booked" ? "Applied" : "Booked" }))}>
+                    {i.status === "Booked" ? "Undo Booking" : "Book"}</button>
+                </div></td>
+              </tr>
             ))}</tbody></table>
-          ) : <p className="stat">Nobody yet.</p>}
+          ) : <p className="stat">No applicants yet.</p>}
         </>
       ) : (
         <div className="row" style={{ marginBottom: 18 }}>
-          {already ? <span className="badge ok">You're on the interested list</span> : (
-            <>
-              <input style={{ flex: 1 }} placeholder="Short note to the producer (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-              <button className="primary" onClick={async () => {
-                setIerr("");
-                try { setInterested(await api(`/api/postings/${posting.id}/interest`, { email: user.email, note })); }
-                catch (e) { setIerr(e.message); }
-              }}>I'm Interested</button>
-            </>
-          )}
-          {ierr && <span className="error">{ierr}</span>}
+          {myApp ? <span className="badge ok">{myApp.status === "Booked" ? "Booked" : "Applied"}</span>
+            : <button className="primary" onClick={() => setApplying(true)}>Apply</button>}
+          <button className="ghost" onClick={() => startDM({ email: posting.producer_email, name: posting.director_name || posting.producer_email, posting })}>
+            Message the Production</button>
         </div>
       )}
-      <h3 style={{ marginTop: 18 }}>Project Chat</h3>
-      <div className="chat">
-        {msgs.length ? msgs.map((m, i) => <p key={i}><b>{m.author}:</b> {m.text}</p>) : <p className="stat">No messages yet.</p>}
-      </div>
-      <div className="row">
-        <input style={{ flex: 1 }} placeholder="Message the crew…" value={text} onChange={(e) => setText(e.target.value)} />
-        <button className="primary" onClick={async () => {
-          setMsgs(await api(`/api/postings/${posting.id}/messages`, { author: user.display_name || user.email || "guest", email: user.email, text }));
-          setText("");
-        }}>Send</button>
-      </div>
+      {applying && <ApplyModal posting={posting} user={user} onClose={() => setApplying(false)}
+        onDone={(l) => { setInterested(l); setApplying(false); }} />}
 
       {mine && (<>
       <h3 style={{ marginTop: 18 }}>Last-Minute Cancellation</h3>
@@ -988,7 +1092,7 @@ function PostingDetail({ posting, user }) {
       </div>
       {cancelOut && <p className={cancelOut.fee ? "error" : "success"}>{cancelOut.fee ? `Fee: $${cancelOut.fee}. ` : ""}{cancelOut.note}</p>}
       <h3 style={{ marginTop: 18 }}>Remove This Crew Call</h3>
-      <p className="hint">Takes down the call, its interested list and its chat. Handy for clearing test posts.</p>
+      <p className="hint">Takes down the call and its applicants. Handy for clearing test posts.</p>
       <button className="ghost danger" onClick={async () => {
         if (!confirmRemove) { setConfirmRemove(true); return; }
         await api(`/api/postings/${posting.id}/delete`, { email: user.email }); setRemoved(true);

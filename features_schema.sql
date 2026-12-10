@@ -97,3 +97,18 @@ CREATE TABLE IF NOT EXISTS message_reads (
     last_read_id INT NOT NULL DEFAULT 0,
     PRIMARY KEY (email, posting_id)
 );
+
+-- Direct messages between two people (optionally about one crew call).
+CREATE TABLE IF NOT EXISTS dms (
+    id         SERIAL PRIMARY KEY,
+    sender     VARCHAR(255),
+    recipient  VARCHAR(255),
+    posting_id INT REFERENCES postings(id) ON DELETE SET NULL,
+    text       TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    read_at    TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS dms_people ON dms (sender, recipient);
+
+-- Applications: Applied until the poster books them.
+ALTER TABLE interests ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'Applied';
