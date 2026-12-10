@@ -512,7 +512,7 @@ function RoleResult({ role, result, posting, user }) {
         {result.safety_filter_applied && " Only people who completed FMTV-UT 101 Production Safety & Set Protocol are shown (Tisch rule for this position on class projects)."}
       </p>
       <table>
-        <thead><tr><th>#</th><th>Name</th><th>Year at sign-up</th><th>Safety training</th><th>Portfolio</th><th>Set experience</th>{ranked && <th>Predicted rating</th>}<th></th></tr></thead>
+        <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Safety training</th><th>Portfolio</th><th>Set experience</th>{ranked && <th>Predicted rating</th>}<th></th></tr></thead>
         <tbody>
           {crew.map((c, i) => (
             <tr key={c.crew_id}>
@@ -553,7 +553,7 @@ function CrewCard({ crewId, reviewer }) {
   if (!person) return null;
   return (
     <div className="panel">
-      <h3><Avatar size={40} />{person.name} <span className="stat">· {person.year_in_school} at sign-up · safety training: {person.safety_status}</span></h3>
+      <h3><Avatar size={40} />{person.name} <span className="stat">· {person.year_in_school} · safety training: {person.safety_status}</span></h3>
       <p className="stat">Interested in: {person.positions.join(", ")}</p>
       <p className="stat">Endorsements & reviews: {rev.count ? `${rev.average}/10 from ${rev.count}` : "none yet"}</p>
       {rev.reviews.map((r, i) => (
