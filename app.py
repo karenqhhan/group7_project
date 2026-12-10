@@ -123,7 +123,7 @@ PROJECT_OPTIONS = [
     ("Music Video / Micro-budget Commercial", "Independent"),
 ]
 def project_display(label):
-    """Name shown in the app: the class name without the "[Senior]"-style year tag."""
+    """Name shown in CrewCall: the class name without the "[Senior]"-style year tag."""
     return re.sub(r"\s*\[.*?\]", "", label).strip()
 
 

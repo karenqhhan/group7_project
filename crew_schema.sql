@@ -1,4 +1,4 @@
--- v2: pseudonymized UGFTV crew directory (people the app recommends).
+-- v2: pseudonymized UGFTV crew directory (people CrewCall recommends).
 -- Loaded by load_crew.py from a CSV that is NOT committed to this public repo.
 DROP TABLE IF EXISTS crew_directory;
 

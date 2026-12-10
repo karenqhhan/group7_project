@@ -98,7 +98,7 @@ def score_candidate(candidate):
 
 
 def recommend_crew(role_dict, candidates, top_n=TOP_N):
-    """One call for the app. Returns tier, probabilities, action, and the crew list."""
+    """One call for CrewCall. Returns tier, probabilities, action, and the crew list."""
     tier, probabilities = predict_role_tier(role_dict)
     pool, safety_filter = eligible_candidates(role_dict, list(candidates or []))
 
