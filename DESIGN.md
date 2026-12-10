@@ -6,6 +6,8 @@
 ## What we took
 - **Tone:** clean, airy and precise. White surfaces, with the crew and roles doing the visual work. Macrostructure is an "ecosystem index": hero with CTA, then a grid for discovery, then a feature trio.
 - **Type:** Proxima Nova (falls back to Montserrat, Helvetica Neue, Arial). Hierarchy comes from weight and scale, not colour.
+- **Capitalization:** Title Case for every heading, field label, tab and button ("Project Title", "Hours Per Shoot Day", "Post & Find Crew"). Short words (a, an, the, and, or, of, to, in, on, for) stay lowercase unless they come first or last. Hints and body text stay in sentence case.
+- **Forms:** no section subheadings that only lead into the fields below them.
   - Hero h1 62/800; section h3-style headings 32/800; card titles 20/700; body 16/1.5; buttons 15–17/700.
 - **Color:** muted, cool, almost monochrome.
   - Ink `#223152` (navy) for text and the primary buttons.

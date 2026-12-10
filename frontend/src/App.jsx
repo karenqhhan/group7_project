@@ -70,9 +70,9 @@ export default function App() {
 
   const tabs = [
     ["home", "Home"],
-    ["post", "Post a role"],
-    ["postings", "Browse roles"],
-    ["account", onboarded ? "My profile" : "Sign up"],
+    ["post", "Post a Role"],
+    ["postings", "Browse Roles"],
+    ["account", onboarded ? "My Profile" : "Sign Up"],
   ];
 
   return (
@@ -88,9 +88,9 @@ export default function App() {
           {user.email ? (
             <>
               <Avatar src={user.photo} size={28} />{user.display_name || user.email}{" "}
-              <button className="ghost" onClick={logOut}>Log out</button>
+              <button className="ghost" onClick={logOut}>Log Out</button>
             </>
-          ) : <button className="primary" onClick={() => go("account")}>Sign up or log in</button>}
+          ) : <button className="primary" onClick={() => go("account")}>Sign Up or Log In</button>}
         </span>
       </header>
       {tab === "home" && <Landing go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
@@ -112,11 +112,11 @@ function Landing({ go, pickRole }) {
       <section className="hero">
         <div className="hero-inner">
           <p className="eyebrow">For NYU student productions</p>
-          <h1>Fill the hard-to-fill crew calls.</h1>
+          <h1>Fill the Hard-to-Fill Crew Calls.</h1>
           <p className="lede">Post a role and get eligible, safety-trained NYU crew in seconds: a fair rotation for easy roles, a ranked shortlist for the hard ones.</p>
           <div className="row">
-            <button className="cta" onClick={() => go("post")}>Post a role</button>
-            <button className="cta-quiet" onClick={() => go("postings")}>Browse roles</button>
+            <button className="cta" onClick={() => go("post")}>Post a Role</button>
+            <button className="cta-quiet" onClick={() => go("postings")}>Browse Roles</button>
           </div>
         </div>
       </section>
@@ -128,7 +128,7 @@ function Landing({ go, pickRole }) {
           <div><b>{st ? st.with_portfolio : "—"}</b><span>with a portfolio or reel</span></div>
         </div>
 
-        <h2 className="section-title">Most-wanted roles in the directory</h2>
+        <h2 className="section-title">Most-Wanted Roles in the Directory</h2>
         <div className="bento">
           {(st ? st.roles : []).map((r, i) => (
             <button key={r.role} className={`tile t${i % 4}`} onClick={() => pickRole(r.role)}>
@@ -138,11 +138,11 @@ function Landing({ go, pickRole }) {
           ))}
         </div>
 
-        <h2 className="section-title">How it works</h2>
+        <h2 className="section-title">How It Works</h2>
         <div className="trio">
-          <div><span className="num">1</span><h3>Post the role</h3><p>Role, project, hours, pay. A quick check flags crew calls that tend to go unanswered.</p></div>
-          <div><span className="num">2</span><h3>We judge the difficulty</h3><p>A decision tree trained on real student shoots predicts how hard the role is to fill.</p></div>
-          <div><span className="num">3</span><h3>Get the right people</h3><p>Easy roles: everyone eligible, in a fair random order. Hard roles: a top 10 ranked by predicted performance.</p></div>
+          <div><span className="num">1</span><h3>Post the Role</h3><p>Role, project, hours, pay. A quick check flags crew calls that tend to go unanswered.</p></div>
+          <div><span className="num">2</span><h3>We Judge the Difficulty</h3><p>A decision tree trained on real student shoots predicts how hard the role is to fill.</p></div>
+          <div><span className="num">3</span><h3>Get the Right People</h3><p>Easy roles: everyone eligible, in a fair random order. Hard roles: a top 10 ranked by predicted performance.</p></div>
         </div>
 
         <blockquote className="quote">
@@ -175,7 +175,7 @@ function Profile({ user, onUser, go, want }) {
       {!editing && want && <p className="gate">Sign up first to {want === "post" ? "post a role" : "browse roles"}. Already have an account? Use the same NYU email to log in.</p>}
       {!editing && (
         <ol className="steps">
-          {["NYU email", "Your profile", "Post or browse roles"].map((label, i) => (
+          {["NYU Email", "Your Profile", "Post or Browse Roles"].map((label, i) => (
             <li key={label} className={i < idx ? "done" : i === idx ? "now" : ""}><span>{i < idx ? "✓" : i + 1}</span>{label}</li>
           ))}
         </ol>
@@ -204,14 +204,14 @@ function EmailStep({ user, onUser }) {
   const [run, notes] = useRun();
   return (
     <div className="card">
-      <h2>Sign up with your NYU email</h2>
+      <h2>Sign Up With Your NYU Email</h2>
       <p className="hint">CrewCall is only for NYU students. Demo: the code is shown here instead of emailed.</p>
       <div className="row">
         <input placeholder="netid@nyu.edu" value={email} onChange={(e) => setEmail(e.target.value)} />
         <button className="primary" onClick={() => run(async () => {
           const r = await api("/api/verify/start", { email });
           setDemoCode(r.demo_code);
-        })}>Send code</button>
+        })}>Send Code</button>
       </div>
       {demoCode && (
         <div className="row" style={{ marginTop: 12 }}>
@@ -238,11 +238,11 @@ function ProfileStep({ user, onUser }) {
   const toggleRole = (r) => set("roles_wanted", (picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r]).join(", "));
   return (
     <div className="card">
-      <h2>Your profile</h2>
+      <h2>Your Profile</h2>
       <p className="hint">One profile for everyone. Producers see it when you're interested in a role, and crew see it when you post one.</p>
       <div className="row photo-row">
         <Avatar src={p.photo} size={88} />
-        <label className="ghost upload">{p.photo ? "Change photo" : "Add a photo"}
+        <label className="ghost upload">{p.photo ? "Change Photo" : "Add a Photo"}
           <input type="file" accept="image/*" hidden onChange={async (e) => {
             const f = e.target.files[0]; if (f) set("photo", await shrinkPhoto(f));
           }} />
@@ -252,9 +252,9 @@ function ProfileStep({ user, onUser }) {
       </div>
       <div className="grid2">
         <label className="f">Name<input value={a.display_name} onChange={(e) => setA({ ...a, display_name: e.target.value })} /></label>
-        <label className="f">NYU email<input value={user.email} disabled /></label>
-        <label className="f">Phone (optional)<input type="tel" placeholder="(212) 555-0123" value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value })} /></label>
-        <label className="f">Graduation year
+        <label className="f">NYU Email<input value={user.email} disabled /></label>
+        <label className="f">Phone (Optional)<input type="tel" placeholder="(212) 555-0123" value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value })} /></label>
+        <label className="f">Graduation Year
           <select value={a.grad_year} onChange={(e) => setA({ ...a, grad_year: e.target.value })}>
             <option value="">Pick one</option>{GRAD_YEARS.map((y) => <option key={y}>{y}</option>)}
           </select>
@@ -264,9 +264,9 @@ function ProfileStep({ user, onUser }) {
             <option value="">Pick one</option>{["Completed", "In progress", "Not completed"].map((v) => <option key={v}>{v}</option>)}
           </select>
         </label>
-        <label className="f">Minimum day rate ($, 0 = will work unpaid)<input type="number" min="0" value={p.min_rate} onChange={(e) => set("min_rate", Number(e.target.value))} /></label>
+        <label className="f">Minimum Day Rate ($, 0 = Will Work Unpaid)<input type="number" min="0" value={p.min_rate} onChange={(e) => set("min_rate", Number(e.target.value))} /></label>
       </div>
-      <p className="f-label">Roles you're interested in</p>
+      <p className="f-label">Roles You're Interested In</p>
       <div className="chips">
         {POSITIONS.map((r) => (
           <button type="button" key={r} className={`chip ${picked.includes(r) ? "on" : ""}`} onClick={() => toggleRole(r)}>{r}</button>
@@ -275,21 +275,21 @@ function ProfileStep({ user, onUser }) {
       <label className="f" style={{ marginTop: 16 }}>Bio
         <textarea placeholder="A few lines about you and what you like working on" value={p.bio} onChange={(e) => set("bio", e.target.value)} />
       </label>
-      <label className="f" style={{ marginTop: 12 }}>Past set experience
+      <label className="f" style={{ marginTop: 12 }}>Past Set Experience
         <textarea placeholder="e.g. Gaffer on 'Night Bus' (Narrative Workshop, 2025); 2nd AC on two Sight & Sound shoots" value={p.past_experience} onChange={(e) => set("past_experience", e.target.value)} />
       </label>
       <div className="grid2" style={{ marginTop: 12 }}>
-        <label className="f">Other skills & gear<input placeholder="e.g. Aputure lights, focus pulling, Premiere" value={p.skills} onChange={(e) => set("skills", e.target.value)} /></label>
-        <label className="f">Availability and hours<input placeholder="e.g. weekends in March, up to 12 h days" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
-        <label className="f">Portfolio / reel link (optional)<input value={p.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} /></label>
-        <label className="f">Website or social (optional)<input placeholder="e.g. instagram.com/yourhandle" value={p.contact_link} onChange={(e) => set("contact_link", e.target.value)} /></label>
+        <label className="f">Other Skills & Gear<input placeholder="e.g. Aputure lights, focus pulling, Premiere" value={p.skills} onChange={(e) => set("skills", e.target.value)} /></label>
+        <label className="f">Availability and Hours<input placeholder="e.g. weekends in March, up to 12 h days" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
+        <label className="f">Portfolio / Reel Link (Optional)<input value={p.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} /></label>
+        <label className="f">Website or Social (Optional)<input placeholder="e.g. instagram.com/yourhandle" value={p.contact_link} onChange={(e) => set("contact_link", e.target.value)} /></label>
       </div>
       <label className="row check"><input type="checkbox" checked={p.has_license} onChange={(e) => set("has_license", e.target.checked)} /> I have a driver's license and can drive a production van</label>
       <p><button className="primary" onClick={() => run(async () => {
         await api("/api/account", { email: user.email, ...a });
         await api("/api/profile", { email: user.email, display_name: a.display_name, ...p });
         onUser(await api(`/api/me?email=${encodeURIComponent(user.email)}`));
-      })}>Save profile</button></p>
+      })}>Save Profile</button></p>
       {notes}
     </div>
   );
@@ -304,19 +304,19 @@ function ProducerStep({ user, onUser }) {
   const set = (k, v) => setF({ ...f, [k]: v });
   return (
     <div className="card">
-      <h2>Project verification</h2>
+      <h2>Project Verification</h2>
       <p className="hint">The first time you post, we confirm the project and its class, so anyone on the team (director, producer, AP) can post. Demo: approved on submit; the real version checks the course roster.</p>
       <div className="grid3">
-        <label className="f">Production name<input value={f.production_name} onChange={(e) => set("production_name", e.target.value)} /></label>
-        <label className="f">Class or project type<input list="producer-projects" value={f.course} onChange={(e) => set("course", e.target.value)} />
+        <label className="f">Production Name<input value={f.production_name} onChange={(e) => set("production_name", e.target.value)} /></label>
+        <label className="f">Class or Project Type<input list="producer-projects" value={f.course} onChange={(e) => set("course", e.target.value)} />
           <datalist id="producer-projects">{projects.map((p) => <option key={p} value={p} />)}</datalist></label>
-        <label className="f">Your role on it
+        <label className="f">Your Role on It
           <select value={f.production_role} onChange={(e) => set("production_role", e.target.value)}>
             {["Producer", "Director", "Associate Producer", "UPM / Line Producer", "1st AD", "Other"].map((r) => <option key={r}>{r}</option>)}
           </select>
         </label>
       </div>
-      <p><button className="primary" onClick={() => run(async () => onUser(await api("/api/producer/verify", { email: user.email, ...f })))}>Verify my project</button></p>
+      <p><button className="primary" onClick={() => run(async () => onUser(await api("/api/producer/verify", { email: user.email, ...f })))}>Verify My Project</button></p>
       {notes}
     </div>
   );
@@ -333,13 +333,13 @@ function ProfileSummary({ user, onEdit, go }) {
         <div className="row">
           <span className="badge ok">NYU verified</span>
           {user.producer_verified && <span className="badge ok">Verified project: {user.production_name}</span>}
-          <button className="ghost" onClick={onEdit}>Edit profile</button>
+          <button className="ghost" onClick={onEdit}>Edit Profile</button>
         </div>
         </div>
       </div>
       <div className="choice-row">
-        <button type="button" className="choice" onClick={() => go("post")}><b>Post a role</b><span>Find crew for your production</span></button>
-        <button type="button" className="choice" onClick={() => go("postings")}><b>Browse roles</b><span>See open crew calls and say you're interested</span></button>
+        <button type="button" className="choice" onClick={() => go("post")}><b>Post a Role</b><span>Find Crew for Your Production</span></button>
+        <button type="button" className="choice" onClick={() => go("postings")}><b>Browse Roles</b><span>See open crew calls and say you're interested</span></button>
       </div>
     </>
   );
@@ -414,9 +414,9 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
   if (!user.email_verified || !user.has_crew_profile) {
     return (
       <div className="card">
-        <h2>Post a role</h2>
+        <h2>Post a Role</h2>
         <p className="hint">Sign up with your NYU email and build your profile first. It takes a minute.</p>
-        <button className="primary" onClick={goAccount}>{user.email_verified ? "Finish my profile" : "Sign up"}</button>
+        <button className="primary" onClick={goAccount}>{user.email_verified ? "Finish My Profile" : "Sign Up"}</button>
       </div>
     );
   }
@@ -425,47 +425,44 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
   return (
     <>
       <form className="card" onSubmit={submit}>
-        <h2>Post a crew call</h2>
+        <h2>Post a Crew Call</h2>
         <p className="hint">The same questions as the UGFTV crew-call form. Pick every position you need; each one gets its own list of crew.</p>
 
-        <p className="f-label">The project</p>
         <div className="grid2">
-          <label className="f">Project title<input required value={form.project_title} onChange={(e) => set("project_title", e.target.value)} /></label>
-          <label className="f">Director's name<input required placeholder="First Last" value={form.director_name} onChange={(e) => set("director_name", e.target.value)} /></label>
+          <label className="f">Project Title<input required value={form.project_title} onChange={(e) => set("project_title", e.target.value)} /></label>
+          <label className="f">Director's Name<input required placeholder="First Last" value={form.director_name} onChange={(e) => set("director_name", e.target.value)} /></label>
         </div>
-        <label className="f" style={{ marginTop: 12 }}>1-sentence logline<input required value={form.logline} onChange={(e) => set("logline", e.target.value)} /></label>
+        <label className="f" style={{ marginTop: 12 }}>1-Sentence Logline<input required value={form.logline} onChange={(e) => set("logline", e.target.value)} /></label>
         <div className="grid3" style={{ marginTop: 12 }}>
-          <label className="f">Your production role<input required placeholder="e.g. Producer, Director" value={form.production_role} onChange={(e) => set("production_role", e.target.value)} /></label>
-          <label className="f">UGFTV class or project type
+          <label className="f">Your Production Role<input required placeholder="e.g. Producer, Director" value={form.production_role} onChange={(e) => set("production_role", e.target.value)} /></label>
+          <label className="f">UGFTV Class or Project Type
             <input list="projects" required value={form.Project_Text} onChange={(e) => set("Project_Text", e.target.value)} placeholder="e.g. Sight & Sound: Filmmaking" />
             <datalist id="projects">{options.project_suggestions.map((p) => <option key={p} value={p} />)}</datalist>
           </label>
-          <label className="f">Other contact (optional)<input placeholder="Mobile, WhatsApp" value={form.other_contact} onChange={(e) => set("other_contact", e.target.value)} /></label>
+          <label className="f">Other Contact (Optional)<input placeholder="Mobile, WhatsApp" value={form.other_contact} onChange={(e) => set("other_contact", e.target.value)} /></label>
         </div>
-
-        <p className="f-label">The shoot</p>
-        <div className="grid3">
-          <label className="f">Production start date<input type="date" required value={form.start_date} onChange={(e) => set("start_date", e.target.value)} /></label>
-          <label className="f">Production end date<input type="date" required value={form.end_date} onChange={(e) => set("end_date", e.target.value)} /></label>
+        <div className="grid3" style={{ marginTop: 12 }}>
+          <label className="f">Production Start Date<input type="date" required value={form.start_date} onChange={(e) => set("start_date", e.target.value)} /></label>
+          <label className="f">Production End Date<input type="date" required value={form.end_date} onChange={(e) => set("end_date", e.target.value)} /></label>
           <label className="f">Location<input required placeholder="City, State, Country" value={form.location} onChange={(e) => set("location", e.target.value)} /></label>
-          <label className="f">Hours per shoot day<input type="number" min="1" max="24" value={form.Daily_Hours} onChange={(e) => set("Daily_Hours", Number(e.target.value))} /></label>
-          <label className="f">Crew size<input type="number" min="1" value={form.Crew_Size} onChange={(e) => set("Crew_Size", Number(e.target.value))} /></label>
-          <label className="f">Pay per day ($, 0 = unpaid)<input type="number" min="0" value={form.Pay_Per_Day} onChange={(e) => set("Pay_Per_Day", Number(e.target.value))} /></label>
-          <label className="f">Required PA / set hours (optional)<input type="number" min="0" value={form.Required_Hours} onChange={(e) => set("Required_Hours", Number(e.target.value))} /></label>
+          <label className="f">Hours Per Shoot Day<input type="number" min="1" max="24" value={form.Daily_Hours} onChange={(e) => set("Daily_Hours", Number(e.target.value))} /></label>
+          <label className="f">Crew Size<input type="number" min="1" value={form.Crew_Size} onChange={(e) => set("Crew_Size", Number(e.target.value))} /></label>
+          <label className="f">Pay Per Day ($, 0 = Unpaid)<input type="number" min="0" value={form.Pay_Per_Day} onChange={(e) => set("Pay_Per_Day", Number(e.target.value))} /></label>
+          <label className="f">Required PA / Set Hours (Optional)<input type="number" min="0" value={form.Required_Hours} onChange={(e) => set("Required_Hours", Number(e.target.value))} /></label>
         </div>
         {form.start_date && form.end_date && <p className="stat">{shootDays(form.start_date, form.end_date)} shoot day(s)</p>}
 
-        <p className="f-label">Crew positions you're looking to fill</p>
+        <p className="f-label">Crew Positions You're Looking to Fill</p>
         <div className="chips">
           {CALL_POSITIONS.map((r) => (
             <button type="button" key={r} className={`chip ${positions.includes(r) ? "on" : ""}`} onClick={() => toggle(r)}>{r}</button>
           ))}
         </div>
-        <label className="f" style={{ marginTop: 12 }}>Other positions (optional, comma-separated)<input placeholder="e.g. Colorist, DIT" value={other} onChange={(e) => setOther(e.target.value)} /></label>
-        <label className="f" style={{ marginTop: 12 }}>Additional details (optional)
+        <label className="f" style={{ marginTop: 12 }}>Other Positions (Optional, Comma-Separated)<input placeholder="e.g. Colorist, DIT" value={other} onChange={(e) => setOther(e.target.value)} /></label>
+        <label className="f" style={{ marginTop: 12 }}>Additional Details (Optional)
           <textarea placeholder="Production details, website, social" value={form.details} onChange={(e) => set("details", e.target.value)} />
         </label>
-        <p><button className="primary" type="submit" disabled={busy}>{busy ? "Posting…" : "Post & find crew"}</button></p>
+        <p><button className="primary" type="submit" disabled={busy}>{busy ? "Posting…" : "Post & Find Crew"}</button></p>
         {error && <p className="error">{error}</p>}
         {choices.length > 0 && (
           <div className="row">
@@ -478,7 +475,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
 
       {results.length > 0 && (
         <div className="card">
-          <h3>Crew-call check{" "}
+          <h3>Crew-Call Check{" "}
             <span className={`badge ${results[0].posting.screening_status === "clear" ? "ok" : results[0].posting.screening_status === "review" ? "warn" : "bad"}`}>
               {results[0].posting.screening_status === "clear" ? "Looks good" : results[0].posting.screening_status === "review" ? "Suggestions" : "Needs changes"}
             </span>
@@ -510,7 +507,7 @@ function RoleResult({ role, result, posting, user }) {
         {result.safety_filter_applied && " Only people who completed FMTV-UT 101 Production Safety & Set Protocol are shown (Tisch rule for this position on class projects)."}
       </p>
       <table>
-        <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Safety training</th><th>Portfolio</th><th>Set experience</th>{ranked && <th>Predicted rating</th>}<th></th></tr></thead>
+        <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Safety Training</th><th>Portfolio</th><th>Set Experience</th>{ranked && <th>Predicted Rating</th>}<th></th></tr></thead>
         <tbody>
           {crew.map((c, i) => (
             <tr key={c.crew_id}>
@@ -529,7 +526,7 @@ function RoleResult({ role, result, posting, user }) {
         </tbody>
       </table>
       {!ranked && shown < result.recommended_crew.length && (
-        <p><button className="ghost" onClick={() => setShown(shown + PAGE)}>Show more</button></p>
+        <p><button className="ghost" onClick={() => setShown(shown + PAGE)}>Show More</button></p>
       )}
       {openCrew && <CrewCard crewId={openCrew} reviewer={user.email} />}
     </div>
@@ -584,7 +581,7 @@ function Postings({ user }) {
 
   return (
     <div className="card">
-      <h2>Browse roles</h2>
+      <h2>Browse Roles</h2>
       <p className="hint">Open crew calls from verified NYU productions. Open one to read the details, say you're interested, or chat.</p>
       {!list.length && <p className="stat">No open roles yet.</p>}
       <table>
@@ -637,7 +634,7 @@ function PostingDetail({ posting, user }) {
       ) : <p style={{ marginTop: 0 }}>{posting.description}</p>}
       {mine ? (
         <>
-          <h3 style={{ marginTop: 18 }}>Interested crew ({interested.length})</h3>
+          <h3 style={{ marginTop: 18 }}>Interested Crew ({interested.length})</h3>
           {interested.length ? (
             <table><tbody>{interested.map((i) => (
               <tr key={i.email}><td><span className="who-cell"><Avatar src={i.photo} size={32} /><b>{i.display_name}</b></span></td><td>Class of {i.grad_year}</td>
@@ -654,13 +651,13 @@ function PostingDetail({ posting, user }) {
                 setIerr("");
                 try { setInterested(await api(`/api/postings/${posting.id}/interest`, { email: user.email, note })); }
                 catch (e) { setIerr(e.message); }
-              }}>I'm interested</button>
+              }}>I'm Interested</button>
             </>
           )}
           {ierr && <span className="error">{ierr}</span>}
         </div>
       )}
-      <h3 style={{ marginTop: 18 }}>Project chat</h3>
+      <h3 style={{ marginTop: 18 }}>Project Chat</h3>
       <div className="chat">
         {msgs.length ? msgs.map((m, i) => <p key={i}><b>{m.author}:</b> {m.text}</p>) : <p className="stat">No messages yet.</p>}
       </div>
@@ -673,13 +670,13 @@ function PostingDetail({ posting, user }) {
       </div>
 
       {mine && (<>
-      <h3 style={{ marginTop: 18 }}>Last-minute cancellation</h3>
+      <h3 style={{ marginTop: 18 }}>Last-Minute Cancellation</h3>
       <p className="hint">Crew who cancel within 48 hours of call time pay ${posting.cancellation_fee} (25% of the posted pay, minimum $15).</p>
       <div className="row">
         <input placeholder="Crew ID (e.g. C0821)" value={cancel.crew_id} onChange={(e) => setCancel({ ...cancel, crew_id: e.target.value })} />
         <label className="stat">Hours before call <input type="number" style={{ width: 80 }} value={cancel.hours_before_call}
           onChange={(e) => setCancel({ ...cancel, hours_before_call: Number(e.target.value) })} /></label>
-        <button className="ghost" onClick={async () => setCancelOut(await api(`/api/postings/${posting.id}/cancel`, cancel))}>Cancel booking</button>
+        <button className="ghost" onClick={async () => setCancelOut(await api(`/api/postings/${posting.id}/cancel`, cancel))}>Cancel Booking</button>
       </div>
       {cancelOut && <p className={cancelOut.fee ? "error" : "success"}>{cancelOut.fee ? `Fee: $${cancelOut.fee}. ` : ""}{cancelOut.note}</p>}
       </>)}
