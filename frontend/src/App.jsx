@@ -487,6 +487,15 @@ function ProducerStep({ user, onUser }) {
   );
 }
 
+function Fact({ label, value, ok }) {
+  return (
+    <div className={`fact ${ok ? "ok" : ""}`}>
+      <span className="fact-label">{label}</span>
+      <span className="fact-value">{ok && <span className="tick">✓</span>}{value}</span>
+    </div>
+  );
+}
+
 function ProfileSummary({ user, onEdit, go }) {
   const [prof, setProf] = useState(null);
   useEffect(() => { api(`/api/profile?email=${encodeURIComponent(user.email)}`).then(setProf); }, [user.email]);
@@ -498,7 +507,7 @@ function ProfileSummary({ user, onEdit, go }) {
         <h2>{user.display_name}</h2>
         <p className="hint">Class of {user.grad_year} · {user.email}</p>
         <div className="row">
-          <span className="badge ok">NYU verified</span>
+          <span className="badge ok">NYU Verified</span>
           {user.producer_verified && <span className="badge ok">Verified project: {user.production_name}</span>}
           <button className="ghost" onClick={onEdit}>Edit Profile</button>
         </div>
@@ -508,18 +517,30 @@ function ProfileSummary({ user, onEdit, go }) {
         <div className="card">
           <h3>About</h3>
           {prof.bio && <p style={{ marginTop: 0 }}>{prof.bio}</p>}
-          <p className="stat">
-            {prof.roles_wanted && <>Interested in: {prof.roles_wanted}<br /></>}
-            Safety training: {prof.safety_status || "Not given"}{prof.has_license && " · Has a driver's license"}
-            {prof.skills && <><br />Skills & gear: {prof.skills}</>}
-          </p>
+          <p className="f-label">Roles Interested In</p>
+          <div className="chips">
+            {(prof.roles_wanted || "").split(", ").filter(Boolean).map((r) => <span key={r} className="chip on static">{r}</span>)}
+            {!prof.roles_wanted && <span className="stat">None added yet.</span>}
+          </div>
+          <div className="facts">
+            <Fact label="Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
+            <Fact label="Driver's License" value={prof.has_license ? "Yes" : "No"} ok={prof.has_license} />
+            <Fact label="Graduation Year" value={user.grad_year ? `Class of ${user.grad_year}` : "Not given"} />
+            <Fact label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will Work Unpaid"} />
+            {prof.availability && <Fact label="Availability" value={prof.availability} />}
+            {prof.portfolio_url && <Fact label="Portfolio" value={<a href={prof.portfolio_url} target="_blank" rel="noreferrer">Open Link</a>} />}
+          </div>
+          {prof.skills && (<>
+            <p className="f-label">Skills & Gear</p>
+            <div className="chips">{prof.skills.split(/,\s*/).filter(Boolean).map((k) => <span key={k} className="chip static">{k}</span>)}</div>
+          </>)}
           <h3 style={{ marginTop: 20 }}>Set Experience</h3>
           <ExperienceList list={prof.experiences || []} />
         </div>
       )}
       <div className="choice-row">
         <button type="button" className="choice" onClick={() => go("post")}><b>Post a Role</b><span>Find Crew for Your Production</span></button>
-        <button type="button" className="choice" onClick={() => go("discover")}><b>Discover Roles</b><span>See open crew calls and say you're interested</span></button>
+        <button type="button" className="choice" onClick={() => go("discover")}><b>Discover Roles</b><span>See open crew calls and apply</span></button>
       </div>
     </>
   );

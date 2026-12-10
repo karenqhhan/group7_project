@@ -200,3 +200,12 @@ button.danger { color: var(--bad); border-color: #e8b4bb; }
 .modal-head h2 { margin: 0; }
 .apply-facts p { margin: 6px 0; }
 .apply-facts ul { margin: 4px 0 0 18px; padding: 0; }
+
+/* ---------- Profile About: labeled boxes */
+.chip.static { cursor: default; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin: 16px 0; }
+.fact { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid #dfe7f0; border-radius: 10px; background: #f7fafd; }
+.fact.ok { border-color: #bfe3cb; background: #eef8f1; }
+.fact-label { font-size: 12px; font-weight: 600; color: #66738a; text-transform: uppercase; letter-spacing: 0.04em; }
+.fact-value { font-weight: 600; color: #223152; }
+.tick { color: #2e8b57; margin-right: 6px; }
