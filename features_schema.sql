@@ -88,3 +88,4 @@ ALTER TABLE postings ADD COLUMN IF NOT EXISTS end_date        DATE;
 ALTER TABLE postings ADD COLUMN IF NOT EXISTS location        VARCHAR(255);
 ALTER TABLE postings ADD COLUMN IF NOT EXISTS details         TEXT;
 ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS photo TEXT;  -- small data: URL, resized in the browser
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS experiences TEXT;  -- JSON list of set credits (role, project, type, director, location, dates)

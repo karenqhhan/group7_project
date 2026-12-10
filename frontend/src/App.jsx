@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // ---------------------------------------------------------------- helpers
 async function api(path, body) {
@@ -21,20 +21,67 @@ const PAGE = 20;
 const PLACEHOLDER = "/avatar-placeholder.png";
 const Avatar = ({ src, size = 32 }) => <img className="avatar" src={src || PLACEHOLDER} alt="" width={size} height={size} />;
 
-// Shrink an uploaded photo to a small square in the browser before saving it.
-function shrinkPhoto(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const s = Math.min(img.width, img.height), c = document.createElement("canvas");
-      c.width = c.height = 256;
-      c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
-      resolve(c.toDataURL("image/jpeg", 0.85));
+// Photo crop step: drag to reposition, slider to zoom, saved as a small 256 px square.
+const CROP = 240;
+function PhotoCropper({ src, onDone, onCancel }) {
+  const [img, setImg] = useState(null);
+  const [zoom, setZoom] = useState(1);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const drag = useRef(null);
+  useEffect(() => {
+    const i = new Image();
+    i.onload = () => {
+      const sc = CROP / Math.min(i.width, i.height);
+      setImg(i); setZoom(1); setPos({ x: (CROP - i.width * sc) / 2, y: (CROP - i.height * sc) / 2 });
     };
-    img.onerror = () => reject(new Error("That file isn't an image."));
-    img.src = URL.createObjectURL(file);
+    i.src = src;
+  }, [src]);
+  if (!img) return null;
+  const scaleFor = (z) => (CROP / Math.min(img.width, img.height)) * z;
+  const scale = scaleFor(zoom);
+  const clamp = (p, sc) => ({
+    x: Math.min(0, Math.max(CROP - img.width * sc, p.x)),
+    y: Math.min(0, Math.max(CROP - img.height * sc, p.y)),
   });
+  function changeZoom(z) {   // zoom around the centre of the circle
+    const cx = (CROP / 2 - pos.x) / scale, cy = (CROP / 2 - pos.y) / scale, ns = scaleFor(z);
+    setZoom(z); setPos(clamp({ x: CROP / 2 - cx * ns, y: CROP / 2 - cy * ns }, ns));
+  }
+  function save() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    c.getContext("2d").drawImage(img, -pos.x / scale, -pos.y / scale, CROP / scale, CROP / scale, 0, 0, 256, 256);
+    onDone(c.toDataURL("image/jpeg", 0.85));
+  }
+  return (
+    <div className="panel cropper">
+      <h3 style={{ marginTop: 0 }}>Adjust Your Photo</h3>
+      <div className="crop-frame" style={{ width: CROP, height: CROP }}
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, start: pos }; }}
+        onPointerMove={(e) => {
+          if (!drag.current) return;
+          const d = drag.current;
+          setPos(clamp({ x: d.start.x + e.clientX - d.x, y: d.start.y + e.clientY - d.y }, scale));
+        }}
+        onPointerUp={() => { drag.current = null; }}>
+        <img src={src} alt="" draggable={false}
+          style={{ width: img.width * scale, height: img.height * scale, transform: `translate(${pos.x}px, ${pos.y}px)` }} />
+      </div>
+      <label className="row zoom">Zoom
+        <input type="range" min="1" max="3" step="0.01" value={zoom} onChange={(e) => changeZoom(Number(e.target.value))} />
+      </label>
+      <p className="stat">Drag the photo to reposition it.</p>
+      <div className="row">
+        <button type="button" className="primary" onClick={save}>Use Photo</button>
+        <button type="button" className="ghost" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
 }
+const readFile = (file) => new Promise((resolve, reject) => {
+  if (!file.type.startsWith("image/")) { reject(new Error("That file isn't an image.")); return; }
+  const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file);
+});
 const yes = (v) => (v ? "Yes" : "No");
 
 // ---------------------------------------------------------------- app shell
@@ -68,11 +115,12 @@ export default function App() {
     setUser(u);
   }
 
+  const [menu, setMenu] = useState(false);
   const tabs = [
     ["home", "Home"],
+    ["discover", "Discover"],
+    ["search", "Search"],
     ["post", "Post a Role"],
-    ["postings", "Browse Roles"],
-    ["account", onboarded ? "My Profile" : "Sign Up"],
   ];
 
   return (
@@ -86,10 +134,18 @@ export default function App() {
         </nav>
         <span className="who">
           {user.email ? (
-            <>
-              <Avatar src={user.photo} size={28} />{user.display_name || user.email}{" "}
-              <button className="ghost" onClick={logOut}>Log Out</button>
-            </>
+            <div className="menu-wrap">
+              <button className="me" onClick={() => setMenu(!menu)}>
+                <Avatar src={user.photo} size={30} />{user.display_name || user.email} <span className="caret">▾</span>
+              </button>
+              {menu && (
+                <div className="menu" onClick={() => setMenu(false)}>
+                  <button onClick={() => go("account")}>My Profile</button>
+                  <button onClick={() => go("mine")}>My Postings & Messages</button>
+                  <button onClick={logOut}>Log Out</button>
+                </div>
+              )}
+            </div>
           ) : <button className="primary" onClick={() => go("account")}>Sign Up or Log In</button>}
         </span>
       </header>
@@ -97,7 +153,9 @@ export default function App() {
       <main>
         {tab === "account" && <Profile user={user} onUser={signedIn} go={go} want={want} />}
         {tab === "post" && <PostRole key={presetRole} presetRole={presetRole} user={user} onUser={signedIn} goAccount={() => go("account")} />}
-        {tab === "postings" && <Postings user={user} />}
+        {tab === "discover" && <Discover user={user} />}
+        {tab === "search" && <Search user={user} />}
+        {tab === "mine" && <MyPostings user={user} />}
       </main>
     </>
   );
@@ -116,7 +174,7 @@ function Landing({ go, pickRole }) {
           <p className="lede">Post a role and get eligible, safety-trained NYU crew in seconds: a fair rotation for easy roles, a ranked shortlist for the hard ones.</p>
           <div className="row">
             <button className="cta" onClick={() => go("post")}>Post a Role</button>
-            <button className="cta-quiet" onClick={() => go("postings")}>Browse Roles</button>
+            <button className="cta-quiet" onClick={() => go("discover")}>Browse Roles</button>
           </div>
         </div>
       </section>
@@ -162,7 +220,7 @@ const POSITIONS = ["Production Assistant", "2nd Camera Assistant", "1st Camera A
   "Director of Photography", "Producer", "UPM / Line Producer", "Casting Director", "Production Designer",
   "Art Director", "Animation", "VFX / Colorist", "Sustainability Coordinator", "Sound", "Hair / Makeup / Wardrobe",
   "Photo / BTS", "Music Composer", "Other creative", "Open to anything"];
-const EMPTY_PROFILE = { photo: "", roles_wanted: "", bio: "", past_experience: "", skills: "", has_license: false, safety_status: "",
+const EMPTY_PROFILE = { photo: "", roles_wanted: "", bio: "", experiences: [], skills: "", has_license: false, safety_status: "",
   portfolio_url: "", contact_link: "", min_rate: 0, availability: "" };
 
 function Profile({ user, onUser, go, want }) {
@@ -172,10 +230,10 @@ function Profile({ user, onUser, go, want }) {
   const idx = { email: 0, profile: 1, done: 2 }[step];
   return (
     <>
-      {!editing && want && <p className="gate">Sign up first to {want === "post" ? "post a role" : "browse roles"}. Already have an account? Use the same NYU email to log in.</p>}
+      {!editing && want && <p className="gate">Sign up first to {{ post: "post a role", discover: "discover crew calls", search: "search crew calls", mine: "see your postings" }[want] || "continue"}. Already have an account? Use the same NYU email to log in.</p>}
       {!editing && (
         <ol className="steps">
-          {["NYU Email", "Your Profile", "Post or Browse Roles"].map((label, i) => (
+          {["NYU Email", "Your Profile", "Discover or Post Roles"].map((label, i) => (
             <li key={label} className={i < idx ? "done" : i === idx ? "now" : ""}><span>{i < idx ? "✓" : i + 1}</span>{label}</li>
           ))}
         </ol>
@@ -234,6 +292,8 @@ function ProfileStep({ user, onUser }) {
       .then((r) => r.email && setP({ ...EMPTY_PROFILE, ...r, min_rate: Number(r.min_rate) }));
   }, [user.email]);
   const set = (k, v) => setP({ ...p, [k]: v });
+  const [cropSrc, setCropSrc] = useState(null);
+  const [photoErr, setPhotoErr] = useState("");
   const picked = p.roles_wanted ? p.roles_wanted.split(", ").filter(Boolean) : [];
   const toggleRole = (r) => set("roles_wanted", (picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r]).join(", "));
   return (
@@ -244,12 +304,17 @@ function ProfileStep({ user, onUser }) {
         <Avatar src={p.photo} size={88} />
         <label className="ghost upload">{p.photo ? "Change Photo" : "Add a Photo"}
           <input type="file" accept="image/*" hidden onChange={async (e) => {
-            const f = e.target.files[0]; if (f) set("photo", await shrinkPhoto(f));
+            const f = e.target.files[0]; e.target.value = "";
+            setPhotoErr("");
+            if (f) { try { setCropSrc(await readFile(f)); } catch (x) { setPhotoErr(x.message); } }
           }} />
         </label>
+        {p.photo && !cropSrc && <button type="button" className="ghost" onClick={() => setCropSrc(p.photo)}>Adjust</button>}
         {p.photo && <button type="button" className="ghost" onClick={() => set("photo", "")}>Remove</button>}
         <span className="stat">Optional. A clear headshot helps producers recognise you.</span>
       </div>
+      {photoErr && <p className="error">{photoErr}</p>}
+      {cropSrc && <PhotoCropper src={cropSrc} onCancel={() => setCropSrc(null)} onDone={(d) => { set("photo", d); setCropSrc(null); }} />}
       <h3 className="section">Basic Info</h3>
       <div className="grid2">
         <label className="f">Name<input value={a.display_name} onChange={(e) => setA({ ...a, display_name: e.target.value })} /></label>
@@ -277,9 +342,7 @@ function ProfileStep({ user, onUser }) {
       <label className="f" style={{ marginTop: 16 }}>Bio
         <textarea placeholder="A few lines about you and what you like working on" value={p.bio} onChange={(e) => set("bio", e.target.value)} />
       </label>
-      <label className="f" style={{ marginTop: 12 }}>Past Set Experience
-        <textarea placeholder="e.g. Gaffer on 'Night Bus' (Narrative Workshop, 2025); 2nd AC on two Sight & Sound shoots" value={p.past_experience} onChange={(e) => set("past_experience", e.target.value)} />
-      </label>
+      <ExperienceEditor list={p.experiences || []} onChange={(l) => set("experiences", l)} />
       <h3 className="section">Skills & Links</h3>
       <div className="grid2">
         <label className="f">Other Skills & Gear<input placeholder="e.g. Aputure lights, focus pulling, Premiere" value={p.skills} onChange={(e) => set("skills", e.target.value)} /></label>
@@ -294,6 +357,90 @@ function ProfileStep({ user, onUser }) {
         onUser(await api(`/api/me?email=${encodeURIComponent(user.email)}`));
       })}>Save Profile</button></p>
       {notes}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- set experience, LinkedIn-style but for film credits
+const EMPTY_EXP = { role: "", project: "", project_type: "", director: "", location: "", start: "", end: "", current: false, description: "" };
+const monthLabel = (ym) => (ym ? new Date(`${ym}-01T12:00`).toLocaleString("en-US", { month: "short", year: "numeric" }) : "");
+const expDates = (e) => `${monthLabel(e.start)}${e.start ? " – " : ""}${e.current ? "Present" : monthLabel(e.end)}`;
+
+function ExperienceList({ list, onEdit, onRemove }) {
+  if (!list.length) return <p className="stat">No set experience added yet.</p>;
+  return (
+    <ul className="exp-list">
+      {list.map((e, i) => (
+        <li key={i}>
+          <span className="exp-dot" />
+          <div className="exp-body">
+            <b>{e.role}</b>
+            <div>{e.project}{e.project_type && ` · ${e.project_type}`}</div>
+            <div className="stat">{[expDates(e), e.director && `Dir. ${e.director}`, e.location].filter(Boolean).join(" · ")}</div>
+            {e.description && <p>{e.description}</p>}
+          </div>
+          {onEdit && (
+            <div className="row">
+              <button type="button" className="ghost" onClick={() => onEdit(i)}>Edit</button>
+              <button type="button" className="ghost" onClick={() => onRemove(i)}>Remove</button>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ExperienceEditor({ list, onChange }) {
+  const [draft, setDraft] = useState(null);   // { index, entry }
+  const [opts, setOpts] = useState({ role_suggestions: [], project_suggestions: [] });
+  const [err, setErr] = useState("");
+  useEffect(() => { api("/api/options").then(setOpts); }, []);
+  const e = draft && draft.entry;
+  const set = (k, v) => setDraft({ ...draft, entry: { ...e, [k]: v } });
+  function save() {
+    if (!e.role.trim() || !e.project.trim()) { setErr("Add your role and the project title."); return; }
+    if (e.start && !e.current && e.end && e.end < e.start) { setErr("End date is before the start date."); return; }
+    const next = [...list];
+    if (draft.index === null) next.unshift(e); else next[draft.index] = e;
+    next.sort((a, b) => (b.current - a.current) || (b.start || "").localeCompare(a.start || ""));
+    onChange(next); setDraft(null); setErr("");
+  }
+  return (
+    <div style={{ marginTop: 16 }}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <p className="f-label" style={{ margin: 0 }}>Set Experience</p>
+        {!draft && <button type="button" className="ghost" onClick={() => setDraft({ index: null, entry: { ...EMPTY_EXP } })}>+ Add Experience</button>}
+      </div>
+      {draft && (
+        <div className="panel exp-form">
+          <h3 style={{ marginTop: 0 }}>{draft.index === null ? "Add Experience" : "Edit Experience"}</h3>
+          <div className="grid2">
+            <label className="f">Role / Position<input list="exp-roles" placeholder="e.g. Gaffer" value={e.role} onChange={(x) => set("role", x.target.value)} />
+              <datalist id="exp-roles">{opts.role_suggestions.map((r) => <option key={r} value={r} />)}</datalist></label>
+            <label className="f">Project Title<input placeholder="e.g. Night Bus" value={e.project} onChange={(x) => set("project", x.target.value)} /></label>
+            <label className="f">Project Type or Class<input list="exp-projects" value={e.project_type} onChange={(x) => set("project_type", x.target.value)} />
+              <datalist id="exp-projects">{opts.project_suggestions.map((r) => <option key={r} value={r} />)}</datalist></label>
+            <label className="f">Director or Production Company<input value={e.director} onChange={(x) => set("director", x.target.value)} /></label>
+            <label className="f">Location<input placeholder="City, State" value={e.location} onChange={(x) => set("location", x.target.value)} /></label>
+            <div className="grid2" style={{ gap: 12 }}>
+              <label className="f">Start<input type="month" value={e.start} onChange={(x) => set("start", x.target.value)} /></label>
+              <label className="f">End<input type="month" disabled={e.current} value={e.current ? "" : e.end} onChange={(x) => set("end", x.target.value)} /></label>
+            </div>
+          </div>
+          <label className="row check"><input type="checkbox" checked={e.current} onChange={(x) => set("current", x.target.checked)} /> I'm currently on this production</label>
+          <label className="f" style={{ marginTop: 12 }}>Description (Optional)
+            <textarea placeholder="What you did, gear you ran, anything notable" value={e.description} onChange={(x) => set("description", x.target.value)} />
+          </label>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button type="button" className="primary" onClick={save}>Save Experience</button>
+            <button type="button" className="ghost" onClick={() => { setDraft(null); setErr(""); }}>Cancel</button>
+          </div>
+          {err && <p className="error">{err}</p>}
+        </div>
+      )}
+      <ExperienceList list={list} onEdit={(i) => setDraft({ index: i, entry: { ...EMPTY_EXP, ...list[i] } })}
+        onRemove={(i) => onChange(list.filter((_, j) => j !== i))} />
     </div>
   );
 }
@@ -326,6 +473,8 @@ function ProducerStep({ user, onUser }) {
 }
 
 function ProfileSummary({ user, onEdit, go }) {
+  const [prof, setProf] = useState(null);
+  useEffect(() => { api(`/api/profile?email=${encodeURIComponent(user.email)}`).then(setProf); }, [user.email]);
   return (
     <>
       <div className="card summary">
@@ -340,9 +489,22 @@ function ProfileSummary({ user, onEdit, go }) {
         </div>
         </div>
       </div>
+      {prof && (
+        <div className="card">
+          <h3>About</h3>
+          {prof.bio && <p style={{ marginTop: 0 }}>{prof.bio}</p>}
+          <p className="stat">
+            {prof.roles_wanted && <>Interested in: {prof.roles_wanted}<br /></>}
+            Safety training: {prof.safety_status || "Not given"}{prof.has_license && " · Has a driver's license"}
+            {prof.skills && <><br />Skills & gear: {prof.skills}</>}
+          </p>
+          <h3 style={{ marginTop: 20 }}>Set Experience</h3>
+          <ExperienceList list={prof.experiences || []} />
+        </div>
+      )}
       <div className="choice-row">
         <button type="button" className="choice" onClick={() => go("post")}><b>Post a Role</b><span>Find Crew for Your Production</span></button>
-        <button type="button" className="choice" onClick={() => go("postings")}><b>Browse Roles</b><span>See open crew calls and say you're interested</span></button>
+        <button type="button" className="choice" onClick={() => go("discover")}><b>Discover Roles</b><span>See open crew calls and say you're interested</span></button>
       </div>
     </>
   );
@@ -581,16 +743,18 @@ function CrewCard({ crewId, reviewer }) {
 }
 
 // ---------------------------------------------------------------- 7 + 9: postings, chat, cancellation
-function Postings({ user }) {
-  const [list, setList] = useState([]);
-  const [open, setOpen] = useState(null);
+function usePostings() {
+  const [list, setList] = useState(null);
   useEffect(() => { api("/api/postings").then(setList); }, []);
+  return list;
+}
 
+function PostingList({ list, user, empty }) {
+  const [open, setOpen] = useState(null);
+  if (!list) return <p className="stat">Loading…</p>;
+  if (!list.length) return <p className="stat">{empty}</p>;
   return (
-    <div className="card">
-      <h2>Browse Roles</h2>
-      <p className="hint">Open crew calls from verified NYU productions. Open one to read the details, say you're interested, or chat.</p>
-      {!list.length && <p className="stat">No open roles yet.</p>}
+    <>
       <table>
         <tbody>
           {list.map((p) => (
@@ -604,8 +768,92 @@ function Postings({ user }) {
           ))}
         </tbody>
       </table>
-      {open && <PostingDetail posting={list.find((p) => p.id === open)} user={user} />}
+      {open && list.some((p) => p.id === open) && <PostingDetail key={open} posting={list.find((p) => p.id === open)} user={user} />}
+    </>
+  );
+}
+
+const GENERIC = new Set(["assistant", "director", "and", "the", "of", "on", "set", "technical", "1st", "2nd"]);
+function roleMatches(roleText, wanted) {
+  const r = roleText.toLowerCase(), w = wanted.toLowerCase();
+  if (!w) return false;
+  if (r.includes(w) || w.includes(r)) return true;
+  const words = (t) => t.split(/[^a-z0-9]+/).filter((x) => x && !GENERIC.has(x));
+  return words(w).some((x) => words(r).includes(x));
+}
+
+function Discover({ user }) {
+  const list = usePostings();
+  const [wanted, setWanted] = useState([]);
+  useEffect(() => {
+    api(`/api/profile?email=${encodeURIComponent(user.email)}`)
+      .then((r) => setWanted((r.roles_wanted || "").split(", ").filter(Boolean)));
+  }, [user.email]);
+  const open = list ? list.filter((p) => p.producer_email !== user.email) : null;
+  const picks = open ? open.filter((p) => wanted.some((w) => roleMatches(p.role_text, w))) : null;
+  const rest = open && picks ? open.filter((p) => !picks.includes(p)) : null;
+  return (
+    <>
+      <div className="card">
+        <h2>Recommended for You</h2>
+        <p className="hint">{wanted.length ? `Open crew calls matching the roles on your profile: ${wanted.join(", ")}.` : "Add roles to your profile to get recommendations."}</p>
+        <PostingList list={picks} user={user} empty="Nothing matching your roles right now. Check back soon, or browse everything below." />
+      </div>
+      <div className="card">
+        <h2>All Open Crew Calls</h2>
+        <p className="hint">Newest first, from verified NYU projects.</p>
+        <PostingList list={rest} user={user} empty="No other open crew calls yet." />
+      </div>
+    </>
+  );
+}
+
+function Search({ user }) {
+  const list = usePostings();
+  const [projects, setProjects] = useState([]);
+  const [f, setF] = useState({ role: "", project: "", from: "", location: "", paid: false });
+  useEffect(() => { api("/api/options").then((o) => setProjects(o.project_suggestions)); }, []);
+  const set = (k, v) => setF({ ...f, [k]: v });
+  const hits = list && list.filter((p) =>
+    (!f.role || roleMatches(p.role_text, f.role)) &&
+    (!f.project || (p.project_text || "").toLowerCase().includes(f.project.toLowerCase())) &&
+    (!f.from || !p.start_date || p.start_date >= f.from) &&
+    (!f.location || (p.location || "").toLowerCase().includes(f.location.toLowerCase())) &&
+    (!f.paid || Number(p.pay_per_day) > 0));
+  return (
+    <div className="card">
+      <h2>Search Crew Calls</h2>
+      <div className="grid3" style={{ marginTop: 12 }}>
+        <label className="f">Role<input placeholder="e.g. Gaffer" value={f.role} onChange={(e) => set("role", e.target.value)} /></label>
+        <label className="f">Class or Project Type<input list="search-projects" value={f.project} onChange={(e) => set("project", e.target.value)} />
+          <datalist id="search-projects">{projects.map((p) => <option key={p} value={p} />)}</datalist></label>
+        <label className="f">Location<input placeholder="e.g. Brooklyn" value={f.location} onChange={(e) => set("location", e.target.value)} /></label>
+        <label className="f">Shooting On or After<input type="date" value={f.from} onChange={(e) => set("from", e.target.value)} /></label>
+      </div>
+      <label className="row check"><input type="checkbox" checked={f.paid} onChange={(e) => set("paid", e.target.checked)} /> Paid roles only</label>
+      <p className="stat" style={{ marginTop: 16 }}>{hits ? `${hits.length} crew call${hits.length === 1 ? "" : "s"}` : ""}</p>
+      <PostingList list={hits} user={user} empty="No crew calls match. Try fewer filters." />
     </div>
+  );
+}
+
+function MyPostings({ user }) {
+  const list = usePostings();
+  const [ids, setIds] = useState([]);
+  useEffect(() => { api(`/api/me/interests?email=${encodeURIComponent(user.email)}`).then(setIds); }, [user.email]);
+  return (
+    <>
+      <div className="card">
+        <h2>Roles You Posted</h2>
+        <p className="hint">See who's interested, chat with crew, and handle cancellations.</p>
+        <PostingList list={list && list.filter((p) => p.producer_email === user.email)} user={user} empty="You haven't posted any roles yet." />
+      </div>
+      <div className="card">
+        <h2>Roles You're Interested In</h2>
+        <p className="hint">Open one to chat with the production.</p>
+        <PostingList list={list && list.filter((p) => ids.includes(p.id))} user={user} empty="You haven't marked any roles yet. Try Discover." />
+      </div>
+    </>
   );
 }
 

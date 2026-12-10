@@ -8,6 +8,7 @@ Feature 5 is the v2 model itself (/api/predict in app.py). Verification is a dem
 (a code shown on screen instead of an email), and screening uses keyword rules, not an LLM.
 Tables are created on first use (features_schema.sql).
 """
+import json
 import os
 import random
 import re
@@ -139,33 +140,50 @@ def producer_verify():
 def profile():
     if request.method == "GET":
         email = request.args.get("email", "").lower()
-        return jsonify(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True) or {})
+        return jsonify(with_experiences(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True)) or {})
     body = request.get_json(force=True) or {}
     email = body.get("email", "").lower()
     if not public_user(email).get("email_verified"):
         return jsonify({"error": "Verify your NYU email first."}), 400
+    exps = []
+    for e in body.get("experiences") or []:
+        if not isinstance(e, dict) or not str(e.get("role", "")).strip() or not str(e.get("project", "")).strip():
+            continue
+        entry = {k: str(e.get(k, "")).strip()[:300] for k in
+                 ("role", "project", "project_type", "director", "location", "start", "end", "description")}
+        entry["current"] = bool(e.get("current"))
+        exps.append(entry)
+    # Plain-text summary keeps the old "past experience" field (and the experience flag) meaningful.
+    summary = "; ".join(f"{e['role']} on {e['project']}" for e in exps) or body.get("past_experience", "")
     photo = body.get("photo") or None
     if photo and (not photo.startswith("data:image/") or len(photo) > 400_000):
         return jsonify({"error": "Photo must be an image under about 300 KB."}), 400
     query("""INSERT INTO crew_profiles (email, display_name, roles_wanted, skills, has_license, portfolio_url,
                                         min_rate, availability, safety_completed, past_experience,
-                                        bio, safety_status, contact_link, photo)
-             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                        bio, safety_status, contact_link, photo, experiences)
+             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
              ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name,
                roles_wanted = EXCLUDED.roles_wanted, skills = EXCLUDED.skills,
                has_license = EXCLUDED.has_license, portfolio_url = EXCLUDED.portfolio_url,
                min_rate = EXCLUDED.min_rate, availability = EXCLUDED.availability,
                safety_completed = EXCLUDED.safety_completed, past_experience = EXCLUDED.past_experience,
                bio = EXCLUDED.bio, safety_status = EXCLUDED.safety_status, contact_link = EXCLUDED.contact_link,
-               photo = EXCLUDED.photo""",
+               photo = EXCLUDED.photo, experiences = EXCLUDED.experiences""",
           (email, body.get("display_name") or public_user(email).get("display_name") or "",
            body.get("roles_wanted", ""), body.get("skills", ""),
            bool(body.get("has_license")), body.get("portfolio_url", ""),
            float(body.get("min_rate") or 0), body.get("availability", ""),
-           body.get("safety_status") == "Completed", body.get("past_experience", ""),
+           body.get("safety_status") == "Completed", summary,
            body.get("bio", ""), body.get("safety_status", "Not completed"), body.get("contact_link", ""),
-           photo))
-    return jsonify(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True))
+           photo, json.dumps(exps)))
+    return jsonify(with_experiences(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True)))
+
+
+def with_experiences(row):
+    if row:
+        row["experiences"] = json.loads(row.get("experiences") or "[]")
+        row["prior_set_experience"] = bool(row["experiences"])
+    return row
 
 
 # ---------------- 4 + 6 + 9. Postings: hours/rates, screening, cancellation ----------------
@@ -199,7 +217,7 @@ def cancellation_fee(pay_per_day, days):
 @bp.route("/api/postings", methods=["GET", "POST"])
 def postings():
     if request.method == "GET":
-        rows = query("SELECT * FROM postings ORDER BY id DESC LIMIT 50")
+        rows = query("SELECT * FROM postings ORDER BY id DESC LIMIT 300")
         for r in rows:
             for k in ("start_date", "end_date"):
                 r[k] = r[k].isoformat() if r.get(k) else None
@@ -248,6 +266,13 @@ def interest(pid):
                             FROM interests i JOIN app_users u ON u.email = i.email
                             LEFT JOIN crew_profiles c ON c.email = i.email
                             WHERE i.posting_id = %s ORDER BY i.created_at""", (pid,)))
+
+
+@bp.route("/api/me/interests")
+def my_interests():
+    """Posting ids this student said they're interested in (for My Postings)."""
+    email = request.args.get("email", "").lower()
+    return jsonify([r["posting_id"] for r in query("SELECT posting_id FROM interests WHERE email = %s", (email,))])
 
 
 @bp.route("/api/postings/<int:pid>/book", methods=["POST"])
