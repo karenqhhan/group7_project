@@ -9,6 +9,7 @@ Feature 5 is the v2 model itself (/api/predict in app.py). Verification is a dem
 Tables are created on first use (features_schema.sql).
 """
 import json
+from datetime import date
 import os
 import random
 import re
@@ -31,8 +32,62 @@ def db():
     if not _ready:
         with conn, conn.cursor() as cur, open(SCHEMA) as f:
             cur.execute(f.read())
+            seed_sample_calls(cur)
         _ready = True
     return conn
+
+
+# Sample crew calls so Discover isn't empty for testers. Posters are made-up demo accounts
+# (sample.*@nyu.edu); they show a "Sample" tag in the app. Added once, only if missing.
+SAMPLE_POSTERS = [
+    ("sample.ava@nyu.edu", "Ava Martinez", "Paper Moons", "Narrative Workshop (Semester)"),
+    ("sample.jules@nyu.edu", "Jules Okafor", "Tidewater", "Advanced Production Workshop (Year-long)"),
+    ("sample.priya@nyu.edu", "Priya Nair", "Static Bloom", "Sight & Sound: Filmmaking"),
+    ("sample.leo@nyu.edu", "Leo Brandt", "Low Tide (music video)", "Music Video / Micro-budget Commercial"),
+]
+SAMPLE_CALLS = [
+    # poster, role, director, logline, start, end, location, hours, crew, pay, details
+    (0, "Production Assistant", "Ava Martinez", "Two sisters run a failing laundromat through one long night in Queens.",
+     "2027-02-20", "2027-02-22", "Queens, NY, USA", 11, 12, 0, "Meals provided. Counts toward required PA hours."),
+    (0, "Gaffer", "Ava Martinez", "Two sisters run a failing laundromat through one long night in Queens.",
+     "2027-02-20", "2027-02-22", "Queens, NY, USA", 11, 12, 75, "Night interiors, practical-heavy look. Own kit a plus."),
+    (0, "Boom Operator", "Ava Martinez", "Two sisters run a failing laundromat through one long night in Queens.",
+     "2027-02-20", "2027-02-22", "Queens, NY, USA", 11, 12, 50, "Lots of overlapping dialogue."),
+    (1, "Director of Photography", "Sam Whitfield", "A lighthouse keeper's daughter decides whether to sell the island.",
+     "2027-03-27", "2027-04-02", "Montauk, NY, USA", 12, 18, 150, "Thesis film. Travel and lodging covered."),
+    (1, "Key Grip", "Sam Whitfield", "A lighthouse keeper's daughter decides whether to sell the island.",
+     "2027-03-27", "2027-04-02", "Montauk, NY, USA", 12, 18, 100, "Dolly and car-mount days."),
+    (1, "Hair & Makeup", "Sam Whitfield", "A lighthouse keeper's daughter decides whether to sell the island.",
+     "2027-03-27", "2027-04-02", "Montauk, NY, USA", 12, 18, 120, "Period look, 1970s."),
+    (2, "Production Assistant", "Priya Nair", "A kid builds a radio to talk to her grandmother in Kerala.",
+     "2027-02-06", "2027-02-07", "Manhattan, NY, USA", 9, 6, 0, "Short days, easy first set. Snacks and credit."),
+    (2, "Script Supervisor", "Priya Nair", "A kid builds a radio to talk to her grandmother in Kerala.",
+     "2027-02-06", "2027-02-07", "Manhattan, NY, USA", 9, 6, 0, "Two-day shoot, lots of inserts."),
+    (3, "Gaffer", "Leo Brandt", "Neon-soaked performance video for a Brooklyn synth band.",
+     "2027-01-30", "2027-01-30", "Brooklyn, NY, USA", 10, 8, 120, "One day, RGB tubes provided."),
+    (3, "Driver", "Leo Brandt", "Neon-soaked performance video for a Brooklyn synth band.",
+     "2027-01-30", "2027-01-30", "Brooklyn, NY, USA", 10, 8, 80, "Cargo van, must have a clean license."),
+]
+
+
+def seed_sample_calls(cur):
+    cur.execute("SELECT COUNT(*) FROM postings WHERE producer_email LIKE 'sample.%%'")
+    if cur.fetchone()[0]:
+        return
+    for email, name, production, course in SAMPLE_POSTERS:
+        cur.execute("INSERT INTO app_users (email, email_verified, producer_verified, production_name, course, "
+                    "production_role, display_name, grad_year) VALUES (%s, TRUE, TRUE, %s, %s, 'Producer', %s, 2027) "
+                    "ON CONFLICT (email) DO NOTHING", (email, production, course, name))
+    for i, role, director, logline, start, end, location, hours, crew, pay, details in SAMPLE_CALLS:
+        email, name, production, course = SAMPLE_POSTERS[i]
+        days = (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
+        desc = f"Shooting {start[5:]} to {end[5:]} in {location}. {logline} {details}"
+        cur.execute("""INSERT INTO postings (producer_email, role_text, project_text, hours_per_day, days, crew_size,
+                         pay_per_day, required_hours, description, screening_status, screening_flags, cancellation_fee,
+                         project_title, logline, director_name, production_role, start_date, end_date, location, details)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,0,%s,'clear','',%s,%s,%s,%s,'Producer',%s,%s,%s,%s)""",
+                    (email, role, course, hours, days, crew, pay, desc, cancellation_fee(pay, days),
+                     production, logline, director, start, end, location, details))
 
 
 def query(sql, args=(), one=False, write=False):

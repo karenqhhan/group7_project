@@ -524,6 +524,7 @@ function shootDays(start, end) {
   return Math.max(d, 1);
 }
 const md = (iso) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : "");
+const dateRange = (a, b) => (!b || a === b ? md(a) : `${md(a)}–${md(b)}`);
 
 function PostRole({ user, onUser, goAccount, presetRole }) {
   const [options, setOptions] = useState({ project_suggestions: [] });
@@ -759,9 +760,10 @@ function PostingList({ list, user, empty }) {
         <tbody>
           {list.map((p) => (
             <tr key={p.id}>
-              <td><b>{p.role_text}</b>{p.project_title && <div className="stat">{p.project_title}</div>}</td>
+              <td><b>{p.role_text}</b>{p.producer_email.startsWith("sample.") && <> <span className="badge">Sample</span></>}
+                {p.project_title && <div className="stat">{p.project_title}</div>}</td>
               <td>{p.project_text}{p.location && <div className="stat">{p.location}</div>}</td>
-              <td>{p.start_date ? `${md(p.start_date)}–${md(p.end_date)}` : `${p.days} day${p.days > 1 ? "s" : ""}`} · {Number(p.hours_per_day)} h</td>
+              <td>{p.start_date ? dateRange(p.start_date, p.end_date) : `${p.days} day${p.days > 1 ? "s" : ""}`} · {Number(p.hours_per_day)} h</td>
               <td>{Number(p.pay_per_day) ? `$${Number(p.pay_per_day)}/day` : "Unpaid"}</td>
               <td><button className="ghost" onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? "Close" : "Open"}</button></td>
             </tr>
@@ -774,8 +776,12 @@ function PostingList({ list, user, empty }) {
 }
 
 const GENERIC = new Set(["assistant", "director", "and", "the", "of", "on", "set", "technical", "1st", "2nd"]);
+const ROLE_SHORT = { pa: "production assistant", ac: "camera assistant", "1st ac": "1st camera assistant", "2nd ac": "2nd camera assistant",
+  ad: "assistant director", "1st ad": "assistant director", "2nd ad": "2nd assistant director", dp: "director of photography",
+  hmu: "hair makeup", bts: "photographer", upm: "line producer", "boom op": "boom operator", "script sup": "script supervisor" };
 function roleMatches(roleText, wanted) {
-  const r = roleText.toLowerCase(), w = wanted.toLowerCase();
+  const expand = (t) => ROLE_SHORT[t.trim().toLowerCase()] || t.toLowerCase();
+  const r = expand(roleText), w = expand(wanted);
   if (!w) return false;
   if (r.includes(w) || w.includes(r)) return true;
   const words = (t) => t.split(/[^a-z0-9]+/).filter((x) => x && !GENERIC.has(x));
@@ -795,8 +801,8 @@ function Discover({ user }) {
   return (
     <>
       <div className="card">
-        <h2>Recommended for You</h2>
-        <p className="hint">{wanted.length ? `Open crew calls matching the roles on your profile: ${wanted.join(", ")}.` : "Add roles to your profile to get recommendations."}</p>
+        <h2>Matches Your Roles</h2>
+        <p className="hint">{wanted.length ? `Open crew calls matching the roles on your profile: ${wanted.join(", ")}.` : "Add roles to your profile to see matching crew calls here."}</p>
         <PostingList list={picks} user={user} empty="Nothing matching your roles right now. Check back soon, or browse everything below." />
       </div>
       <div className="card">
@@ -880,7 +886,7 @@ function PostingDetail({ posting, user }) {
         <>
           <p style={{ marginTop: 0 }}><i>{posting.logline}</i></p>
           <p className="stat">
-            Directed by {posting.director_name} · {posting.project_text} · {md(posting.start_date)}–{md(posting.end_date)} · {posting.location}
+            Directed by {posting.director_name} · {posting.project_text} · {dateRange(posting.start_date, posting.end_date)} · {posting.location}
             {" · "}{Number(posting.pay_per_day) ? `$${Number(posting.pay_per_day)}/day` : "Unpaid"} · {Number(posting.hours_per_day)} h days
           </p>
           {posting.details && <p>{posting.details}</p>}
