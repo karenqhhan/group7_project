@@ -49,7 +49,7 @@ export default function App() {
   return (
     <>
       <header>
-        <span className="brand" onClick={() => setTab("home")}>Crew Finder</span>
+        <span className="brand" onClick={() => setTab("home")}>CrewCall</span>
         <nav>
           {tabs.map(([id, label]) => (
             <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>
@@ -145,7 +145,7 @@ function Account({ user, onUser }) {
     <>
       <div className="card">
         <h2>1. Verify your NYU email</h2>
-        <p className="hint">Only NYU students can use Crew Finder. Demo: the code is shown here instead of emailed.</p>
+        <p className="hint">Only NYU students can use CrewCall. Demo: the code is shown here instead of emailed.</p>
         <div className="row">
           <input placeholder="netid@nyu.edu" value={email} onChange={(e) => setEmail(e.target.value)} />
           <button className="primary" onClick={() => run(async () => {

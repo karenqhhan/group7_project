@@ -1,4 +1,4 @@
-# Design notes
+# Design notes (CrewCall)
 
 **Source:** visual inspiration from the Inspo design-system notes for a travel-search site (hopper.com, captured 2026-05-18, MIT-licensed extraction by Inspo / Together AI).
 **Rule:** adapt, don't copy. No names, logos, images or other assets from the source.

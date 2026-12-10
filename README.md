@@ -1,4 +1,4 @@
-# Crew Hiring App Skeleton — Flask + Postgres on Railway
+# CrewCall: crew finder for NYU student film (Flask + Postgres on Railway)
 
 TECH-UB 24 · Group 7: Karen, Nicholas, Avirul, Adriana
 
