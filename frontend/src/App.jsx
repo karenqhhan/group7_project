@@ -23,6 +23,7 @@ const yes = (v) => (v ? "Yes" : "No");
 // ---------------------------------------------------------------- app shell
 export default function App() {
   const [tab, setTab] = useState("home");
+  const [presetRole, setPresetRole] = useState("");
   const [email, setEmail] = useState(localStorage.getItem("email") || "");
   const [user, setUser] = useState({});
 
@@ -64,10 +65,10 @@ export default function App() {
           ) : "Not signed in"}
         </span>
       </header>
-      {tab === "home" && <Landing go={setTab} />}
+      {tab === "home" && <Landing go={setTab} pickRole={(r) => { setPresetRole(r); setTab("post"); }} />}
       <main>
         {tab === "account" && <Account user={user} onUser={signedIn} />}
-        {tab === "post" && <PostRole user={user} goAccount={() => setTab("account")} />}
+        {tab === "post" && <PostRole key={presetRole} presetRole={presetRole} user={user} goAccount={() => setTab("account")} />}
         {tab === "postings" && <Postings user={user} />}
         {tab === "profile" && <CrewProfile user={user} goAccount={() => setTab("account")} />}
       </main>
@@ -76,7 +77,7 @@ export default function App() {
 }
 
 // ---------------------------------------------------------------- landing page (index of the crew ecosystem)
-function Landing({ go }) {
+function Landing({ go, pickRole }) {
   const [st, setSt] = useState(null);
   useEffect(() => { api("/api/stats").then(setSt).catch(() => setSt(null)); }, []);
   return (
@@ -103,7 +104,7 @@ function Landing({ go }) {
         <h2 className="section-title">Most-wanted roles in the directory</h2>
         <div className="bento">
           {(st ? st.roles : []).map((r, i) => (
-            <button key={r.role} className={`tile t${i % 4}`} onClick={() => go("post")}>
+            <button key={r.role} className={`tile t${i % 4}`} onClick={() => pickRole(r.role)}>
               <span className="tile-role">{r.role}</span>
               <span className="tile-count">{r.people} people</span>
             </button>
@@ -190,10 +191,10 @@ function Account({ user, onUser }) {
 }
 
 // ---------------------------------------------------------------- 4 + 5 + 6 + 9: post a role -> model
-function PostRole({ user, goAccount }) {
+function PostRole({ user, goAccount, presetRole }) {
   const [options, setOptions] = useState({ role_suggestions: [], project_suggestions: [] });
   const [form, setForm] = useState({
-    Role_Text: "Director of Photography",
+    Role_Text: presetRole || "Director of Photography",
     Project_Text: "Advanced Production Workshop (Year-long) [Senior]",
     Daily_Hours: 10, Days: 4, Crew_Size: 11, Pay_Per_Day: 100, Required_Hours: 0,
     Description: "Shooting a 4-day short Sat 3/14 to Tue 3/17 in Brooklyn. Looking for a DP with their own reel.",

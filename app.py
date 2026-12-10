@@ -55,12 +55,44 @@ ROLE_ALIASES = {
     "hair and makeup": ("Hair_Makeup", None), "hmu": ("Hair_Makeup", None), "mua": ("Hair_Makeup", None),
     "makeup artist": ("Hair_Makeup", None), "wardrobe": ("Hair_Makeup", None),
     "upm": ("UPM", None), "unit production manager": ("UPM", None), "line producer": ("UPM", None),
+    "production manager": ("UPM", None),
+    # Camera department short forms
+    "1st camera assistant": ("Camera_AC", "pos_1st_camera_assistant"),
+    "2nd camera assistant": ("Camera_AC", "pos_2nd_camera_assistant"),
+    "loader": ("Camera_AC", "pos_2nd_camera_assistant"), "clapper loader": ("Camera_AC", "pos_2nd_camera_assistant"),
+    "dit": ("Camera_AC", None), "camera": ("Camera_AC", None), "camera dept": ("Camera_AC", None),
+    "camera op": ("DP", None), "camera operator": ("DP", None), "cam op": ("DP", None),
+    "best boy": ("Grip_Electric", None), "best boy electric": ("Grip_Electric", None),
+    "best boy grip": ("Grip_Electric", "pos_grip"), "swing": ("Grip_Electric", None),
+    "electrician": ("Grip_Electric", None), "g e": ("Grip_Electric", None), "ge": ("Grip_Electric", None),
+    "sound recordist": ("Production_Sound", None), "mixer": ("Production_Sound", None),
+    "sound op": ("Production_Sound", None),
+    "props": ("Art_Dept", None), "prop master": ("Art_Dept", None), "set dresser": ("Art_Dept", None),
+    "costume": ("Hair_Makeup", None), "costumes": ("Hair_Makeup", None), "costume designer": ("Hair_Makeup", None),
+    "hmuw": ("Hair_Makeup", None), "hmw": ("Hair_Makeup", None), "stylist": ("Hair_Makeup", None),
+    "vfx artist": ("Post_Color", None), "colourist": ("Post_Color", None),
+    # Directory roles the survey never hired for. The tree needs one of its 12 surveyed roles,
+    # so each borrows the closest one (same department and skill level) and the crew list
+    # is narrowed to the exact directory column.
+    "pa": ("AD", "pos_production_assistant"), "production assistant": ("AD", "pos_production_assistant"),
+    "set pa": ("AD", "pos_production_assistant"), "key pa": ("AD", "pos_production_assistant"),
+    "office pa": ("AD", "pos_production_assistant"), "runner": ("AD", "pos_production_assistant"),
+    "script supervisor": ("AD", "pos_script_supervisor"), "script sup": ("AD", "pos_script_supervisor"),
+    "scripty": ("AD", "pos_script_supervisor"), "continuity": ("AD", "pos_script_supervisor"),
+    "sustainability coordinator": ("AD", "pos_sustainability_coordinator"),
+    "sustainability": ("AD", "pos_sustainability_coordinator"),
+    "producer": ("UPM", "pos_producer"), "casting": ("UPM", "pos_casting_director"),
+    "casting director": ("UPM", "pos_casting_director"),
+    "editor": ("Post_Color", "pos_editor"), "edit": ("Post_Color", "pos_editor"), "editing": ("Post_Color", "pos_editor"),
+    "assistant editor": ("Post_Color", "pos_editor"), "film editor": ("Post_Color", "pos_editor"),
+    "animation": ("Post_Color", "pos_animation"), "animator": ("Post_Color", "pos_animation"),
 }
 ROLE_SUGGESTIONS = [
     "Director of Photography", "1st AD", "2nd AD", "1st AC", "2nd AC", "Gaffer", "Key Grip", "Grip",
     "Production Sound", "Boom Operator", "Art Director", "Art Assistant", "Production Designer",
     "Hair and Makeup", "Colorist", "Sound Designer", "Composer", "BTS Photographer", "Driver",
-    "UPM", "Line Producer",
+    "UPM", "Line Producer", "Production Assistant (PA)", "Script Supervisor", "Editor", "Producer",
+    "Casting Director", "Animator",
 ]
 
 
@@ -140,10 +172,16 @@ def resolve_role(text):
     key = re.sub(r"[^a-z0-9 ]", " ", (text or "").lower().replace("&", " and "))
     key = re.sub(r"\s+", " ", key).strip()
     key = re.sub(r"\b(first)\b", "1st", key) if key not in ROLE_ALIASES else key
+    key = re.sub(r"\b(second)\b", "2nd", key) if key not in ROLE_ALIASES else key
     if key in ROLE_ALIASES:
         return ROLE_ALIASES[key]
     if key.endswith("s") and key[:-1] in ROLE_ALIASES:  # plurals, e.g. "grips"
         return ROLE_ALIASES[key[:-1]]
+    # "Production Assistant (PA)" or "need a gaffer": use the longest known role inside the text.
+    words = f" {key} "
+    for alias in sorted(ROLE_ALIASES, key=len, reverse=True):
+        if len(alias) > 2 and f" {alias} " in words:
+            return ROLE_ALIASES[alias]
     return None, None
 
 
