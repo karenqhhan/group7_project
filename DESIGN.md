@@ -1,29 +1,27 @@
 # Design notes
 
-**Source:** visual inspiration taken from the Inspo design-system notes for a music marketplace (bandcamp.com, captured 2026-05-18, MIT-licensed extraction by Inspo / Together AI).
-**Rule:** adapt, don't copy. No names, logos or assets from the source.
+**Source:** visual inspiration from the Inspo design-system notes for a travel-search site (hopper.com, captured 2026-05-18, MIT-licensed extraction by Inspo / Together AI).
+**Rule:** adapt, don't copy. No names, logos, images or other assets from the source.
 
 ## What we took
-- **Tone:** calm and lots of white space. Content (the crew) is the hero, the chrome stays quiet.
-- **Type:** Helvetica Neue. h1 32/500, h2 24/500, small labels 12px uppercase, body 16/1.5, buttons 14px.
-- **Color:** mostly white and `#222`, with muted, earthy accents.
-  - Deep blue `#14449c` for the model tier and links.
-  - Parchment `#ede3c2` for screening notes.
-  - Rose `#a35e7a` for small markers.
-  - Semantic green, yellow and red for status.
-- **Spacing:** a 4px base (4 · 8 · 16 · 24 · 40 · 60).
-- **Radii:** small (3–4px), plus pills (50px) for badges.
-- **Borders:** hairlines, `rgb(34 34 34 / 8%)` subtle, `/32%` for inputs, `#222` strong.
+- **Tone:** clean, airy and precise. White surfaces, with the crew and roles doing the visual work. Macrostructure is an "ecosystem index": hero with CTA, then a grid for discovery, then a feature trio.
+- **Type:** Proxima Nova (falls back to Montserrat, Helvetica Neue, Arial). Hierarchy comes from weight and scale, not colour.
+  - Hero h1 62/800; section h3-style headings 32/800; card titles 20/700; body 16/1.5; buttons 15–17/700.
+- **Color:** muted, cool, almost monochrome.
+  - Ink `#223152` (navy) for text and the primary buttons.
+  - Accent `#b9d4ee` (pale sky) for the featured tile, tier badge and step numbers, and `#e7f1fa` as a very light tint for the hero fade, the quote and notes.
+  - Support `#4c9cd4` (focus rings, small dots) and `#6793a7` (eyebrow, citations), used sparingly.
+  - Muted `#b0bacd` and hairline `#e6e9ef` for borders.
+  - Semantic green, orange and red for status only.
+- **Spacing:** 4px base. Section rhythm 8 · 16 · 24 · 48 · 68.
+- **Radii:** 8px inputs, 12px cards and tiles, 50px pills for buttons, nav and badges.
+- **Container:** max width 1124px. Sticky, slightly translucent nav.
 
 Tokens live in `frontend/src/styles.css` (`:root`).
 
-## Landing page and palette rules (Karen's brief)
-- Structure: an index of the crew ecosystem, in this order:
-  1. Hero with call to action
-  2. Directory stats
-  3. Bento grid of most-wanted roles
-  4. "How it works" trio
-  5. Survey quote
-- Palette: `#14449c` blue, the dominant colour, used for surfaces (hero, model badges). `#e4505b` coral, the accent, used sparingly (main buttons only).
-  - Muted supports: `#cac59d` sand, `#dca1e6` lilac (tinted), `#a35e7a` plum (small numerals).
-- Hierarchy comes from type weight and scale (48/700 hero, 40/300 stats, 12px uppercase labels), not colour.
+## Landing page order
+1. Hero with call to action (light sky fade, navy headline, navy pill CTA)
+2. Directory stats in three outlined cards
+3. Grid of the most-wanted roles (one large featured tile)
+4. "How it works" trio
+5. Survey quote (exact wording)

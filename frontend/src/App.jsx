@@ -112,9 +112,9 @@ function Landing({ go }) {
 
         <h2 className="section-title">How it works</h2>
         <div className="trio">
-          <div><span className="num">01</span><h3>Post the role</h3><p>Role, project, hours, pay. A quick check flags crew calls that tend to go unanswered.</p></div>
-          <div><span className="num">02</span><h3>We judge the difficulty</h3><p>A decision tree trained on real student shoots predicts how hard the role is to fill.</p></div>
-          <div><span className="num">03</span><h3>Get the right people</h3><p>Easy roles: everyone eligible, in a fair random order. Hard roles: a top 10 ranked by predicted performance.</p></div>
+          <div><span className="num">1</span><h3>Post the role</h3><p>Role, project, hours, pay. A quick check flags crew calls that tend to go unanswered.</p></div>
+          <div><span className="num">2</span><h3>We judge the difficulty</h3><p>A decision tree trained on real student shoots predicts how hard the role is to fill.</p></div>
+          <div><span className="num">3</span><h3>Get the right people</h3><p>Easy roles: everyone eligible, in a fair random order. Hard roles: a top 10 ranked by predicted performance.</p></div>
         </div>
 
         <blockquote className="quote">
