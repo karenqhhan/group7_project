@@ -89,7 +89,7 @@ export default function App() {
             <>
               <Avatar src={user.photo} size={28} />{user.display_name || user.email}{" "}
               {user.email_verified && <span className="badge ok">NYU verified</span>}{" "}
-              {user.producer_verified && <span className="badge ok">Verified producer</span>}{" "}
+              {user.producer_verified && <span className="badge ok">Verified project</span>}{" "}
               <button className="ghost" onClick={logOut}>Log out</button>
             </>
           ) : <button className="primary" onClick={() => go("account")}>Sign up or log in</button>}
@@ -306,19 +306,19 @@ function ProducerStep({ user, onUser }) {
   const set = (k, v) => setF({ ...f, [k]: v });
   return (
     <div className="card">
-      <h2>First, your production</h2>
-      <p className="hint">The first time you post, we confirm the production. Demo: approved on submit; the real version checks the course roster.</p>
+      <h2>Project verification</h2>
+      <p className="hint">The first time you post, we confirm the project and its class, so anyone on the team (director, producer, AP) can post. Demo: approved on submit; the real version checks the course roster.</p>
       <div className="grid3">
         <label className="f">Production name<input value={f.production_name} onChange={(e) => set("production_name", e.target.value)} /></label>
         <label className="f">Class or project type<input list="producer-projects" value={f.course} onChange={(e) => set("course", e.target.value)} />
           <datalist id="producer-projects">{projects.map((p) => <option key={p} value={p} />)}</datalist></label>
         <label className="f">Your role on it
           <select value={f.production_role} onChange={(e) => set("production_role", e.target.value)}>
-            {["Producer", "Director", "UPM / Line Producer", "1st AD", "Other"].map((r) => <option key={r}>{r}</option>)}
+            {["Producer", "Director", "Associate Producer", "UPM / Line Producer", "1st AD", "Other"].map((r) => <option key={r}>{r}</option>)}
           </select>
         </label>
       </div>
-      <p><button className="primary" onClick={() => run(async () => onUser(await api("/api/producer/verify", { email: user.email, ...f })))}>Verify my production</button></p>
+      <p><button className="primary" onClick={() => run(async () => onUser(await api("/api/producer/verify", { email: user.email, ...f })))}>Verify my project</button></p>
       {notes}
     </div>
   );
@@ -334,7 +334,7 @@ function ProfileSummary({ user, onEdit, go }) {
         <p className="hint">Class of {user.grad_year} · {user.email}</p>
         <div className="row">
           <span className="badge ok">NYU verified</span>
-          {user.producer_verified && <span className="badge ok">Verified producer: {user.production_name}</span>}
+          {user.producer_verified && <span className="badge ok">Verified project: {user.production_name}</span>}
           <button className="ghost" onClick={onEdit}>Edit profile</button>
         </div>
         </div>

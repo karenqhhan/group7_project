@@ -2,7 +2,7 @@
 
 Roadmap features (Feature Identification deck), in build order:
   1 Student email verification     4 Required hours and rates      7 Project chat box
-  2 Producer credential check      5 Personalized discovery feed   8 Skill endorsements and reviews
+  2 Project verification          5 Personalized discovery feed   8 Skill endorsements and reviews
   3 Crew profiles (interests/skills) 6 Crew-call screening         9 Last-minute cancellation fee
 Feature 5 is the v2 model itself (/api/predict in app.py). Verification is a demo stand-in
 (a code shown on screen instead of an email), and screening uses keyword rules, not an LLM.
@@ -116,7 +116,7 @@ def me():
     return jsonify(public_user(request.args.get("email", "").lower()))
 
 
-# ---------------- 2. Producer credential verification ----------------
+# ---------------- 2. Project verification (anyone on the team can post) ----------------
 @bp.route("/api/producer/verify", methods=["POST"])
 def producer_verify():
     body = request.get_json(force=True) or {}
@@ -207,7 +207,7 @@ def postings():
     body = request.get_json(force=True) or {}
     email = body.get("email", "").lower()
     if not public_user(email).get("producer_verified"):
-        return jsonify({"error": "Only verified producers can post roles."}), 400
+        return jsonify({"error": "Verify your project before posting roles."}), 400
     p = {
         "role_text": body.get("Role_Text", ""), "project_text": body.get("Project_Text", ""),
         "hours_per_day": float(body.get("Daily_Hours") or 0), "days": int(body.get("Days") or 1),
