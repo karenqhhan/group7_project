@@ -116,6 +116,11 @@ export default function App() {
   }
 
   const [menu, setMenu] = useState(false);
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {   // unread count for the menu; refreshed when you change tabs
+    if (!onboarded) return;
+    api(`/api/inbox?email=${encodeURIComponent(user.email)}`).then((l) => setUnread(l.reduce((n, c) => n + Number(c.unread), 0)));
+  }, [onboarded, user.email, tab]);
   const tabs = [
     ["home", "Home"],
     ["discover", "Discover"],
@@ -136,12 +141,13 @@ export default function App() {
           {user.email ? (
             <div className="menu-wrap">
               <button className="me" onClick={() => setMenu(!menu)}>
-                <Avatar src={user.photo} size={30} />{user.display_name || user.email} <span className="caret">▾</span>
+                <Avatar src={user.photo} size={30} />{user.display_name || user.email}{unread > 0 && <span className="dot" />} <span className="caret">▾</span>
               </button>
               {menu && (
                 <div className="menu" onClick={() => setMenu(false)}>
                   <button onClick={() => go("account")}>My Profile</button>
-                  <button onClick={() => go("mine")}>My Postings & Messages</button>
+                  <button onClick={() => go("mine")}>My Postings</button>
+                  <button onClick={() => go("messages")}>Messages{unread > 0 && <span className="count">{unread}</span>}</button>
                   <button onClick={logOut}>Log Out</button>
                 </div>
               )}
@@ -156,6 +162,7 @@ export default function App() {
         {tab === "discover" && <Discover user={user} />}
         {tab === "search" && <Search user={user} />}
         {tab === "mine" && <MyPostings user={user} />}
+        {tab === "messages" && <Inbox user={user} />}
       </main>
     </>
   );
@@ -230,7 +237,7 @@ function Profile({ user, onUser, go, want }) {
   const idx = { email: 0, profile: 1, done: 2 }[step];
   return (
     <>
-      {!editing && want && <p className="gate">Sign up first to {{ post: "post a role", discover: "discover crew calls", search: "search crew calls", mine: "see your postings" }[want] || "continue"}. Already have an account? Use the same NYU email to log in.</p>}
+      {!editing && want && <p className="gate">Sign up first to {{ post: "post a role", discover: "discover crew calls", search: "search crew calls", mine: "see your postings", messages: "see your messages" }[want] || "continue"}. Already have an account? Use the same NYU email to log in.</p>}
       {!editing && (
         <ol className="steps">
           {["NYU Email", "Your Profile", "Discover or Post Roles"].map((label, i) => (
@@ -851,7 +858,7 @@ function MyPostings({ user }) {
     <>
       <div className="card">
         <h2>Roles You Posted</h2>
-        <p className="hint">See who's interested, chat with crew, and handle cancellations.</p>
+        <p className="hint">See who's interested, chat with crew, handle cancellations, or remove a crew call.</p>
         <PostingList list={list && list.filter((p) => p.producer_email === user.email)} user={user} empty="You haven't posted any roles yet." />
       </div>
       <div className="card">
@@ -860,6 +867,42 @@ function MyPostings({ user }) {
         <PostingList list={list && list.filter((p) => ids.includes(p.id))} user={user} empty="You haven't marked any roles yet. Try Discover." />
       </div>
     </>
+  );
+}
+
+function Inbox({ user }) {
+  const [convos, setConvos] = useState(null);
+  const [open, setOpen] = useState(null);
+  const [posts, setPosts] = useState([]);
+  useEffect(() => {
+    api(`/api/inbox?email=${encodeURIComponent(user.email)}`).then(setConvos);
+    api("/api/postings").then(setPosts);
+  }, [user.email]);
+  if (!convos) return <div className="card"><p className="stat">Loading…</p></div>;
+  const posting = open && posts.find((p) => p.id === open);
+  return (
+    <div className="card">
+      <h2>Messages</h2>
+      <p className="hint">Each crew call has its own chat between the production and interested crew.</p>
+      {!convos.length && (
+        <p className="stat">No conversations yet. Chats start when you message a production from a crew call in Discover or Search,
+          or when crew write on a crew call you posted.</p>
+      )}
+      <ul className="inbox">
+        {convos.map((c) => (
+          <li key={c.posting_id} className={open === c.posting_id ? "on" : ""}
+            onClick={() => { setOpen(open === c.posting_id ? null : c.posting_id); setConvos(convos.map((x) => (x.posting_id === c.posting_id ? { ...x, unread: 0 } : x))); }}>
+            <div className="inbox-top">
+              <b>{c.role_text}{c.project_title && ` · ${c.project_title}`}</b>
+              {Number(c.unread) > 0 && <span className="count">{c.unread}</span>}
+            </div>
+            <div className="stat">{c.producer_email === user.email ? "Your crew call" : c.project_text}</div>
+            <div className="inbox-last"><b>{c.last_author}:</b> {c.last_text}</div>
+          </li>
+        ))}
+      </ul>
+      {posting && <PostingDetail key={posting.id} posting={posting} user={user} />}
+    </div>
   );
 }
 
@@ -874,10 +917,14 @@ function PostingDetail({ posting, user }) {
   const [ierr, setIerr] = useState("");
   const mine = user.email && user.email === posting.producer_email;
   const already = interested.some((i) => i.email === user.email);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removed, setRemoved] = useState(false);
   useEffect(() => {
     api(`/api/postings/${posting.id}/messages`).then(setMsgs);
     api(`/api/postings/${posting.id}/interest`).then(setInterested);
+    if (user.email) api(`/api/postings/${posting.id}/read`, { email: user.email });
   }, [posting.id]);
+  if (removed) return <div className="panel"><p className="success">Crew call removed. It will be gone from the list next time you open this page.</p></div>;
 
   return (
     <div className="panel">
@@ -925,7 +972,7 @@ function PostingDetail({ posting, user }) {
       <div className="row">
         <input style={{ flex: 1 }} placeholder="Message the crew…" value={text} onChange={(e) => setText(e.target.value)} />
         <button className="primary" onClick={async () => {
-          setMsgs(await api(`/api/postings/${posting.id}/messages`, { author: user.display_name || user.email || "guest", text }));
+          setMsgs(await api(`/api/postings/${posting.id}/messages`, { author: user.display_name || user.email || "guest", email: user.email, text }));
           setText("");
         }}>Send</button>
       </div>
@@ -940,6 +987,12 @@ function PostingDetail({ posting, user }) {
         <button className="ghost" onClick={async () => setCancelOut(await api(`/api/postings/${posting.id}/cancel`, cancel))}>Cancel Booking</button>
       </div>
       {cancelOut && <p className={cancelOut.fee ? "error" : "success"}>{cancelOut.fee ? `Fee: $${cancelOut.fee}. ` : ""}{cancelOut.note}</p>}
+      <h3 style={{ marginTop: 18 }}>Remove This Crew Call</h3>
+      <p className="hint">Takes down the call, its interested list and its chat. Handy for clearing test posts.</p>
+      <button className="ghost danger" onClick={async () => {
+        if (!confirmRemove) { setConfirmRemove(true); return; }
+        await api(`/api/postings/${posting.id}/delete`, { email: user.email }); setRemoved(true);
+      }}>{confirmRemove ? "Click Again to Remove" : "Remove Crew Call"}</button>
       </>)}
     </div>
   );

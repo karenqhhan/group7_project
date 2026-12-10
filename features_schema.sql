@@ -89,3 +89,11 @@ ALTER TABLE postings ADD COLUMN IF NOT EXISTS location        VARCHAR(255);
 ALTER TABLE postings ADD COLUMN IF NOT EXISTS details         TEXT;
 ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS photo TEXT;  -- small data: URL, resized in the browser
 ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS experiences TEXT;  -- JSON list of set credits (role, project, type, director, location, dates)
+-- Messages inbox: who wrote each message, and how far each person has read.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS author_email VARCHAR(255);
+CREATE TABLE IF NOT EXISTS message_reads (
+    email        VARCHAR(255),
+    posting_id   INT REFERENCES postings(id) ON DELETE CASCADE,
+    last_read_id INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (email, posting_id)
+);

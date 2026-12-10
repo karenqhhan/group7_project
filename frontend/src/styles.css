@@ -153,3 +153,13 @@ button.me:hover { background: var(--bg-soft); }
 .menu { position: absolute; right: 0; top: calc(100% + 6px); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r2); box-shadow: 0 12px 32px rgb(34 49 82 / 14%); padding: 6px; min-width: 220px; z-index: 20; display: flex; flex-direction: column; }
 .menu button { text-align: left; background: none; border: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); padding: 10px 12px; border-radius: var(--r); cursor: pointer; }
 .menu button:hover { background: var(--sky-soft); }
+
+/* messages */
+.count { display: inline-flex; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 8px; border-radius: var(--pill); background: var(--blue); color: #fff; font-size: 12px; font-weight: 800; align-items: center; justify-content: center; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); display: inline-block; }
+.inbox { list-style: none; padding: 0; margin: 0; }
+.inbox li { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r2); margin-bottom: 8px; cursor: pointer; }
+.inbox li:hover, .inbox li.on { background: var(--sky-soft); border-color: var(--sky); }
+.inbox-top { display: flex; align-items: center; justify-content: space-between; }
+.inbox-last { font-size: 15px; color: var(--text-2); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.danger { color: var(--bad); border-color: #e8b4bb; }

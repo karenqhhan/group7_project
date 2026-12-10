@@ -93,7 +93,7 @@ ROLE_SUGGESTIONS = [
     "Director of Photography", "1st AD", "2nd AD", "1st AC", "2nd AC", "Gaffer", "Key Grip", "Grip",
     "Production Sound", "Boom Operator", "Art Director", "Art Assistant", "Production Designer",
     "Hair and Makeup", "Colorist", "Sound Designer", "Composer", "BTS Photographer", "Driver",
-    "UPM", "Line Producer", "Production Assistant (PA)", "Script Supervisor", "Editor", "Producer",
+    "UPM", "Line Producer", "Production Assistant", "Script Supervisor", "Editor", "Producer",
     "Casting Director", "Animator",
 ]
 
@@ -331,6 +331,39 @@ def predict():
     result["matched_role"] = {"Role_Hired": role_hired, "Position": position,
                               "Project_Type": role["Project_Type"], "Project_Label": project_display(project_label)}
     return jsonify(result)
+
+
+# Postings typed before role/project matching existed ("dp", "[Senior]") are shown with clean names.
+import features  # noqa: E402
+features.display_role = lambda text: display_role(text)
+features.display_project = lambda text: display_project(text)
+
+
+def display_role(text):
+    t = (text or "").strip()
+    nice = {s.lower(): s for s in ROLE_SUGGESTIONS + list(ROLE_DISPLAY_EXTRA)}
+    key = _norm(t)
+    if t.lower() in nice:
+        return nice[t.lower()]
+    if key in ROLE_SHORT_DISPLAY:
+        return ROLE_SHORT_DISPLAY[key]
+    stripped = re.sub(r"\s*\(.*?\)", "", t).strip()   # "Production Assistant (PA)"
+    if stripped.lower() in nice:
+        return nice[stripped.lower()]
+    return " ".join(w if w.isupper() else w[:1].upper() + w[1:] for w in t.split())
+
+
+def display_project(text):
+    label, _ = resolve_project(text)
+    return project_display(label) if label else re.sub(r"\s*\[.*?\]", "", text or "").strip()
+
+
+ROLE_DISPLAY_EXTRA = ["Production Assistant", "Director of Photography", "Assistant Director", "Boom Operator",
+                      "Script Supervisor", "Hair & Makeup", "Production Designer", "Art Assistant", "Key Grip"]
+ROLE_SHORT_DISPLAY = {"dp": "Director of Photography", "pa": "Production Assistant", "ad": "Assistant Director",
+                      "1st ad": "1st AD", "2nd ad": "2nd AD", "ac": "Camera Assistant", "1st ac": "1st AC", "2nd ac": "2nd AC",
+                      "hmu": "Hair & Makeup", "bts": "BTS Photographer", "upm": "UPM", "boom op": "Boom Operator",
+                      "script sup": "Script Supervisor", "dit": "DIT"}
 
 
 if __name__ == "__main__":

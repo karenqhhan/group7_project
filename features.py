@@ -21,6 +21,9 @@ bp = Blueprint("features", __name__)
 SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "features_schema.sql")
 _ready = False
 
+display_role = lambda text: text        # replaced by app.py with the clean-name versions
+display_project = lambda text: text
+
 CANCEL_WINDOW_HOURS = 48     # cancelling within 48 h of call time triggers the fee
 CANCEL_FEE_SHARE = 0.25      # 25% of the posted pay for the shoot
 MIN_FLAT_FEE = 15            # unpaid / low-pay roles: flat fee in dollars
@@ -274,6 +277,7 @@ def postings():
     if request.method == "GET":
         rows = query("SELECT * FROM postings ORDER BY id DESC LIMIT 300")
         for r in rows:
+            r["role_text"], r["project_text"] = display_role(r["role_text"]), display_project(r["project_text"])
             for k in ("start_date", "end_date"):
                 r[k] = r[k].isoformat() if r.get(k) else None
         return jsonify(rows)
@@ -359,9 +363,51 @@ def messages(pid):
         body = request.get_json(force=True) or {}
         text = body.get("text", "").strip()[:1000]
         if text:
-            query("INSERT INTO messages (posting_id, author, text) VALUES (%s, %s, %s)",
-                  (pid, body.get("author", "anon")[:100], text))
-    return jsonify(query("SELECT author, text, created_at FROM messages WHERE posting_id = %s ORDER BY id", (pid,)))
+            query("INSERT INTO messages (posting_id, author, author_email, text) VALUES (%s, %s, %s, %s)",
+                  (pid, body.get("author", "anon")[:100], (body.get("email") or "").lower() or None, text))
+    return jsonify(query("SELECT id, author, author_email, text, created_at FROM messages WHERE posting_id = %s ORDER BY id",
+                         (pid,)))
+
+
+@bp.route("/api/postings/<int:pid>/read", methods=["POST"])
+def mark_read(pid):
+    email = (request.get_json(force=True) or {}).get("email", "").lower()
+    query("""INSERT INTO message_reads (email, posting_id, last_read_id)
+             VALUES (%s, %s, COALESCE((SELECT MAX(id) FROM messages WHERE posting_id = %s), 0))
+             ON CONFLICT (email, posting_id) DO UPDATE SET last_read_id = EXCLUDED.last_read_id""", (email, pid, pid))
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/inbox")
+def inbox():
+    """Conversations: every crew call you posted, are interested in, or wrote in, that has messages."""
+    email = request.args.get("email", "").lower()
+    rows = query("""
+        SELECT p.id AS posting_id, p.role_text, p.project_title, p.project_text, p.producer_email,
+               m.author AS last_author, m.text AS last_text, m.created_at AS last_at,
+               (SELECT COUNT(*) FROM messages x WHERE x.posting_id = p.id
+                  AND x.id > COALESCE(r.last_read_id, 0) AND COALESCE(x.author_email, '') <> %s) AS unread
+        FROM postings p
+        JOIN LATERAL (SELECT * FROM messages WHERE posting_id = p.id ORDER BY id DESC LIMIT 1) m ON TRUE
+        LEFT JOIN message_reads r ON r.posting_id = p.id AND r.email = %s
+        WHERE p.producer_email = %s
+           OR EXISTS (SELECT 1 FROM interests i WHERE i.posting_id = p.id AND i.email = %s)
+           OR EXISTS (SELECT 1 FROM messages y WHERE y.posting_id = p.id AND y.author_email = %s)
+        ORDER BY m.id DESC""", (email, email, email, email, email))
+    for r in rows:
+        r["role_text"], r["project_text"] = display_role(r["role_text"]), display_project(r["project_text"])
+        r["last_at"] = r["last_at"].isoformat() if r.get("last_at") else None
+    return jsonify(rows)
+
+
+@bp.route("/api/postings/<int:pid>/delete", methods=["POST"])
+def delete_posting(pid):
+    """Posters can remove their own crew calls (e.g. test posts before peer testing)."""
+    email = (request.get_json(force=True) or {}).get("email", "").lower()
+    row = query("DELETE FROM postings WHERE id = %s AND producer_email = %s RETURNING id", (pid, email), one=True)
+    if not row:
+        return jsonify({"error": "You can only delete crew calls you posted."}), 400
+    return jsonify({"deleted": pid})
 
 
 # ---------------- 8. Skill endorsements and reviews ----------------
