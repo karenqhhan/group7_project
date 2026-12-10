@@ -209,3 +209,8 @@ button.danger { color: var(--bad); border-color: #e8b4bb; }
 .fact-label { font-size: 12px; font-weight: 600; color: #66738a; text-transform: uppercase; letter-spacing: 0.04em; }
 .fact-value { font-weight: 600; color: #223152; }
 .tick { color: #2e8b57; margin-right: 6px; }
+
+/* ---------- Apply confirmation */
+.applied-note { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 18px;
+  padding: 12px 16px; border: 1px solid #bfe3cb; background: #eef8f1; border-radius: 10px; }
+.applied-note button { white-space: nowrap; flex-shrink: 0; }

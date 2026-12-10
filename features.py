@@ -344,6 +344,14 @@ def applicant_status(pid):
     return applicants(pid)
 
 
+@bp.route("/api/me/applications")
+def my_applications():
+    """Crew calls you applied to, with status (Applied / Booked) and when you applied."""
+    email = request.args.get("email", "").lower()
+    rows = query("SELECT posting_id, status, created_at FROM interests WHERE email = %s ORDER BY created_at DESC", (email,))
+    return jsonify([{**r, "status": r["status"] or "Applied", "created_at": r["created_at"].isoformat()} for r in rows])
+
+
 @bp.route("/api/me/interests")
 def my_interests():
     """Posting ids this student said they're interested in (for My Postings)."""

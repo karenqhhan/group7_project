@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 // Any crew call or applicant row can start a 1:1 conversation through this.
 const DM = createContext(() => {});
+const Nav = createContext(() => {});
 
 // ---------------------------------------------------------------- helpers
 async function api(path, body) {
@@ -151,6 +152,7 @@ export default function App() {
               {menu && (
                 <div className="menu" onClick={() => setMenu(false)}>
                   <button onClick={() => go("account")}>My Profile</button>
+                  <button onClick={() => go("apps")}>My Applications</button>
                   <button onClick={() => go("mine")}>My Postings</button>
                   <button onClick={() => { setDmTarget(null); go("messages"); }}>Messages{unread > 0 && <span className="count">{unread}</span>}</button>
                   <button onClick={logOut}>Log Out</button>
@@ -161,17 +163,18 @@ export default function App() {
         </span>
       </header>
       {tab === "home" && <Landing go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
-      <DM.Provider value={startDM}>
+      <DM.Provider value={startDM}><Nav.Provider value={go}>
       <main>
         {tab === "account" && <Profile user={user} onUser={signedIn} go={go} want={want} />}
         {tab === "post" && <PostRole key={presetRole} presetRole={presetRole} user={user} onUser={signedIn} goAccount={() => go("account")} />}
         {tab === "discover" && <Discover user={user} />}
         {tab === "search" && <Search user={user} />}
         {tab === "mine" && <MyPostings user={user} />}
+        {tab === "apps" && <MyApplications user={user} />}
         {tab === "messages" && <Messages key={dmTarget ? dmTarget.email : "all"} user={user} target={dmTarget}
           onRead={(l) => setUnread(l.reduce((n, c) => n + Number(c.unread), 0))} />}
       </main>
-      </DM.Provider>
+      </Nav.Provider></DM.Provider>
     </>
   );
 }
@@ -786,7 +789,7 @@ function usePostings() {
   return list;
 }
 
-function PostingList({ list, user, empty }) {
+function PostingList({ list, user, empty, statusOf }) {
   const [open, setOpen] = useState(null);
   if (!list) return <p className="stat">Loading…</p>;
   if (!list.length) return <p className="stat">{empty}</p>;
@@ -801,6 +804,9 @@ function PostingList({ list, user, empty }) {
               <td>{p.project_text}{p.location && <div className="stat">{p.location}</div>}</td>
               <td>{p.start_date ? dateRange(p.start_date, p.end_date) : `${p.days} day${p.days > 1 ? "s" : ""}`} · {Number(p.hours_per_day)} h</td>
               <td>{Number(p.pay_per_day) ? `$${Number(p.pay_per_day)}/day` : "Unpaid"}</td>
+              {statusOf && (() => { const a = statusOf(p) || {}; return (
+                <td><span className={`badge ${a.status === "Booked" ? "ok" : ""}`}>{a.status || "Applied"}</span>
+                  {a.created_at && <div className="stat">Applied {timeShort(a.created_at)}</div>}</td>); })()}
               <td><button className="ghost" onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? "Close" : "Open"}</button></td>
             </tr>
           ))}
@@ -881,21 +887,28 @@ function Search({ user }) {
 
 function MyPostings({ user }) {
   const list = usePostings();
-  const [ids, setIds] = useState([]);
-  useEffect(() => { api(`/api/me/interests?email=${encodeURIComponent(user.email)}`).then(setIds); }, [user.email]);
   return (
-    <>
-      <div className="card">
-        <h2>Roles You Posted</h2>
-        <p className="hint">Review applicants, message crew, handle cancellations, or remove a crew call.</p>
-        <PostingList list={list && list.filter((p) => p.producer_email === user.email)} user={user} empty="You haven't posted any roles yet." />
-      </div>
-      <div className="card">
-        <h2>Roles You've Applied To</h2>
-        <p className="hint">Open one to see your status or message the production.</p>
-        <PostingList list={list && list.filter((p) => ids.includes(p.id))} user={user} empty="You haven't applied to any roles yet. Try Discover." />
-      </div>
-    </>
+    <div className="card">
+      <h2>Roles You Posted</h2>
+      <p className="hint">Review applicants, message crew, handle cancellations, or remove a crew call.</p>
+      <PostingList list={list && list.filter((p) => p.producer_email === user.email)} user={user} empty="You haven't posted any roles yet." />
+    </div>
+  );
+}
+
+function MyApplications({ user }) {
+  const list = usePostings();
+  const [apps, setApps] = useState(null);
+  useEffect(() => { api(`/api/me/applications?email=${encodeURIComponent(user.email)}`).then(setApps); }, [user.email]);
+  const byId = Object.fromEntries((apps || []).map((a) => [a.posting_id, a]));
+  const mine = list && apps ? apps.map((a) => list.find((p) => p.id === a.posting_id)).filter(Boolean) : null;
+  return (
+    <div className="card">
+      <h2>My Applications</h2>
+      <p className="hint">Every crew call you've applied to, newest first. Open one to see details or message the production.</p>
+      <PostingList list={mine} user={user} statusOf={(p) => byId[p.id]}
+        empty="You haven't applied to any roles yet. Find one in Discover or Search." />
+    </div>
   );
 }
 
@@ -1040,7 +1053,9 @@ function ApplyModal({ posting, user, onClose, onDone }) {
 
 function PostingDetail({ posting, user }) {
   const startDM = useContext(DM);
+  const go = useContext(Nav);
   const [applying, setApplying] = useState(false);
+  const [justApplied, setJustApplied] = useState(false);
   const [cancel, setCancel] = useState({ crew_id: "", hours_before_call: 24 });
   const [cancelOut, setCancelOut] = useState(null);
 
@@ -1100,7 +1115,13 @@ function PostingDetail({ posting, user }) {
         </div>
       )}
       {applying && <ApplyModal posting={posting} user={user} onClose={() => setApplying(false)}
-        onDone={(l) => { setInterested(l); setApplying(false); }} />}
+        onDone={(l) => { setInterested(l); setApplying(false); setJustApplied(true); }} />}
+      {justApplied && (
+        <div className="applied-note">
+          <span><b>Application sent.</b> The production can see your profile and note. You'll find it anytime under My Applications in your profile menu.</span>
+          <button className="primary" onClick={() => go("apps")}>View My Applications</button>
+        </div>
+      )}
 
       {mine && (<>
       <h3 style={{ marginTop: 18 }}>Last-Minute Cancellation</h3>
