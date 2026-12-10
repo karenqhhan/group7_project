@@ -8,7 +8,7 @@ async function api(path, body) {
     body: JSON.stringify(body),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Something went wrong");
+  if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong"), { data });
   return data;
 }
 
@@ -202,6 +202,7 @@ function PostRole({ user, goAccount, presetRole }) {
   const [posting, setPosting] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
+  const [choices, setChoices] = useState([]);
   const [shown, setShown] = useState(PAGE);
   const [openCrew, setOpenCrew] = useState(null);
   const [booked, setBooked] = useState([]);
@@ -211,13 +212,19 @@ function PostRole({ user, goAccount, presetRole }) {
 
   async function submit(e) {
     e.preventDefault();
-    setError(""); setResult(null); setPosting(null); setBooked([]); setOpenCrew(null);
+    setError(""); setChoices([]); setResult(null); setPosting(null); setBooked([]); setOpenCrew(null);
     try {
       const r = await api("/api/predict", form);   // v2 model (validates role + project first)
-      setPosting(await api("/api/postings", { email: user.email, ...form }));
+      const exact = { ...form, Project_Text: r.matched_role.Project_Label };  // show the full survey project
+      setForm(exact);
+      setPosting(await api("/api/postings", { email: user.email, ...exact }));
       setResult(r);
       setShown(PAGE);
-    } catch (e2) { setError(e2.message); }
+    } catch (e2) {
+      setError(e2.message);
+      const d = e2.data || {};
+      if (d.field === "Project_Text" && d.suggestions && d.suggestions.length <= 6) setChoices(d.suggestions);
+    }
   }
 
   if (!user.producer_verified) {
@@ -262,6 +269,13 @@ function PostRole({ user, goAccount, presetRole }) {
         </label>
         <p><button className="primary" type="submit">Post & find crew</button></p>
         {error && <p className="error">{error}</p>}
+        {choices.length > 0 && (
+          <div className="row">
+            {choices.map((c) => (
+              <button key={c} type="button" className="ghost" onClick={() => { set("Project_Text", c); setChoices([]); setError(""); }}>{c}</button>
+            ))}
+          </div>
+        )}
       </form>
 
       {posting && (

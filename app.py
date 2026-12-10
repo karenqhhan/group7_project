@@ -122,49 +122,62 @@ PROJECT_OPTIONS = [
 ]
 PROJECT_SUGGESTIONS = [label for label, _ in PROJECT_OPTIONS]
 
-# Short forms people type. Full survey labels (with or without the [Year] part) also match.
+# Short forms that point to exactly ONE survey project. Vague words like "Intermediate",
+# "Senior" or "Advanced" fit several projects, so they get a "which one?" list instead.
 PROJECT_ALIASES = {
-    "frame and sequence": "Freshman_Course", "f and s": "Freshman_Course",
-    "first person narrative": "Freshman_Course", "fpn": "Freshman_Course",
-    "sound image": "Freshman_Course", "freshman": "Freshman_Course", "freshmen": "Freshman_Course",
-    "sight and sound": "Sophomore_SightSound", "s and s": "Sophomore_SightSound",
-    "sophomore": "Sophomore_SightSound",
-    "intermediate": "Junior_Intermediate", "intermediate narrative": "Junior_Intermediate",
-    "intermediate documentary": "Junior_Intermediate", "intermediate experimental": "Junior_Intermediate",
-    "tv bootcamp": "Junior_Intermediate", "intermediate tv": "Junior_Intermediate",
-    "short form commercials": "Junior_Intermediate", "commercials": "Junior_Intermediate",
-    "junior": "Junior_Intermediate",
-    "narrative workshop": "Senior_Narrative",
-    "advanced production workshop": "Senior_Workshop", "apw": "Senior_Workshop",
-    "advanced production": "Senior_Workshop", "thesis": "Senior_Workshop", "senior thesis": "Senior_Workshop",
-    "senior": "Senior_Workshop", "advanced": "Senior_Workshop",
-    "advanced documentary": "Senior_Documentary", "advanced doc": "Senior_Documentary",
-    "advanced experimental": "Senior_Experimental", "experimental workshop": "Senior_Experimental",
-    "advanced tv": "Senior_TV", "advanced tv production": "Senior_TV",
-    "independent": "Independent", "indie": "Independent", "personal": "Independent",
-    "personal project": "Independent", "student film": "Independent", "independent short": "Independent",
-    "passion project": "Independent", "music video": "Independent", "mv": "Independent",
-    "micro budget commercial": "Independent", "micro budget": "Independent",
+    "frame and sequence": "Frame & Sequence [Freshmen]", "f and s": "Frame & Sequence [Freshmen]",
+    "fpn": "First Person Narrative [Freshmen]",
+    "sight and sound filmmaking": "Sight & Sound: Filmmaking [Sophomore]",
+    "sight and sound doc": "Sight & Sound: Documentary [Sophomore]",
+    "sight and sound studio": "Sight & Sound: Studio [Sophomore]",
+    "intermediate narrative": "Intermediate Narrative Production [Junior]",
+    "intermediate documentary": "Intermediate Documentary Production [Junior]",
+    "intermediate doc": "Intermediate Documentary Production [Junior]",
+    "intermediate experimental": "Intermediate Experimental Workshop I [Junior]",
+    "tv bootcamp": "TV Bootcamp / Intermediate TV Production [Junior]",
+    "intermediate tv": "TV Bootcamp / Intermediate TV Production [Junior]",
+    "commercials": "Short Form Commercials [Junior]", "short form commercials": "Short Form Commercials [Junior]",
+    "narrative workshop": "Narrative Workshop (Semester) [Senior]",
+    "apw": "Advanced Production Workshop (Year-long) [Senior]",
+    "advanced production workshop": "Advanced Production Workshop (Year-long) [Senior]",
+    "advanced documentary": "Advanced Documentary Production Workshop [Senior]",
+    "advanced doc": "Advanced Documentary Production Workshop [Senior]",
+    "advanced experimental": "Advanced Experimental Workshop Film [Senior]",
+    "advanced tv": "Advanced TV Production Workshop [Senior]",
+    "independent": "Independent Student Short Film", "indie": "Independent Student Short Film",
+    "independent short": "Independent Student Short Film", "personal project": "Independent Student Short Film",
+    "passion project": "Independent Student Short Film",
+    "music video": "Music Video / Micro-budget Commercial", "mv": "Music Video / Micro-budget Commercial",
+    "micro budget commercial": "Music Video / Micro-budget Commercial",
 }
+_PROJECT_TYPE = dict(PROJECT_OPTIONS)
 
 
 def _norm(text):
-    key = re.sub(r"[^a-z0-9 ]", " ", (text or "").lower().replace("&", " and "))
+    key = re.sub(r"[^a-z0-9 ]", " ", (text or "").lower().replace("&", " and ").replace("-", " "))
     return re.sub(r"\s+", " ", key).strip()
 
 
+def _strip_tags(text):
+    return re.sub(r"[\[(].*?[\])]", " ", text or "")  # drop "[Junior]", "(Semester)"
+
+
 def resolve_project(text):
-    """Typed project -> tree Project_Type, or None if we don't recognise it."""
-    typed = _norm(text)
-    no_tags = _norm(re.sub(r"[\[(].*?[\])]", " ", text or ""))  # drop "[Junior]", "(Semester)"
+    """Typed project -> (survey label, tree Project_Type), or (None, [possible labels])."""
+    typed, no_tags = _norm(text), _norm(_strip_tags(text))
     for label, value in PROJECT_OPTIONS:
-        full, short = _norm(label), _norm(re.sub(r"[\[(].*?[\])]", " ", label))
-        if typed in (full, short) or no_tags == short:
-            return value
-    for key in (typed, no_tags, re.sub(r" (film|project|shoot|class|course|short)$", "", no_tags)):
+        if typed in (_norm(label), _norm(_strip_tags(label))) or no_tags == _norm(_strip_tags(label)):
+            return label, value
+    for key in (typed, no_tags, re.sub(r" (film|project|shoot|class|course|short|production)$", "", no_tags)):
         if key in PROJECT_ALIASES:
-            return PROJECT_ALIASES[key]
-    return None
+            label = PROJECT_ALIASES[key]
+            return label, _PROJECT_TYPE[label]
+    # Vague text: list every survey project whose name contains all the typed words.
+    words = typed.split()
+    matches = [label for label, _ in PROJECT_OPTIONS if words and all(w in _norm(label).split() for w in words)]
+    if len(matches) == 1:
+        return matches[0], _PROJECT_TYPE[matches[0]]
+    return None, matches
 
 
 def resolve_role(text):
@@ -276,23 +289,31 @@ def predict():
     """v2 (same endpoint as v1): posted role -> difficulty tier -> recommended crew."""
     body = request.get_json(force=True) or {}
     role_hired, position = resolve_role(body.get("Role_Text"))
+    project_label, project_type = resolve_project(body.get("Project_Text"))
     role = {
         "Role_Hired": role_hired,
         "Position": position,
-        "Project_Type": resolve_project(body.get("Project_Text")),
+        "Project_Type": None,
         "Daily_Hours": body.get("Daily_Hours"),
         "Crew_Size": body.get("Crew_Size"),
     }
     if role["Role_Hired"] not in ROLE_TO_POSITIONS:
         return jsonify({
             "error": f"We don't recognise \"{body.get('Role_Text', '')}\" yet. Pick the closest role from the suggestions.",
-            "suggestions": ROLE_SUGGESTIONS,
+            "field": "Role_Text", "suggestions": ROLE_SUGGESTIONS,
         }), 400
-    if role["Project_Type"] is None:
+    if project_label is None:
+        typed = (body.get("Project_Text") or "").strip()
+        if project_type:  # several survey projects fit
+            return jsonify({
+                "error": f"\"{typed}\" fits more than one project. Which one is it?",
+                "field": "Project_Text", "suggestions": project_type,
+            }), 400
         return jsonify({
-            "error": f"We don't recognise the project \"{body.get('Project_Text', '')}\" yet. Pick the closest one from the suggestions.",
-            "suggestions": PROJECT_SUGGESTIONS,
+            "error": f"We don't recognise the project \"{typed}\". Pick one of the survey project types.",
+            "field": "Project_Text", "suggestions": PROJECT_SUGGESTIONS,
         }), 400
+    role["Project_Type"] = project_type
     try:
         role["Daily_Hours"] = float(role["Daily_Hours"])
         role["Crew_Size"] = float(role["Crew_Size"])
@@ -301,7 +322,7 @@ def predict():
 
     result = recommend_crew(role, load_crew())
     result["matched_role"] = {"Role_Hired": role_hired, "Position": position,
-                              "Project_Type": role["Project_Type"]}
+                              "Project_Type": role["Project_Type"], "Project_Label": project_label}
     return jsonify(result)
 
 
