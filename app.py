@@ -120,7 +120,12 @@ PROJECT_OPTIONS = [
     ("Independent Student Short Film", "Independent"),
     ("Music Video / Micro-budget Commercial", "Independent"),
 ]
-PROJECT_SUGGESTIONS = [label for label, _ in PROJECT_OPTIONS]
+def project_display(label):
+    """Name shown in the app: the class name without the "[Senior]"-style year tag."""
+    return re.sub(r"\s*\[.*?\]", "", label).strip()
+
+
+PROJECT_SUGGESTIONS = [project_display(label) for label, _ in PROJECT_OPTIONS]
 
 # Short forms that point to exactly ONE survey project. Vague words like "Intermediate",
 # "Senior" or "Advanced" fit several projects, so they get a "which one?" list instead.
@@ -307,7 +312,7 @@ def predict():
         if project_type:  # several survey projects fit
             return jsonify({
                 "error": f"\"{typed}\" fits more than one project. Which one is it?",
-                "field": "Project_Text", "suggestions": project_type,
+                "field": "Project_Text", "suggestions": [project_display(m) for m in project_type],
             }), 400
         return jsonify({
             "error": f"We don't recognise the project \"{typed}\". Pick one of the survey project types.",
@@ -322,7 +327,7 @@ def predict():
 
     result = recommend_crew(role, load_crew())
     result["matched_role"] = {"Role_Hired": role_hired, "Position": position,
-                              "Project_Type": role["Project_Type"], "Project_Label": project_label}
+                              "Project_Type": role["Project_Type"], "Project_Label": project_display(project_label)}
     return jsonify(result)
 
 

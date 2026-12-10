@@ -195,7 +195,7 @@ function PostRole({ user, goAccount, presetRole }) {
   const [options, setOptions] = useState({ role_suggestions: [], project_suggestions: [] });
   const [form, setForm] = useState({
     Role_Text: presetRole || "Director of Photography",
-    Project_Text: "Advanced Production Workshop (Year-long) [Senior]",
+    Project_Text: "Advanced Production Workshop (Year-long)",
     Daily_Hours: 10, Days: 4, Crew_Size: 11, Pay_Per_Day: 100, Required_Hours: 0,
     Description: "Shooting a 4-day short Sat 3/14 to Tue 3/17 in Brooklyn. Looking for a DP with their own reel.",
   });
