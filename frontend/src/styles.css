@@ -66,3 +66,42 @@ tbody tr:hover td { background: var(--bg-soft); }
 .panel { background: var(--bg); border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: var(--r);
          padding: var(--s3) var(--s4); margin-top: var(--s4); }
 .stat { font-size: 13px; color: var(--text-2); }
+
+/* ---------- palette from DESIGN.md: blue = dominant surface, coral = sparing accent ---------- */
+:root { --blue: #14449c; --coral: #e4505b; --lilac: #dca1e6; --plum: #a35e7a; --sand: #cac59d; }
+header .brand { cursor: pointer; }
+header .brand::before { background: var(--coral); }
+.landing { background: var(--bg); }
+.hero { background: var(--blue); color: #fff; }
+.hero-inner { max-width: 1040px; margin: 0 auto; padding: var(--s6) var(--s4) 72px; }
+.eyebrow { font-size: 12px; line-height: 1.67; text-transform: uppercase; letter-spacing: .08em; margin: 0 0 var(--s3); color: rgb(255 255 255 / 72%); }
+.hero h1 { font-size: 48px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 var(--s3); max-width: 720px; }
+.lede { font-size: 18px; font-weight: 300; line-height: 1.5; max-width: 620px; margin: 0 0 var(--s5); color: rgb(255 255 255 / 88%); }
+button.cta { background: var(--coral); color: #fff; border: none; padding: 14px var(--s4); border-radius: var(--r); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+button.cta:hover { filter: brightness(.95); }
+button.cta-quiet { background: transparent; color: #fff; border: 1px solid rgb(255 255 255 / 56%); padding: 13px var(--s4); border-radius: var(--r); font: inherit; font-size: 15px; cursor: pointer; }
+.index { max-width: 1040px; margin: 0 auto; padding: 0 var(--s4) var(--s6); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line-2); }
+.stats div { padding: var(--s5) 0 var(--s4); display: flex; flex-direction: column; gap: var(--s1); }
+.stats b { font-size: 40px; font-weight: 300; line-height: 1.1; letter-spacing: -0.02em; }
+.stats span { font-size: 13px; color: var(--text-2); }
+.section-title { font-size: 12px; line-height: 1.67; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); margin: var(--s5) 0 var(--s3); }
+.bento { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 120px; gap: var(--s2); }
+.bento .tile { border: none; border-radius: var(--r2); text-align: left; padding: var(--s3); display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; font: inherit; color: var(--text); }
+.bento .tile:first-child { grid-column: span 2; grid-row: span 2; }
+.bento .tile:first-child .tile-role { font-size: 32px; }
+.bento .t0 { background: var(--sand); } .bento .t1 { background: var(--bg-soft); } .bento .t2 { background: #f1e6f4; } .bento .t3 { background: var(--parchment); }
+.tile-role { font-size: 18px; font-weight: 500; text-transform: capitalize; line-height: 1.2; }
+.tile-count { font-size: 13px; color: var(--text-2); }
+.bento .tile:hover { outline: 2px solid var(--text); }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s4); }
+.trio .num { font-size: 12px; color: var(--plum); font-weight: 500; letter-spacing: .08em; }
+.trio h3 { font-size: 20px; font-weight: 500; margin: var(--s2) 0; }
+.trio p { font-size: 15px; color: var(--text-2); margin: 0; }
+.quote { margin: var(--s6) 0 0; padding: var(--s5) 0 0; border-top: 1px solid var(--line-2); font-size: 28px; font-weight: 300; line-height: 1.35; letter-spacing: -0.01em; max-width: 860px; }
+.quote cite { display: block; margin-top: var(--s3); font-size: 13px; font-style: normal; color: var(--text-2); font-weight: 400; letter-spacing: 0; }
+/* inside the app: blue for model output, coral only on the main action */
+.badge.tier { background: var(--blue); }
+form.card button.primary[type=submit] { background: var(--coral); border-color: var(--coral); }
+.chat b { color: var(--blue); }
+.panel { border-left-color: var(--blue); }

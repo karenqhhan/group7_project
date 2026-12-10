@@ -206,6 +206,24 @@ def options():
     return jsonify({"role_suggestions": ROLE_SUGGESTIONS, "project_suggestions": PROJECT_SUGGESTIONS})
 
 
+@app.route("/api/stats")
+def stats():
+    """Landing page numbers: directory size and the most-wanted roles."""
+    crew = load_crew()
+    counts = {}
+    for person in crew:
+        for key in person:
+            if key.startswith("pos_") and key != "pos_open_to_anything":
+                counts[key] = counts.get(key, 0) + 1
+    top = sorted(counts.items(), key=lambda kv: -kv[1])[:9]
+    return jsonify({
+        "people": len(crew),
+        "safety_trained": sum(1 for c in crew if c["safety_status"] == "Completed"),
+        "with_portfolio": sum(1 for c in crew if c["portfolio_seen"]),
+        "roles": [{"role": k[4:].replace("_", " "), "people": v} for k, v in top],
+    })
+
+
 @app.route("/api/crew/<crew_id>")
 def crew_detail(crew_id):
     person = next((c for c in load_crew() if c["crew_id"] == crew_id), None)

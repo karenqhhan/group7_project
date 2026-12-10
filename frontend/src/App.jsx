@@ -22,7 +22,7 @@ const yes = (v) => (v ? "Yes" : "No");
 
 // ---------------------------------------------------------------- app shell
 export default function App() {
-  const [tab, setTab] = useState("post");
+  const [tab, setTab] = useState("home");
   const [email, setEmail] = useState(localStorage.getItem("email") || "");
   const [user, setUser] = useState({});
 
@@ -38,6 +38,7 @@ export default function App() {
   }
 
   const tabs = [
+    ["home", "Home"],
     ["post", "Post a role"],
     ["postings", "Postings & chat"],
     ["profile", "My crew profile"],
@@ -47,7 +48,7 @@ export default function App() {
   return (
     <>
       <header>
-        <span className="brand">Crew Finder</span>
+        <span className="brand" onClick={() => setTab("home")}>Crew Finder</span>
         <nav>
           {tabs.map(([id, label]) => (
             <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>
@@ -63,6 +64,7 @@ export default function App() {
           ) : "Not signed in"}
         </span>
       </header>
+      {tab === "home" && <Landing go={setTab} />}
       <main>
         {tab === "account" && <Account user={user} onUser={signedIn} />}
         {tab === "post" && <PostRole user={user} goAccount={() => setTab("account")} />}
@@ -70,6 +72,57 @@ export default function App() {
         {tab === "profile" && <CrewProfile user={user} goAccount={() => setTab("account")} />}
       </main>
     </>
+  );
+}
+
+// ---------------------------------------------------------------- landing page (index of the crew ecosystem)
+function Landing({ go }) {
+  const [st, setSt] = useState(null);
+  useEffect(() => { api("/api/stats").then(setSt).catch(() => setSt(null)); }, []);
+  return (
+    <div className="landing">
+      <section className="hero">
+        <div className="hero-inner">
+          <p className="eyebrow">For NYU student productions</p>
+          <h1>Fill the hard-to-fill crew calls.</h1>
+          <p className="lede">Post a role and get eligible, safety-trained NYU crew in seconds: a fair rotation for easy roles, a ranked shortlist for the hard ones.</p>
+          <div className="row">
+            <button className="cta" onClick={() => go("post")}>Post a role</button>
+            <button className="cta-quiet" onClick={() => go("profile")}>Join as crew</button>
+          </div>
+        </div>
+      </section>
+
+      <section className="index">
+        <div className="stats">
+          <div><b>{st ? st.people : "—"}</b><span>crew in the directory</span></div>
+          <div><b>{st ? st.safety_trained : "—"}</b><span>safety-trained (FMTV-UT 101)</span></div>
+          <div><b>{st ? st.with_portfolio : "—"}</b><span>with a portfolio or reel</span></div>
+        </div>
+
+        <h2 className="section-title">Most-wanted roles in the directory</h2>
+        <div className="bento">
+          {(st ? st.roles : []).map((r, i) => (
+            <button key={r.role} className={`tile t${i % 4}`} onClick={() => go("post")}>
+              <span className="tile-role">{r.role}</span>
+              <span className="tile-count">{r.people} people</span>
+            </button>
+          ))}
+        </div>
+
+        <h2 className="section-title">How it works</h2>
+        <div className="trio">
+          <div><span className="num">01</span><h3>Post the role</h3><p>Role, project, hours, pay. A quick check flags crew calls that tend to go unanswered.</p></div>
+          <div><span className="num">02</span><h3>We judge the difficulty</h3><p>A decision tree trained on real student shoots predicts how hard the role is to fill.</p></div>
+          <div><span className="num">03</span><h3>Get the right people</h3><p>Easy roles: everyone eligible, in a fair random order. Hard roles: a top 10 ranked by predicted performance.</p></div>
+        </div>
+
+        <blockquote className="quote">
+          “Smaller crew positions such as truck drivers, boom operators, PAs, art assists… are definitely harder to fill and are usually left to the last minute.”
+          <cite>NYU student producer, from our crewing survey</cite>
+        </blockquote>
+      </section>
+    </div>
   );
 }
 
