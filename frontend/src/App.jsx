@@ -88,8 +88,6 @@ export default function App() {
           {user.email ? (
             <>
               <Avatar src={user.photo} size={28} />{user.display_name || user.email}{" "}
-              {user.email_verified && <span className="badge ok">NYU verified</span>}{" "}
-              {user.producer_verified && <span className="badge ok">Verified project</span>}{" "}
               <button className="ghost" onClick={logOut}>Log out</button>
             </>
           ) : <button className="primary" onClick={() => go("account")}>Sign up or log in</button>}
