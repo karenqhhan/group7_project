@@ -100,3 +100,22 @@ button.cta-quiet:hover { border-color: var(--ink); }
 .quote { margin: var(--s6) 0 0; padding: var(--s5); background: var(--sky-soft); border-radius: var(--r2); font-size: 26px; font-weight: 700;
          line-height: 1.35; letter-spacing: -0.01em; color: var(--ink); }
 .quote cite { display: block; margin-top: var(--s3); font-size: 15px; font-style: normal; color: var(--steel); font-weight: 600; letter-spacing: 0; }
+
+/* ---------- onboarding ---------- */
+.steps { list-style: none; display: flex; gap: var(--s2); padding: 0; margin: 0 0 var(--s4); flex-wrap: wrap; }
+.steps li { display: flex; align-items: center; gap: var(--s2); padding: 6px 14px 6px 6px; border-radius: var(--pill); background: var(--bg-soft); color: var(--text-3); font-size: 14px; font-weight: 600; }
+.steps li span { width: 24px; height: 24px; border-radius: var(--pill); display: inline-flex; align-items: center; justify-content: center; background: var(--bg); font-size: 12px; font-weight: 800; }
+.steps li.now { background: var(--sky-soft); color: var(--ink); } .steps li.now span { background: var(--sky); }
+.steps li.done { color: var(--ink); } .steps li.done span { background: var(--ink); color: #fff; }
+.f-label { font-size: 14px; font-weight: 700; margin: var(--s4) 0 var(--s2); }
+.choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.choice { text-align: left; font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: var(--r2); padding: var(--s3) 20px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.choice b { font-size: 18px; font-weight: 800; } .choice span { font-size: 14px; color: var(--text-2); }
+.choice.on { border-color: var(--ink); background: var(--sky-soft); }
+.choice.on b::before { content: "✓ "; }
+label.check { margin-top: 12px; font-size: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.chip { font: inherit; font-size: 14px; font-weight: 600; color: var(--text-2); background: var(--bg); border: 1px solid var(--line-2); border-radius: var(--pill); padding: 6px 14px; cursor: pointer; }
+.chip:hover { border-color: var(--ink); }
+.chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+input:disabled { background: var(--bg-soft); color: var(--text-3); }

@@ -56,3 +56,24 @@ CREATE TABLE IF NOT EXISTS reviews (
     comment    TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
+
+-- Onboarding (sign up -> profile -> find work / post roles / both). Safe on existing databases.
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS display_name   VARCHAR(255);
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS year_in_school VARCHAR(20);
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS wants_work     BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS wants_post     BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS production_role VARCHAR(60);
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS safety_completed BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS interests (
+    posting_id INT REFERENCES postings(id) ON DELETE CASCADE,
+    email      VARCHAR(255) REFERENCES app_users(email),
+    note       TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (posting_id, email)
+);
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS grad_year INT;
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS past_experience TEXT;
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS phone VARCHAR(30);
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS bio TEXT;
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS safety_status VARCHAR(20);
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS contact_link TEXT;

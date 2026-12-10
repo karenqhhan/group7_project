@@ -73,9 +73,40 @@ def verify_confirm():
 
 
 def public_user(email):
-    u = query("SELECT email, email_verified, producer_verified, production_name, course "
-              "FROM app_users WHERE email = %s", (email,), one=True)
-    return u or {}
+    u = query("SELECT email, email_verified, producer_verified, production_name, course, production_role, "
+              "display_name, phone, grad_year, year_in_school, wants_work, wants_post FROM app_users WHERE email = %s",
+              (email,), one=True)
+    if not u:
+        return {}
+    u["has_crew_profile"] = bool(query("SELECT 1 FROM crew_profiles WHERE email = %s", (email,), one=True))
+    return u
+
+
+
+
+@bp.route("/api/account", methods=["POST"])
+def account():
+    """Onboarding: who you are and what you're here for (find work, post roles, or both)."""
+    body = request.get_json(force=True) or {}
+    email = body.get("email", "").lower()
+    if not public_user(email).get("email_verified"):
+        return jsonify({"error": "Verify your NYU email first."}), 400
+    name = body.get("display_name", "").strip()
+    try:
+        grad_year = int(body.get("grad_year") or 0)
+    except (TypeError, ValueError):
+        grad_year = 0
+    if len(name) < 2:
+        return jsonify({"error": "Add your name."}), 400
+    if not 2024 <= grad_year <= 2035:
+        return jsonify({"error": "Pick your graduation year."}), 400
+    wants_work, wants_post = bool(body.get("wants_work")), bool(body.get("wants_post"))
+    if "wants_work" in body and not (wants_work or wants_post):
+        return jsonify({"error": "Pick at least one: find crew work or post roles."}), 400
+    phone = re.sub(r"[^0-9+() -]", "", body.get("phone", ""))[:30]
+    query("UPDATE app_users SET display_name = %s, phone = %s, grad_year = %s, wants_work = %s, wants_post = %s "
+          "WHERE email = %s", (name, phone, grad_year, wants_work, wants_post, email))
+    return jsonify(public_user(email))
 
 
 @bp.route("/api/me")
@@ -95,8 +126,9 @@ def producer_verify():
     if len(production) < 3 or not course:
         return jsonify({"error": "Add your production's name and the course it's for."}), 400
     # Demo stand-in: real version checks the course roster / faculty sign-off.
-    query("UPDATE app_users SET producer_verified = TRUE, production_name = %s, course = %s "
-          "WHERE email = %s", (production, course, email))
+    query("UPDATE app_users SET producer_verified = TRUE, wants_post = TRUE, production_name = %s, course = %s, "
+          "production_role = %s WHERE email = %s",
+          (production, course, body.get("production_role", "").strip() or "Producer", email))
     return jsonify(public_user(email))
 
 
@@ -111,15 +143,21 @@ def profile():
     if not public_user(email).get("email_verified"):
         return jsonify({"error": "Verify your NYU email first."}), 400
     query("""INSERT INTO crew_profiles (email, display_name, roles_wanted, skills, has_license, portfolio_url,
-                                        min_rate, availability)
-             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                                        min_rate, availability, safety_completed, past_experience,
+                                        bio, safety_status, contact_link)
+             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
              ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name,
                roles_wanted = EXCLUDED.roles_wanted, skills = EXCLUDED.skills,
                has_license = EXCLUDED.has_license, portfolio_url = EXCLUDED.portfolio_url,
-               min_rate = EXCLUDED.min_rate, availability = EXCLUDED.availability""",
-          (email, body.get("display_name", ""), body.get("roles_wanted", ""), body.get("skills", ""),
+               min_rate = EXCLUDED.min_rate, availability = EXCLUDED.availability,
+               safety_completed = EXCLUDED.safety_completed, past_experience = EXCLUDED.past_experience,
+               bio = EXCLUDED.bio, safety_status = EXCLUDED.safety_status, contact_link = EXCLUDED.contact_link""",
+          (email, body.get("display_name") or public_user(email).get("display_name") or "",
+           body.get("roles_wanted", ""), body.get("skills", ""),
            bool(body.get("has_license")), body.get("portfolio_url", ""),
-           float(body.get("min_rate") or 0), body.get("availability", "")))
+           float(body.get("min_rate") or 0), body.get("availability", ""),
+           body.get("safety_status") == "Completed", body.get("past_experience", ""),
+           body.get("bio", ""), body.get("safety_status", "Not completed"), body.get("contact_link", "")))
     return jsonify(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True))
 
 
@@ -174,6 +212,24 @@ def postings():
                  p["pay_per_day"], p["required_hours"], p["description"], screening["status"],
                  "\n".join(screening["flags"]), cancellation_fee(p["pay_per_day"], p["days"])), one=True)
     return jsonify(row)
+
+
+@bp.route("/api/postings/<int:pid>/interest", methods=["GET", "POST"])
+def interest(pid):
+    """Browse roles: a signed-up student says "I'm interested"; the producer sees the list."""
+    if request.method == "POST":
+        body = request.get_json(force=True) or {}
+        email = body.get("email", "").lower()
+        if not public_user(email).get("email_verified"):
+            return jsonify({"error": "Sign up with your NYU email first."}), 400
+        query("INSERT INTO interests (posting_id, email, note) VALUES (%s, %s, %s) "
+              "ON CONFLICT (posting_id, email) DO UPDATE SET note = EXCLUDED.note",
+              (pid, email, body.get("note", "").strip()))
+    return jsonify(query("""SELECT i.email, i.note, u.display_name, u.grad_year, c.roles_wanted, c.past_experience,
+                                   c.portfolio_url, c.safety_status, c.bio
+                            FROM interests i JOIN app_users u ON u.email = i.email
+                            LEFT JOIN crew_profiles c ON c.email = i.email
+                            WHERE i.posting_id = %s ORDER BY i.created_at""", (pid,)))
 
 
 @bp.route("/api/postings/<int:pid>/book", methods=["POST"])

@@ -41,9 +41,8 @@ export default function App() {
   const tabs = [
     ["home", "Home"],
     ["post", "Post a role"],
-    ["postings", "Postings & chat"],
-    ["profile", "My crew profile"],
-    ["account", "Account"],
+    ["postings", "Browse roles"],
+    ["account", user.email_verified ? "My profile" : "Sign up"],
   ];
 
   return (
@@ -67,10 +66,9 @@ export default function App() {
       </header>
       {tab === "home" && <Landing go={setTab} pickRole={(r) => { setPresetRole(r); setTab("post"); }} />}
       <main>
-        {tab === "account" && <Account user={user} onUser={signedIn} />}
-        {tab === "post" && <PostRole key={presetRole} presetRole={presetRole} user={user} goAccount={() => setTab("account")} />}
+        {tab === "account" && <Profile user={user} onUser={signedIn} go={setTab} />}
+        {tab === "post" && <PostRole key={presetRole} presetRole={presetRole} user={user} onUser={signedIn} goAccount={() => setTab("account")} />}
         {tab === "postings" && <Postings user={user} />}
-        {tab === "profile" && <CrewProfile user={user} goAccount={() => setTab("account")} />}
       </main>
     </>
   );
@@ -89,7 +87,7 @@ function Landing({ go, pickRole }) {
           <p className="lede">Post a role and get eligible, safety-trained NYU crew in seconds: a fair rotation for easy roles, a ranked shortlist for the hard ones.</p>
           <div className="row">
             <button className="cta" onClick={() => go("post")}>Post a role</button>
-            <button className="cta-quiet" onClick={() => go("profile")}>Join as crew</button>
+            <button className="cta-quiet" onClick={() => go("postings")}>Browse roles</button>
           </div>
         </div>
       </section>
@@ -127,71 +125,185 @@ function Landing({ go, pickRole }) {
   );
 }
 
-// ---------------------------------------------------------------- 1 + 2: verification
-function Account({ user, onUser }) {
+// ---------------------------------------------------------------- 1 + 3: sign up -> one profile for everyone
+const GRAD_YEARS = [2026, 2027, 2028, 2029, 2030];
+// Same position list as the UGFTV crew sign-up form.
+const POSITIONS = ["Production Assistant", "2nd Camera Assistant", "1st Camera Assistant", "2nd Assistant Director",
+  "Assistant Director", "Script Supervisor", "Art Assistant", "Grip", "Key Grip", "Gaffer", "Editor",
+  "Director of Photography", "Producer", "UPM / Line Producer", "Casting Director", "Production Designer",
+  "Art Director", "Animation", "VFX / Colorist", "Sustainability Coordinator", "Sound", "Hair / Makeup / Wardrobe",
+  "Photo / BTS", "Music Composer", "Other creative", "Open to anything"];
+const EMPTY_PROFILE = { roles_wanted: "", bio: "", past_experience: "", skills: "", has_license: false, safety_status: "",
+  portfolio_url: "", contact_link: "", min_rate: 0, availability: "" };
+
+function Profile({ user, onUser, go }) {
+  const [editing, setEditing] = useState(false);
+  const step = !user.email_verified ? "email" : (!user.display_name || !user.has_crew_profile) ? "profile" : "done";
+  if (step === "done" && !editing) return <ProfileSummary user={user} onEdit={() => setEditing(true)} go={go} />;
+  const idx = { email: 0, profile: 1, done: 2 }[step];
+  return (
+    <>
+      {!editing && (
+        <ol className="steps">
+          {["NYU email", "Your profile", "Post or browse roles"].map((label, i) => (
+            <li key={label} className={i < idx ? "done" : i === idx ? "now" : ""}><span>{i < idx ? "✓" : i + 1}</span>{label}</li>
+          ))}
+        </ol>
+      )}
+      {step === "email" && <EmailStep user={user} onUser={onUser} />}
+      {(step === "profile" || editing) && <ProfileStep user={user} onUser={(u) => { onUser(u); setEditing(false); }} />}
+    </>
+  );
+}
+
+function useRun() {
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  async function run(fn, ok) {
+    setErr(""); setMsg("");
+    try { await fn(); if (ok) setMsg(ok); } catch (e) { setErr(e.message); }
+  }
+  const notes = <>{msg && <p className="success">{msg}</p>}{err && <p className="error">{err}</p>}</>;
+  return [run, notes];
+}
+
+function EmailStep({ user, onUser }) {
   const [email, setEmail] = useState(user.email || "");
   const [code, setCode] = useState("");
   const [demoCode, setDemoCode] = useState("");
-  const [prod, setProd] = useState({ production_name: "", course: "" });
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
+  const [run, notes] = useRun();
+  return (
+    <div className="card">
+      <h2>Sign up with your NYU email</h2>
+      <p className="hint">CrewCall is only for NYU students. Demo: the code is shown here instead of emailed.</p>
+      <div className="row">
+        <input placeholder="netid@nyu.edu" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <button className="primary" onClick={() => run(async () => {
+          const r = await api("/api/verify/start", { email });
+          setDemoCode(r.demo_code);
+        })}>Send code</button>
+      </div>
+      {demoCode && (
+        <div className="row" style={{ marginTop: 12 }}>
+          <span className="stat">Demo code: <b>{demoCode}</b></span>
+          <input placeholder="6-digit code" value={code} onChange={(e) => setCode(e.target.value)} />
+          <button className="primary" onClick={() => run(async () => onUser(await api("/api/verify/confirm", { email, code })))}>Verify</button>
+        </div>
+      )}
+      {notes}
+    </div>
+  );
+}
 
-  async function run(fn) {
-    setErr(""); setMsg("");
-    try { await fn(); } catch (e) { setErr(e.message); }
-  }
+function ProfileStep({ user, onUser }) {
+  const [a, setA] = useState({ display_name: user.display_name || "", phone: user.phone || "", grad_year: user.grad_year || "" });
+  const [p, setP] = useState(EMPTY_PROFILE);
+  const [run, notes] = useRun();
+  useEffect(() => {
+    api(`/api/profile?email=${encodeURIComponent(user.email)}`)
+      .then((r) => r.email && setP({ ...EMPTY_PROFILE, ...r, min_rate: Number(r.min_rate) }));
+  }, [user.email]);
+  const set = (k, v) => setP({ ...p, [k]: v });
+  const picked = p.roles_wanted ? p.roles_wanted.split(", ").filter(Boolean) : [];
+  const toggleRole = (r) => set("roles_wanted", (picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r]).join(", "));
+  return (
+    <div className="card">
+      <h2>Your profile</h2>
+      <p className="hint">One profile for everyone. Producers see it when you're interested in a role, and crew see it when you post one.</p>
+      <div className="grid2">
+        <label className="f">Name<input value={a.display_name} onChange={(e) => setA({ ...a, display_name: e.target.value })} /></label>
+        <label className="f">NYU email<input value={user.email} disabled /></label>
+        <label className="f">Phone (optional)<input type="tel" placeholder="(212) 555-0123" value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value })} /></label>
+        <label className="f">Graduation year
+          <select value={a.grad_year} onChange={(e) => setA({ ...a, grad_year: e.target.value })}>
+            <option value="">Pick one</option>{GRAD_YEARS.map((y) => <option key={y}>{y}</option>)}
+          </select>
+        </label>
+        <label className="f">FMTV-UT 101 Production Safety & Set Protocol
+          <select value={p.safety_status} onChange={(e) => set("safety_status", e.target.value)}>
+            <option value="">Pick one</option>{["Completed", "In progress", "Not completed"].map((v) => <option key={v}>{v}</option>)}
+          </select>
+        </label>
+        <label className="f">Minimum day rate ($, 0 = will work unpaid)<input type="number" min="0" value={p.min_rate} onChange={(e) => set("min_rate", Number(e.target.value))} /></label>
+      </div>
+      <p className="f-label">Roles you're interested in</p>
+      <div className="chips">
+        {POSITIONS.map((r) => (
+          <button type="button" key={r} className={`chip ${picked.includes(r) ? "on" : ""}`} onClick={() => toggleRole(r)}>{r}</button>
+        ))}
+      </div>
+      <label className="f" style={{ marginTop: 16 }}>Bio
+        <textarea placeholder="A few lines about you and what you like working on" value={p.bio} onChange={(e) => set("bio", e.target.value)} />
+      </label>
+      <label className="f" style={{ marginTop: 12 }}>Past set experience
+        <textarea placeholder="e.g. Gaffer on 'Night Bus' (Narrative Workshop, 2025); 2nd AC on two Sight & Sound shoots" value={p.past_experience} onChange={(e) => set("past_experience", e.target.value)} />
+      </label>
+      <div className="grid2" style={{ marginTop: 12 }}>
+        <label className="f">Other skills & gear<input placeholder="e.g. Aputure lights, focus pulling, Premiere" value={p.skills} onChange={(e) => set("skills", e.target.value)} /></label>
+        <label className="f">Availability and hours<input placeholder="e.g. weekends in March, up to 12 h days" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
+        <label className="f">Portfolio / reel link (optional)<input value={p.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} /></label>
+        <label className="f">Website or social (optional)<input placeholder="e.g. instagram.com/yourhandle" value={p.contact_link} onChange={(e) => set("contact_link", e.target.value)} /></label>
+      </div>
+      <label className="row check"><input type="checkbox" checked={p.has_license} onChange={(e) => set("has_license", e.target.checked)} /> I have a driver's license and can drive a production van</label>
+      <p><button className="primary" onClick={() => run(async () => {
+        await api("/api/account", { email: user.email, ...a });
+        await api("/api/profile", { email: user.email, display_name: a.display_name, ...p });
+        onUser(await api(`/api/me?email=${encodeURIComponent(user.email)}`));
+      })}>Save profile</button></p>
+      {notes}
+    </div>
+  );
+}
 
+// ---------------------------------------------------------------- 2: producer check, asked the first time someone posts
+function ProducerStep({ user, onUser }) {
+  const [f, setF] = useState({ production_name: user.production_name || "", course: user.course || "", production_role: user.production_role || "Producer" });
+  const [projects, setProjects] = useState([]);
+  const [run, notes] = useRun();
+  useEffect(() => { api("/api/options").then((o) => setProjects(o.project_suggestions)); }, []);
+  const set = (k, v) => setF({ ...f, [k]: v });
+  return (
+    <div className="card">
+      <h2>First, your production</h2>
+      <p className="hint">The first time you post, we confirm the production. Demo: approved on submit; the real version checks the course roster.</p>
+      <div className="grid3">
+        <label className="f">Production name<input value={f.production_name} onChange={(e) => set("production_name", e.target.value)} /></label>
+        <label className="f">Class or project type<input list="producer-projects" value={f.course} onChange={(e) => set("course", e.target.value)} />
+          <datalist id="producer-projects">{projects.map((p) => <option key={p} value={p} />)}</datalist></label>
+        <label className="f">Your role on it
+          <select value={f.production_role} onChange={(e) => set("production_role", e.target.value)}>
+            {["Producer", "Director", "UPM / Line Producer", "1st AD", "Other"].map((r) => <option key={r}>{r}</option>)}
+          </select>
+        </label>
+      </div>
+      <p><button className="primary" onClick={() => run(async () => onUser(await api("/api/producer/verify", { email: user.email, ...f })))}>Verify my production</button></p>
+      {notes}
+    </div>
+  );
+}
+
+function ProfileSummary({ user, onEdit, go }) {
   return (
     <>
       <div className="card">
-        <h2>1. Verify your NYU email</h2>
-        <p className="hint">Only NYU students can use CrewCall. Demo: the code is shown here instead of emailed.</p>
+        <h2>{user.display_name}</h2>
+        <p className="hint">Class of {user.grad_year} · {user.email}</p>
         <div className="row">
-          <input placeholder="netid@nyu.edu" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button className="primary" onClick={() => run(async () => {
-            const r = await api("/api/verify/start", { email });
-            setDemoCode(r.demo_code); setMsg("Code sent.");
-          })}>Send code</button>
+          <span className="badge ok">NYU verified</span>
+          {user.producer_verified && <span className="badge ok">Verified producer: {user.production_name}</span>}
+          <button className="ghost" onClick={onEdit}>Edit profile</button>
         </div>
-        {demoCode && (
-          <div className="row" style={{ marginTop: 10 }}>
-            <span className="stat">Demo code: <b>{demoCode}</b></span>
-            <input placeholder="6-digit code" value={code} onChange={(e) => setCode(e.target.value)} />
-            <button className="primary" onClick={() => run(async () => {
-              onUser(await api("/api/verify/confirm", { email, code }));
-              setDemoCode(""); setMsg("Email verified.");
-            })}>Verify</button>
-          </div>
-        )}
       </div>
-
-      <div className="card">
-        <h2>2. Producer verification</h2>
-        <p className="hint">Producers confirm the production and course before posting roles. Demo: approved on submit; the real version checks the course roster.</p>
-        {user.producer_verified ? (
-          <p className="success">Verified producer for “{user.production_name}” ({user.course}).</p>
-        ) : (
-          <>
-            <div className="grid2">
-              <label className="f">Production name<input value={prod.production_name}
-                onChange={(e) => setProd({ ...prod, production_name: e.target.value })} /></label>
-              <label className="f">Course<input placeholder="e.g. Narrative Workshop (Semester)" value={prod.course}
-                onChange={(e) => setProd({ ...prod, course: e.target.value })} /></label>
-            </div>
-            <p><button className="primary" disabled={!user.email_verified} onClick={() => run(async () => {
-              onUser(await api("/api/producer/verify", { email: user.email, ...prod }));
-            })}>Verify me as a producer</button></p>
-          </>
-        )}
+      <div className="choice-row">
+        <button type="button" className="choice" onClick={() => go("post")}><b>Post a role</b><span>Find crew for your production</span></button>
+        <button type="button" className="choice" onClick={() => go("postings")}><b>Browse roles</b><span>See open crew calls and say you're interested</span></button>
       </div>
-      {msg && <p className="success">{msg}</p>}
-      {err && <p className="error">{err}</p>}
     </>
   );
 }
 
 // ---------------------------------------------------------------- 4 + 5 + 6 + 9: post a role -> model
-function PostRole({ user, goAccount, presetRole }) {
+function PostRole({ user, onUser, goAccount, presetRole }) {
   const [options, setOptions] = useState({ role_suggestions: [], project_suggestions: [] });
   const [form, setForm] = useState({
     Role_Text: presetRole || "Director of Photography",
@@ -227,15 +339,16 @@ function PostRole({ user, goAccount, presetRole }) {
     }
   }
 
-  if (!user.producer_verified) {
+  if (!user.email_verified || !user.has_crew_profile) {
     return (
       <div className="card">
         <h2>Post a role</h2>
-        <p className="hint">Posting is for verified producers.</p>
-        <button className="primary" onClick={goAccount}>Verify email & producer</button>
+        <p className="hint">Sign up with your NYU email and build your profile first. It takes a minute.</p>
+        <button className="primary" onClick={goAccount}>{user.email_verified ? "Finish my profile" : "Sign up"}</button>
       </div>
     );
   }
+  if (!user.producer_verified) return <ProducerStep user={user} onUser={onUser} />;
 
   const crew = result ? result.recommended_crew.slice(0, shown) : [];
   const ranked = result && result.action === "ranked_top_10";
@@ -378,15 +491,16 @@ function Postings({ user }) {
 
   return (
     <div className="card">
-      <h2>Postings & chat</h2>
-      <p className="hint">Every posted role has a project chat for the producer and crew.</p>
-      {!list.length && <p className="stat">No postings yet. Post a role first.</p>}
+      <h2>Browse roles</h2>
+      <p className="hint">Open crew calls from verified NYU productions. Open one to read the details, say you're interested, or chat.</p>
+      {!list.length && <p className="stat">No open roles yet.</p>}
       <table>
         <tbody>
           {list.map((p) => (
             <tr key={p.id}>
-              <td>#{p.id}</td><td><b>{p.role_text}</b></td><td>{p.project_text}</td>
-              <td>{Number(p.pay_per_day) ? `$${p.pay_per_day}/day` : "Unpaid"}</td>
+              <td><b>{p.role_text}</b></td><td>{p.project_text}</td>
+              <td>{p.days} day{p.days > 1 ? "s" : ""} · {Number(p.hours_per_day)} h</td>
+              <td>{Number(p.pay_per_day) ? `$${Number(p.pay_per_day)}/day` : "Unpaid"}</td>
               <td><button className="ghost" onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? "Close" : "Open"}</button></td>
             </tr>
           ))}
@@ -403,22 +517,58 @@ function PostingDetail({ posting, user }) {
   const [cancel, setCancel] = useState({ crew_id: "", hours_before_call: 24 });
   const [cancelOut, setCancelOut] = useState(null);
 
-  useEffect(() => { api(`/api/postings/${posting.id}/messages`).then(setMsgs); }, [posting.id]);
+  const [interested, setInterested] = useState([]);
+  const [note, setNote] = useState("");
+  const [ierr, setIerr] = useState("");
+  const mine = user.email && user.email === posting.producer_email;
+  const already = interested.some((i) => i.email === user.email);
+  useEffect(() => {
+    api(`/api/postings/${posting.id}/messages`).then(setMsgs);
+    api(`/api/postings/${posting.id}/interest`).then(setInterested);
+  }, [posting.id]);
 
   return (
     <div className="panel">
-      <h3>Project chat · {posting.role_text}</h3>
+      <h3>{posting.role_text} · {posting.project_text}</h3>
+      <p style={{ marginTop: 0 }}>{posting.description}</p>
+      {mine ? (
+        <>
+          <h3 style={{ marginTop: 18 }}>Interested crew ({interested.length})</h3>
+          {interested.length ? (
+            <table><tbody>{interested.map((i) => (
+              <tr key={i.email}><td><b>{i.display_name}</b></td><td>Class of {i.grad_year}</td>
+                <td>{i.roles_wanted}</td><td>Safety: {i.safety_status || "Not given"}</td><td>{i.note}</td></tr>
+            ))}</tbody></table>
+          ) : <p className="stat">Nobody yet.</p>}
+        </>
+      ) : (
+        <div className="row" style={{ marginBottom: 18 }}>
+          {already ? <span className="badge ok">You're on the interested list</span> : (
+            <>
+              <input style={{ flex: 1 }} placeholder="Short note to the producer (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+              <button className="primary" onClick={async () => {
+                setIerr("");
+                try { setInterested(await api(`/api/postings/${posting.id}/interest`, { email: user.email, note })); }
+                catch (e) { setIerr(e.message); }
+              }}>I'm interested</button>
+            </>
+          )}
+          {ierr && <span className="error">{ierr}</span>}
+        </div>
+      )}
+      <h3 style={{ marginTop: 18 }}>Project chat</h3>
       <div className="chat">
         {msgs.length ? msgs.map((m, i) => <p key={i}><b>{m.author}:</b> {m.text}</p>) : <p className="stat">No messages yet.</p>}
       </div>
       <div className="row">
         <input style={{ flex: 1 }} placeholder="Message the crew…" value={text} onChange={(e) => setText(e.target.value)} />
         <button className="primary" onClick={async () => {
-          setMsgs(await api(`/api/postings/${posting.id}/messages`, { author: user.email || "guest", text }));
+          setMsgs(await api(`/api/postings/${posting.id}/messages`, { author: user.display_name || user.email || "guest", text }));
           setText("");
         }}>Send</button>
       </div>
 
+      {mine && (<>
       <h3 style={{ marginTop: 18 }}>Last-minute cancellation</h3>
       <p className="hint">Crew who cancel within 48 hours of call time pay ${posting.cancellation_fee} (25% of the posted pay, minimum $15).</p>
       <div className="row">
@@ -428,56 +578,9 @@ function PostingDetail({ posting, user }) {
         <button className="ghost" onClick={async () => setCancelOut(await api(`/api/postings/${posting.id}/cancel`, cancel))}>Cancel booking</button>
       </div>
       {cancelOut && <p className={cancelOut.fee ? "error" : "success"}>{cancelOut.fee ? `Fee: $${cancelOut.fee}. ` : ""}{cancelOut.note}</p>}
+      </>)}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- 3: crew profile (interests & skills)
-const EMPTY_PROFILE = { display_name: "", roles_wanted: "", skills: "", has_license: false, portfolio_url: "", min_rate: 0, availability: "" };
-
-function CrewProfile({ user, goAccount }) {
-  const [p, setP] = useState(EMPTY_PROFILE);
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
-
-  useEffect(() => {
-    if (user.email) {
-      api(`/api/profile?email=${encodeURIComponent(user.email)}`)
-        .then((r) => r.email && setP({ ...EMPTY_PROFILE, ...r, min_rate: Number(r.min_rate) }));
-    }
-  }, [user.email]);
-
-  if (!user.email_verified) {
-    return (
-      <div className="card">
-        <h2>My crew profile</h2>
-        <p className="hint">Verify your NYU email to create a crew profile.</p>
-        <button className="primary" onClick={goAccount}>Verify email</button>
-      </div>
-    );
-  }
-  const set = (k, v) => setP({ ...p, [k]: v });
-  return (
-    <div className="card">
-      <h2>My crew profile</h2>
-      <p className="hint">What you want to do on set and what you bring. Producers see this when they open your profile.</p>
-      <div className="grid2">
-        <label className="f">Name<input value={p.display_name} onChange={(e) => set("display_name", e.target.value)} /></label>
-        <label className="f">Roles I want<input placeholder="e.g. Gaffer, Grip, PA" value={p.roles_wanted} onChange={(e) => set("roles_wanted", e.target.value)} /></label>
-        <label className="f">Skills & gear<input placeholder="e.g. Aputure lights, focus pulling" value={p.skills} onChange={(e) => set("skills", e.target.value)} /></label>
-        <label className="f">Portfolio / reel link<input value={p.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} /></label>
-        <label className="f">Minimum day rate ($, 0 = will work unpaid)<input type="number" min="0" value={p.min_rate} onChange={(e) => set("min_rate", Number(e.target.value))} /></label>
-        <label className="f">Availability<input placeholder="e.g. weekends in March" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
-      </div>
-      <label className="row" style={{ marginTop: 12, fontSize: 14 }}>
-        <input type="checkbox" checked={p.has_license} onChange={(e) => set("has_license", e.target.checked)} /> I have a driver's license and can drive a production van
-      </label>
-      <p><button className="primary" onClick={async () => {
-        setErr(""); setMsg("");
-        try { await api("/api/profile", { email: user.email, ...p }); setMsg("Profile saved."); } catch (e) { setErr(e.message); }
-      }}>Save profile</button></p>
-      {msg && <p className="success">{msg}</p>}
-      {err && <p className="error">{err}</p>}
-    </div>
-  );
-}
