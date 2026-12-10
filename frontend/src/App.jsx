@@ -250,6 +250,7 @@ function ProfileStep({ user, onUser }) {
         {p.photo && <button type="button" className="ghost" onClick={() => set("photo", "")}>Remove</button>}
         <span className="stat">Optional. A clear headshot helps producers recognise you.</span>
       </div>
+      <h3 className="section">Basic Info</h3>
       <div className="grid2">
         <label className="f">Name<input value={a.display_name} onChange={(e) => setA({ ...a, display_name: e.target.value })} /></label>
         <label className="f">NYU Email<input value={user.email} disabled /></label>
@@ -266,6 +267,7 @@ function ProfileStep({ user, onUser }) {
         </label>
         <label className="f">Minimum Day Rate ($, 0 = Will Work Unpaid)<input type="number" min="0" value={p.min_rate} onChange={(e) => set("min_rate", Number(e.target.value))} /></label>
       </div>
+      <h3 className="section">Roles & Experience</h3>
       <p className="f-label">Roles You're Interested In</p>
       <div className="chips">
         {POSITIONS.map((r) => (
@@ -278,7 +280,8 @@ function ProfileStep({ user, onUser }) {
       <label className="f" style={{ marginTop: 12 }}>Past Set Experience
         <textarea placeholder="e.g. Gaffer on 'Night Bus' (Narrative Workshop, 2025); 2nd AC on two Sight & Sound shoots" value={p.past_experience} onChange={(e) => set("past_experience", e.target.value)} />
       </label>
-      <div className="grid2" style={{ marginTop: 12 }}>
+      <h3 className="section">Skills & Links</h3>
+      <div className="grid2">
         <label className="f">Other Skills & Gear<input placeholder="e.g. Aputure lights, focus pulling, Premiere" value={p.skills} onChange={(e) => set("skills", e.target.value)} /></label>
         <label className="f">Availability and Hours<input placeholder="e.g. weekends in March, up to 12 h days" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
         <label className="f">Portfolio / Reel Link (Optional)<input value={p.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} /></label>
@@ -428,6 +431,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
         <h2>Post a Crew Call</h2>
         <p className="hint">The same questions as the UGFTV crew-call form. Pick every position you need; each one gets its own list of crew.</p>
 
+        <h3 className="section">Project Details</h3>
         <div className="grid2">
           <label className="f">Project Title<input required value={form.project_title} onChange={(e) => set("project_title", e.target.value)} /></label>
           <label className="f">Director's Name<input required placeholder="First Last" value={form.director_name} onChange={(e) => set("director_name", e.target.value)} /></label>
@@ -441,7 +445,8 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
           </label>
           <label className="f">Other Contact (Optional)<input placeholder="Mobile, WhatsApp" value={form.other_contact} onChange={(e) => set("other_contact", e.target.value)} /></label>
         </div>
-        <div className="grid3" style={{ marginTop: 12 }}>
+        <h3 className="section">Shoot Details</h3>
+        <div className="grid3">
           <label className="f">Production Start Date<input type="date" required value={form.start_date} onChange={(e) => set("start_date", e.target.value)} /></label>
           <label className="f">Production End Date<input type="date" required value={form.end_date} onChange={(e) => set("end_date", e.target.value)} /></label>
           <label className="f">Location<input required placeholder="City, State, Country" value={form.location} onChange={(e) => set("location", e.target.value)} /></label>
@@ -452,14 +457,16 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
         </div>
         {form.start_date && form.end_date && <p className="stat">{shootDays(form.start_date, form.end_date)} shoot day(s)</p>}
 
-        <p className="f-label">Crew Positions You're Looking to Fill</p>
+        <h3 className="section">Crew Positions</h3>
+        <p className="f-label">Which Positions Are You Looking to Fill?</p>
         <div className="chips">
           {CALL_POSITIONS.map((r) => (
             <button type="button" key={r} className={`chip ${positions.includes(r) ? "on" : ""}`} onClick={() => toggle(r)}>{r}</button>
           ))}
         </div>
         <label className="f" style={{ marginTop: 12 }}>Other Positions (Optional, Comma-Separated)<input placeholder="e.g. Colorist, DIT" value={other} onChange={(e) => setOther(e.target.value)} /></label>
-        <label className="f" style={{ marginTop: 12 }}>Additional Details (Optional)
+        <h3 className="section">Additional Details</h3>
+        <label className="f">Production Details, Website or Social (Optional)
           <textarea placeholder="Production details, website, social" value={form.details} onChange={(e) => set("details", e.target.value)} />
         </label>
         <p><button className="primary" type="submit" disabled={busy}>{busy ? "Posting…" : "Post & Find Crew"}</button></p>

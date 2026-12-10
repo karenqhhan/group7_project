@@ -127,3 +127,7 @@ header .who button { padding: 6px 12px; font-size: 13px; }
 label.upload { cursor: pointer; display: inline-block; }
 .card.summary { display: flex; gap: var(--s4); align-items: center; }
 header .who { gap: var(--s2); }
+/* form section headers: clearly not field labels */
+.card h3.section { margin: 32px -32px 16px; padding: 10px 32px; background: var(--sky-soft); border-top: 1px solid var(--sky); border-bottom: 1px solid var(--sky);
+                   font-size: 17px; font-weight: 800; color: var(--ink); }
+.card h3.section + .f-label { margin-top: 0; }
