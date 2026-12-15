@@ -8,8 +8,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Fitted v2 models (no fitting code here): model/difficulty_tree.py (Model 1, decision tree)
-# and model/crew_routing_rules.py (Model 2, fitted regression + routing rules).
+# Fitted OLS ranker (no fitting code here): model/crew_routing_rules.py.
+# Score = 7.5095 + 1.5415 * portfolio_seen + 0.8298 * prior_set_experience.
 # Source: github.com/ae3033-ship-it/group7_v2_model
 MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model")
 sys.path.insert(0, MODEL_DIR)
@@ -22,7 +22,7 @@ app = Flask(__name__, static_folder=FRONTEND_DIST, static_url_path="")
 from features import bp as features_bp  # noqa: E402  (MVP features: verification, postings, chat, reviews)
 app.register_blueprint(features_bp)
 
-# What a producer might type -> (tree role, optional exact directory position).
+# What a producer might type -> (role label, optional exact directory position).
 # Matching ignores case, punctuation and extra spaces.
 ROLE_ALIASES = {
     "dp": ("DP", None), "director of photography": ("DP", None), "cinematographer": ("DP", None),
@@ -73,9 +73,8 @@ ROLE_ALIASES = {
     "costume": ("Hair_Makeup", None), "costumes": ("Hair_Makeup", None), "costume designer": ("Hair_Makeup", None),
     "hmuw": ("Hair_Makeup", None), "hmw": ("Hair_Makeup", None), "stylist": ("Hair_Makeup", None),
     "vfx artist": ("Post_Color", None), "colourist": ("Post_Color", None),
-    # Directory roles the survey never hired for. The tree needs one of its 12 surveyed roles,
-    # so each borrows the closest one (same department and skill level) and the crew list
-    # is narrowed to the exact directory column.
+    # Directory roles the survey never hired for. Each borrows the closest surveyed
+    # role label (same department) and the crew list is narrowed to the exact column.
     "pa": ("AD", "pos_production_assistant"), "production assistant": ("AD", "pos_production_assistant"),
     "set pa": ("AD", "pos_production_assistant"), "key pa": ("AD", "pos_production_assistant"),
     "office pa": ("AD", "pos_production_assistant"), "runner": ("AD", "pos_production_assistant"),
@@ -98,10 +97,8 @@ ROLE_SUGGESTIONS = [
 ]
 
 
-# The 18 project types from the survey ("What was this project for?") -> value the tree uses.
-# The tree only distinguishes Advanced Production Workshop (Senior_Workshop); every other
-# class project behaves the same in the tree. "Independent" = not a class project, so the
-# Tisch safety-training rule does not apply.
+# The 18 project types from the survey ("What was this project for?") -> Project_Type.
+# "Independent" is not a class project, so the Tisch safety-training rule does not apply.
 PROJECT_OPTIONS = [
     ("Frame & Sequence [Freshmen]", "Freshman_Course"),
     ("First Person Narrative [Freshmen]", "Freshman_Course"),
@@ -170,7 +167,7 @@ def _strip_tags(text):
 
 
 def resolve_project(text):
-    """Typed project -> (survey label, tree Project_Type), or (None, [possible labels])."""
+    """Typed project -> (survey label, Project_Type), or (None, [possible labels])."""
     typed, no_tags = _norm(text), _norm(_strip_tags(text))
     for label, value in PROJECT_OPTIONS:
         if typed in (_norm(label), _norm(_strip_tags(label))) or no_tags == _norm(_strip_tags(label)):
@@ -293,7 +290,7 @@ def crew_detail(crew_id):
 
 @app.route("/api/predict", methods=["POST"])
 def predict():
-    """v2 (same endpoint as v1): posted role -> difficulty tier -> recommended crew."""
+    """Posted role -> eligible crew, scored by the fitted regression, top 10."""
     body = request.get_json(force=True) or {}
     role_hired, position = resolve_role(body.get("Role_Text"))
     project_label, project_type = resolve_project(body.get("Project_Text"))

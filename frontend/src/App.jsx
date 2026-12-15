@@ -16,12 +16,6 @@ async function api(path, body) {
   return data;
 }
 
-const TIER_TEXT = {
-  "Tier 1": "Easy to fill: everyone eligible, shown in a fair random order",
-  "Tier 2": "Somewhat hard to fill: top 10 ranked by predicted performance",
-  "Tier 3": "Hard to fill: top 10 ranked by predicted performance",
-};
-const PAGE = 20;
 const PLACEHOLDER = "/avatar-placeholder.png";
 const Avatar = ({ src, size = 32 }) => <img className="avatar" src={src || PLACEHOLDER} alt="" width={size} height={size} />;
 
@@ -189,7 +183,7 @@ function Landing({ go, pickRole }) {
         <div className="hero-inner">
           <p className="eyebrow">For NYU student productions</p>
           <h1>Fill the Hard-to-Fill Crew Calls.</h1>
-          <p className="lede">Post a role and get eligible, safety-trained NYU crew in seconds: a fair rotation for easy roles, a ranked shortlist for the hard ones.</p>
+          <p className="lede">Post a role and get the top 10 eligible NYU crew, ranked by predicted performance. Class shoots only include people who finished safety training when the position requires it.</p>
           <div className="row">
             <button className="cta" onClick={() => go("post")}>Post a Role</button>
             <button className="cta-quiet" onClick={() => go("discover")}>Browse Roles</button>
@@ -217,8 +211,8 @@ function Landing({ go, pickRole }) {
         <h2 className="section-title">How It Works</h2>
         <div className="trio">
           <div><span className="num">1</span><h3>Post the Role</h3><p>Role, project, hours, pay. A quick check flags crew calls that tend to go unanswered.</p></div>
-          <div><span className="num">2</span><h3>We Judge the Difficulty</h3><p>A decision tree trained on real student shoots predicts how hard the role is to fill.</p></div>
-          <div><span className="num">3</span><h3>Get the Right People</h3><p>Easy roles: everyone eligible, in a fair random order. Hard roles: a top 10 ranked by predicted performance.</p></div>
+          <div><span className="num">2</span><h3>We Check Who Can Take It</h3><p>The list keeps people who want that position. On a class shoot, key roles also need completed safety training.</p></div>
+          <div><span className="num">3</span><h3>Get the Top 10</h3><p>Everyone eligible is scored from portfolio and set experience, and the highest 10 are shown first.</p></div>
         </div>
 
         <blockquote className="quote">
@@ -703,26 +697,24 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
 }
 
 function RoleResult({ role, result, posting, user }) {
-  const [shown, setShown] = useState(PAGE);
   const [openCrew, setOpenCrew] = useState(null);
   const [booked, setBooked] = useState([]);
-  const ranked = result.action === "ranked_top_10";
-  const crew = result.recommended_crew.slice(0, shown);
+  const crew = result.recommended_crew;
   return (
     <div className="card">
-      <h3>{role} <span className="badge tier">{result.predicted_tier}</span> <span className="stat">{TIER_TEXT[result.predicted_tier]}</span></h3>
+      <h3>{role} <span className="stat">Top {crew.length} by predicted performance</span></h3>
       <p className="hint">
         {result.eligible_count} people in the directory want this role and are eligible.
         {result.safety_filter_applied && " Only people who completed FMTV-UT 101 Production Safety & Set Protocol are shown (Tisch rule for this position on class projects)."}
       </p>
       <table>
-        <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Safety Training</th><th>Portfolio</th><th>Set Experience</th>{ranked && <th>Predicted Rating</th>}<th></th></tr></thead>
+        <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Safety Training</th><th>Portfolio</th><th>Set Experience</th><th>Predicted Rating</th><th></th></tr></thead>
         <tbody>
           {crew.map((c, i) => (
             <tr key={c.crew_id}>
               <td>{i + 1}</td><td><span className="who-cell"><Avatar size={28} />{c.name}</span></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
               <td>{yes(c.portfolio_seen)}</td><td>{yes(c.prior_set_experience)}</td>
-              {ranked && <td>{c.score}</td>}
+              <td>{c.score}</td>
               <td className="row">
                 <button className="ghost" onClick={() => setOpenCrew(openCrew === c.crew_id ? null : c.crew_id)}>Profile</button>
                 <button className="ghost" disabled={booked.includes(c.crew_id)} onClick={async () => {
@@ -734,9 +726,6 @@ function RoleResult({ role, result, posting, user }) {
           ))}
         </tbody>
       </table>
-      {!ranked && shown < result.recommended_crew.length && (
-        <p><button className="ghost" onClick={() => setShown(shown + PAGE)}>Show More</button></p>
-      )}
       {openCrew && <CrewCard crewId={openCrew} reviewer={user.email} />}
     </div>
   );
