@@ -10,11 +10,16 @@ load_dotenv()
 MODEL_DIR = Path(__file__).resolve().parent / "model"
 if str(MODEL_DIR) not in sys.path:
     sys.path.insert(0, str(MODEL_DIR))
-from difficulty_tree import ROLE_SKILL_LEVEL, predict_role_tier
+from difficulty_tree import ROLE_SKILL_LEVEL
 from crew_routing_rules import recommend_crew
 
 # Roles the depth-3 tree was not fit on (for example "PA") use AD, skill level 1.
+# Her directory stores production assistants on their own position column.
 BASIC_ROLE = "AD"
+EXTRA_POSITIONS = {
+    "pa": "pos_production_assistant",
+    "production assistant": "pos_production_assistant",
+}
 
 
 def role_for_tree(role_hired):
@@ -22,11 +27,12 @@ def role_for_tree(role_hired):
         return role_hired
     return BASIC_ROLE
 
-ACTIONS = {
-    "Tier 1": "filter_database_by_availability",
-    "Tier 2": "send_to_partner_regression_ranker",
-    "Tier 3": "send_to_partner_regression_ranker",
-}
+
+def position_for(body):
+    if body.get("Position"):
+        return body.get("Position")
+    posted = str(body.get("Role_Hired") or "").strip().lower()
+    return EXTRA_POSITIONS.get(posted)
 
 # The React build (frontend/dist) is served as static files from the site root.
 FRONTEND_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "dist")
@@ -37,31 +43,32 @@ def get_db_connection():
     return psycopg2.connect(os.getenv("DATABASE_URL"))
 
 
-def candidates_from_db():
+def load_crew():
+    """Directory rows in the shape recommend_crew expects (pos_* flags)."""
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("""
-        SELECT hire_id, role_hired, ease_of_finding, performance_rating,
-               would_hire_again, flaked_last_minute
-        FROM role_hires
-        ORDER BY hire_id ASC
-    """)
+    cur.execute(
+        "SELECT crew_id, first_name, last_name, year_in_school, safety_status,"
+        " portfolio_seen, prior_set_experience, positions FROM crew_directory;"
+    )
     rows = cur.fetchall()
     cur.close()
     conn.close()
-    people = []
-    for hire_id, role_hired, ease, performance, hire_again, flaked in rows:
-        people.append({
-            "hire_id": hire_id,
-            "role_hired": role_hired,
-            "ease_of_finding": ease,
-            "performance_rating": performance,
-            "would_hire_again": hire_again,
-            "flaked_last_minute": flaked,
-            # schema.sql has no availability column. Stand-in: not a last-minute flake.
-            "available": str(flaked or "").strip().lower() != "yes",
-        })
-    return people
+    crew = []
+    for crew_id, first, last, year, safety, portfolio, experience, positions in rows:
+        person = {
+            "crew_id": crew_id,
+            "name": f"{first} {last}",
+            "year_in_school": year,
+            "safety_status": safety,
+            "portfolio_seen": portfolio,
+            "prior_set_experience": experience,
+        }
+        for pos in (positions or "").split(";"):
+            if pos:
+                person[pos] = 1
+        crew.append(person)
+    return crew
 
 
 @app.route("/")
@@ -82,9 +89,11 @@ def get_data():
 
 @app.route("/api/predict", methods=["POST"])
 def predict():
+    """Posted role -> difficulty tree (Tier 1 vs 2/3) -> her fitted crew ranking."""
     body = request.get_json(force=True) or {}
     role = {
         "Role_Hired": role_for_tree(body.get("Role_Hired")),
+        "Position": position_for(body),
         "Project_Type": body.get("Project_Type"),
         "Days": body.get("Days"),
         "Daily_Hours": body.get("Daily_Hours"),
@@ -92,19 +101,25 @@ def predict():
         "Crew_Size": body.get("Crew_Size"),
         "Grad_Year": body.get("Grad_Year"),
     }
+    try:
+        role["Daily_Hours"] = float(role["Daily_Hours"])
+        if role["Crew_Size"] is not None and role["Crew_Size"] != "":
+            role["Crew_Size"] = float(role["Crew_Size"])
+    except (TypeError, ValueError):
+        return jsonify({"error": "Daily_Hours and Crew_Size must be numbers"}), 400
+
     if body.get("candidates") is not None:
         candidates = body["candidates"]
     else:
-        candidates = candidates_from_db()
-    predicted_tier, tier_probabilities = predict_role_tier(role)
-    return jsonify({
-        "predicted_tier": predicted_tier,
-        "tier_probabilities": tier_probabilities,
-        "action": ACTIONS[predicted_tier],
-        "recommended_crew": recommend_crew(role, candidates),
-        "segment": body.get("segment"),
-        "recommendation": body.get("recommendation"),
-    })
+        try:
+            candidates = load_crew()
+        except psycopg2.Error as exc:
+            return jsonify({"error": str(exc).strip()}), 500
+
+    result = recommend_crew(role, candidates)
+    result["segment"] = body.get("segment")
+    result["recommendation"] = body.get("recommendation")
+    return jsonify(result)
 
 
 if __name__ == "__main__":

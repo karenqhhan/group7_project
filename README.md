@@ -1,4 +1,4 @@
-# Crew Hiring App Skeleton — Flask + Postgres on Railway
+# CrewCall: crew finder for NYU student film (Flask + Postgres on Railway)
 
 TECH-UB 24 · Group 7: Karen, Nicholas, Avirul, Adriana
 
@@ -24,8 +24,9 @@ A deployed 3-tier skeleton: **Browser (React app in `frontend/`) → Flask (app.
 | `GET /` | Serves the built React app (`frontend/dist/index.html`) | frontend |
 | `GET /api/productions` | Production names (and details) from Postgres as JSON | backend → database |
 | `GET /api/role-stats` | Per crew role: avg ease of finding, performance, % rehired, % flaked | model in SQL |
-| `POST /api/recommend` | Takes a crew role, ranks sourcing channels by the performance of hires found through them | user input → model → database |
-| `GET /health` | Confirms the app can reach the database | ops |
+| `POST /api/predict` | **v2:** takes a posted role (role, project type, hours/day, crew size). The decision tree predicts how hard it is to fill (Tier 1–3). Tier 1 returns every eligible person in random order; Tier 2–3 returns the top 10 by the fitted performance regression | user input → model → database |
+| `GET /api/options` | Role and project-type values the form offers | backend |
+| `GET /health` | Confirms CrewCall can reach the database | ops |
 
 ## Step 0 — Workspace setup & Git protection
 
@@ -98,7 +99,35 @@ git push
 ## Verification & submission checklist
 
 - [x] Local security: `.env` was never committed to GitHub
-- [x] Live database connection: the app loads records directly from Railway Postgres
+- [x] Live database connection: CrewCall loads records directly from Railway Postgres
 - [x] Interactive UI: **Shuffle Names** reorders the list in the browser via JavaScript
 - [x] Deployed public URL: https://team-app-repo-production.up.railway.app
 - [x] Team repo: https://github.com/karenqhhan/group7_project
+
+## v2: crew directory (load once)
+
+CrewCall recommends people from `crew_directory`, the pseudonymized UGFTV directory.
+The CSV is personal data, so it is **not** in this public repo (`*crew*.csv` is git-ignored).
+Put `ugftv_crew_railway.csv` in this folder, then:
+
+```bash
+python load_crew.py ugftv_crew_railway.csv   # creates crew_directory, loads 864 people
+```
+
+The fitted models live in `model/` (copied from the group7_v2_model repo; no fitting code).
+
+## MVP features (v2 demo app)
+
+| # | Feature | Where | Real or demo stand-in |
+|---|---|---|---|
+| 1 | Student email verification | Sign up (any click past the landing page) | Stand-in: the code is shown on screen instead of emailed |
+| 2 | Project verification (anyone on the team can post) | First time you post a role | Stand-in: approved on submit (real: course roster check) |
+| 3 | Profiles: interests, skills, photo (UGFTV sign-up form fields) | Sign up → Your profile / My profile | Real (saved in `crew_profiles`) |
+| 4 | Required hours and rates | Post a role (UGFTV crew-call form, several positions at once) | Real (saved in `postings`) |
+| 5 | Personalized discovery feed | Post a role → results | Real: the v2 model (`/api/predict`) |
+| 6 | Crew-call screening | Post a role → crew-call check | Real keyword rules (`features.py`) |
+| 7 | Project chat box, plus "I'm interested" | Browse roles | Real (saved in `messages`; refresh to see new messages) |
+| 8 | Skill endorsements and reviews | Results → Profile | Real (saved in `reviews`) |
+| 9 | Last-minute cancellation fee | Browse roles (poster's view) | Real rule: 25% of posted pay (min $15) if cancelled < 48 h before call |
+
+Feature tables are created automatically on first use (`features_schema.sql`).

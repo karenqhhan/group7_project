@@ -1,0 +1,114 @@
+-- MVP feature tables (created automatically by features.py; safe to run again).
+CREATE TABLE IF NOT EXISTS app_users (
+    email             VARCHAR(255) PRIMARY KEY,
+    code              VARCHAR(6),
+    email_verified    BOOLEAN NOT NULL DEFAULT FALSE,
+    producer_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    production_name   VARCHAR(255),
+    course            VARCHAR(255)
+);
+CREATE TABLE IF NOT EXISTS crew_profiles (
+    email         VARCHAR(255) PRIMARY KEY REFERENCES app_users(email),
+    display_name  VARCHAR(255),
+    roles_wanted  TEXT,
+    skills        TEXT,
+    has_license   BOOLEAN NOT NULL DEFAULT FALSE,
+    portfolio_url TEXT,
+    min_rate      NUMERIC(8,2) NOT NULL DEFAULT 0,
+    availability  TEXT
+);
+CREATE TABLE IF NOT EXISTS postings (
+    id                SERIAL PRIMARY KEY,
+    producer_email    VARCHAR(255) REFERENCES app_users(email),
+    role_text         VARCHAR(255),
+    project_text      VARCHAR(255),
+    hours_per_day     NUMERIC(5,2),
+    days              INT,
+    crew_size         INT,
+    pay_per_day       NUMERIC(8,2) NOT NULL DEFAULT 0,
+    required_hours    NUMERIC(6,2) NOT NULL DEFAULT 0,
+    description       TEXT,
+    screening_status  VARCHAR(20),
+    screening_flags   TEXT,
+    cancellation_fee  NUMERIC(8,2),
+    created_at        TIMESTAMP NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS bookings (
+    posting_id  INT REFERENCES postings(id) ON DELETE CASCADE,
+    crew_id     VARCHAR(10),
+    status      VARCHAR(20) NOT NULL DEFAULT 'booked',
+    fee_charged NUMERIC(8,2) NOT NULL DEFAULT 0,
+    PRIMARY KEY (posting_id, crew_id)
+);
+CREATE TABLE IF NOT EXISTS messages (
+    id         SERIAL PRIMARY KEY,
+    posting_id INT REFERENCES postings(id) ON DELETE CASCADE,
+    author     VARCHAR(100),
+    text       TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS reviews (
+    id         SERIAL PRIMARY KEY,
+    crew_id    VARCHAR(10),
+    reviewer   VARCHAR(100),
+    rating     INT CHECK (rating BETWEEN 1 AND 10),
+    skill      VARCHAR(60),
+    comment    TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Onboarding (sign up -> profile -> find work / post roles / both). Safe on existing databases.
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS display_name   VARCHAR(255);
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS year_in_school VARCHAR(20);
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS wants_work     BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS wants_post     BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS production_role VARCHAR(60);
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS safety_completed BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS interests (
+    posting_id INT REFERENCES postings(id) ON DELETE CASCADE,
+    email      VARCHAR(255) REFERENCES app_users(email),
+    note       TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (posting_id, email)
+);
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS grad_year INT;
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS past_experience TEXT;
+ALTER TABLE app_users ADD COLUMN IF NOT EXISTS phone VARCHAR(30);
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS bio TEXT;
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS safety_status VARCHAR(20);
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS contact_link TEXT;
+-- Crew-call details (same questions as the UGFTV crew-call form).
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS project_title   VARCHAR(255);
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS logline         TEXT;
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS director_name   VARCHAR(255);
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS production_role VARCHAR(100);
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS other_contact   VARCHAR(255);
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS start_date      DATE;
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS end_date        DATE;
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS location        VARCHAR(255);
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS details         TEXT;
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS photo TEXT;  -- small data: URL, resized in the browser
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS experiences TEXT;  -- JSON list of set credits (role, project, type, director, location, dates)
+-- Messages inbox: who wrote each message, and how far each person has read.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS author_email VARCHAR(255);
+CREATE TABLE IF NOT EXISTS message_reads (
+    email        VARCHAR(255),
+    posting_id   INT REFERENCES postings(id) ON DELETE CASCADE,
+    last_read_id INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (email, posting_id)
+);
+
+-- Direct messages between two people (optionally about one crew call).
+CREATE TABLE IF NOT EXISTS dms (
+    id         SERIAL PRIMARY KEY,
+    sender     VARCHAR(255),
+    recipient  VARCHAR(255),
+    posting_id INT REFERENCES postings(id) ON DELETE SET NULL,
+    text       TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    read_at    TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS dms_people ON dms (sender, recipient);
+
+-- Applications: Applied until the poster books them.
+ALTER TABLE interests ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'Applied';

@@ -34,6 +34,14 @@ function httpErrorMessage(res, text, data) {
   return `${res.status} ${res.statusText}`.trim() || `HTTP ${res.status}`;
 }
 
+function yesNo(value) {
+  if (value == null || value === "") return "";
+  const text = String(value).trim().toLowerCase();
+  if (text === "1" || text === "true" || text === "yes" || text === "y") return "Yes";
+  if (text === "0" || text === "false" || text === "no" || text === "n") return "No";
+  return String(value);
+}
+
 export default function App() {
   const [rows, setRows] = useState([]);
   const [routeResult, setRouteResult] = useState(null);
@@ -42,7 +50,8 @@ export default function App() {
   useEffect(() => {
     fetch("/api/data")
       .then((res) => res.json())
-      .then(setRows);
+      .then(setRows)
+      .catch(() => setRows([]));
   }, []);
 
   async function handleRouteSubmit(e) {
@@ -65,7 +74,7 @@ export default function App() {
       } catch {
         data = null;
       }
-      if (!res.ok || !data) {
+      if (!res.ok || !data || data.error) {
         throw new Error(httpErrorMessage(res, text, data));
       }
       setRouteResult(data);
@@ -75,8 +84,11 @@ export default function App() {
     }
   }
 
+  const ranked = routeResult?.action === "ranked_top_10";
+  const crew = routeResult?.recommended_crew || [];
+
   return (
-    <>
+    <main>
       <h3>Database Sample (role_hires)</h3>
       <table border="1">
         <thead>
@@ -125,21 +137,43 @@ export default function App() {
             {" — "}
             {routeResult.action}
           </p>
+          <p>
+            {routeResult.eligible_count} eligible
+            {routeResult.safety_filter_applied
+              ? " (safety training required for this class-project role)"
+              : ""}
+          </p>
           {(routeResult.segment || routeResult.recommendation) && (
             <p>
               {[routeResult.segment, routeResult.recommendation].filter(Boolean).join(" ")}
             </p>
           )}
-          <ul>
-            {(routeResult.recommended_crew || []).map((person, i) => (
-              <li key={`${person.hire_id ?? "hire"}-${i}`}>
-                {person.role_hired || ""}
-                {person.score == null ? "" : ` (${person.score})`}
-              </li>
-            ))}
-          </ul>
+          <table border="1">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Year</th>
+                <th>Safety training</th>
+                <th>Portfolio</th>
+                <th>Set experience</th>
+                {ranked && <th>Predicted rating</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {crew.map((person, i) => (
+                <tr key={`${person.crew_id ?? person.hire_id ?? "hire"}-${i}`}>
+                  <td>{person.name || person.role_hired || ""}</td>
+                  <td>{person.year_in_school || ""}</td>
+                  <td>{person.safety_status || ""}</td>
+                  <td>{yesNo(person.portfolio_seen)}</td>
+                  <td>{yesNo(person.prior_set_experience)}</td>
+                  {ranked && <td>{person.score == null ? "" : person.score}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
-    </>
+    </main>
   );
 }
