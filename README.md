@@ -24,7 +24,7 @@ A deployed 3-tier skeleton: **Browser (React app in `frontend/`) → Flask (app.
 | `GET /` | Serves the built React app (`frontend/dist/index.html`) | frontend |
 | `GET /api/productions` | Production names (and details) from Postgres as JSON | backend → database |
 | `GET /api/role-stats` | Per crew role: avg ease of finding, performance, % rehired, % flaked | model in SQL |
-| `POST /api/predict` | **v2:** takes a posted role (role, project type, hours/day, crew size). The decision tree predicts how hard it is to fill (Tier 1–3). Tier 1 returns every eligible person in random order; Tier 2–3 returns the top 10 by the fitted performance regression | user input → model → database |
+| `POST /api/predict` | Takes a posted role and project type. Eligible crew are filtered for that role (safety training required on class shoots for key positions) and the top 10 are ranked by the fitted performance regression | user input → model → database |
 | `GET /api/options` | Role and project-type values the form offers | backend |
 | `GET /health` | Confirms CrewCall can reach the database | ops |
 
