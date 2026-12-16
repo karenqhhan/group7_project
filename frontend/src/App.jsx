@@ -705,7 +705,7 @@ function RoleResult({ role, result, posting, user }) {
       <h3>{role} <span className="stat">Top {crew.length} by predicted performance</span></h3>
       <p className="hint">
         {result.eligible_count} people in the directory want this role and are eligible.
-        {result.safety_filter_applied && " Only people who completed FMTV-UT 101 Production Safety & Set Protocol are shown (Tisch rule for this position on class projects)."}
+        {result.safety_filter_applied && " Only people who completed FMTV-UT 101 Production Safety & Set Protocol are shown (class shoot or a position that requires safety training)."}
       </p>
       <table>
         <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Safety Training</th><th>Portfolio</th><th>Set Experience</th><th>Predicted Rating</th><th></th></tr></thead>
@@ -714,7 +714,7 @@ function RoleResult({ role, result, posting, user }) {
             <tr key={c.crew_id}>
               <td>{i + 1}</td><td><span className="who-cell"><Avatar size={28} />{c.name}</span></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
               <td>{yes(c.portfolio_seen)}</td><td>{yes(c.prior_set_experience)}</td>
-              <td>{c.score}</td>
+              <td>{c.predicted_score ?? c.score}</td>
               <td className="row">
                 <button className="ghost" onClick={() => setOpenCrew(openCrew === c.crew_id ? null : c.crew_id)}>Profile</button>
                 <button className="ghost" disabled={booked.includes(c.crew_id)} onClick={async () => {

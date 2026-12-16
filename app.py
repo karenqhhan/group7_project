@@ -8,12 +8,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Fitted OLS ranker (no fitting code here): model/crew_routing_rules.py.
+# Fitted OLS ranker (no fitting code here): model/algorithm.py.
+# Stage 1 writes eligible_candidates. Stage 2 scores that table:
 # Score = 7.5095 + 1.5415 * portfolio_seen + 0.8298 * prior_set_experience.
 # Source: github.com/ae3033-ship-it/group7_v2_model
 MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model")
 sys.path.insert(0, MODEL_DIR)
-from crew_routing_rules import recommend_crew, ROLE_TO_POSITIONS  # noqa: E402
+from algorithm import ROLE_TO_POSITIONS, rank_post  # noqa: E402
 
 # The React build (frontend/dist) is served as static files from the site root.
 FRONTEND_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "dist")
@@ -210,7 +211,7 @@ def get_db_connection():
 
 
 def load_crew():
-    """Crew directory rows as dicts with pos_* flags, the shape recommend_crew expects."""
+    """Crew directory rows as dicts with pos_* flags, for stats and profile cards."""
     conn = get_db_connection()
     cur = conn.cursor()
     cur.execute(
@@ -324,7 +325,31 @@ def predict():
     except (TypeError, ValueError):
         return jsonify({"error": "Daily_Hours and Crew_Size must be numbers"}), 400
 
-    result = recommend_crew(role, load_crew())
+    post = {
+        "Role_Hired": role_hired,
+        "Role_Text": body.get("Role_Text") or "",
+        "Position": position,
+        "Project_Type": role["Project_Type"],
+        "Project_Text": body.get("Project_Text") or "",
+        "Shoot_Days": body.get("Shoot_Days", body.get("Days")),
+        "Daily_Hours": role["Daily_Hours"],
+        "Total_Hours": body.get("Total_Hours"),
+        "Crew_Size": role["Crew_Size"],
+        "Grad_Year": body.get("Grad_Year"),
+        "start_date": body.get("start_date"),
+        "end_date": body.get("end_date"),
+    }
+    try:
+        conn = get_db_connection()
+    except psycopg2.Error as exc:
+        return jsonify({"error": str(exc).strip()}), 500
+    try:
+        result = rank_post(conn, post)
+    except psycopg2.Error as exc:
+        conn.rollback()
+        return jsonify({"error": str(exc).strip()}), 500
+    finally:
+        conn.close()
     result["matched_role"] = {"Role_Hired": role_hired, "Position": position,
                               "Project_Type": role["Project_Type"], "Project_Label": project_display(project_label)}
     return jsonify(result)
