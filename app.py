@@ -447,7 +447,7 @@ def role_tokens(text):
     from algorithm import _named_positions  # noqa: E402  (just the role's own positions)
     role_hired, position = resolve_role(text)
     if role_hired == "Driver":
-        return ["pos_driver"]   # Driver posts also take PAs; a driver isn't signing up for PA work
+        return ["pos_driver"]   # only people who picked Driver are ranked for Driver posts
     if position in ("pos_hair_makeup", "pos_costume_wardrobe"):
         return [position]       # posts for either also take the survey's combined hair/makeup/wardrobe column
     if role_hired:

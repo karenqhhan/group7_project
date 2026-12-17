@@ -44,8 +44,8 @@ ROLE_TO_POSITIONS = {
     "Post_Audio_Music": ["pos_sound", "pos_music_composer"],
     "Production_Sound": ["pos_sound"],
     "DP": ["pos_director_of_photography"],
-    # The directory has no driver column. PAs are the closest opted-in pool.
-    "Driver": ["pos_driver", "pos_production_assistant"],
+    # Only people who picked Driver (the survey had no driver column, so these are app members).
+    "Driver": ["pos_driver"],
     # The survey has one combined column; app profiles pick hair/makeup or costume/wardrobe.
     "Hair_Makeup": ["pos_hair_makeup_wardrobe", "pos_hair_makeup", "pos_costume_wardrobe"],
     "UPM": ["pos_upm_line_producer"],
@@ -293,7 +293,9 @@ def _keeps_row(row, post, positions):
         return False
     if start and end and _overlaps(row.get("booked_dates"), start, end):     # 4
         return False
-    if license_required(post) and not _blank(row.get("has_license")) and not _flag(row["has_license"]):  # 5
+    if _is_driver(post) and not _flag(row.get("has_license")):                # 5: drivers must say yes
+        return False
+    if license_required(post) and not _blank(row.get("has_license")) and not _flag(row["has_license"]):
         return False
     hours = _daily_hours(post)                                               # 6
     if hours is not None and not _blank(row.get("max_daily_hours")) and float(row["max_daily_hours"]) < hours:
@@ -387,7 +389,10 @@ def _materialize(conn, post, target_table):
     # Rules 5-9 use profile fields that fill in as people update their profiles.
     # A blank (NULL) field keeps the person in; only a recorded answer removes them.
     # 5. Driver's license: Driver posts, or any post marked "needs a driver's license".
-    if license_required(post) and "has_license" in cols:
+    # Driver posts need a recorded "yes"; other posts that ask for a license keep blank answers in.
+    if _is_driver(post) and "has_license" in cols:
+        where.append("d.has_license IS TRUE")
+    elif license_required(post) and "has_license" in cols:
         where.append("d.has_license IS NOT FALSE")
 
     # 6. Hours: the posted day is longer than the most hours a day they will work.

@@ -1706,7 +1706,8 @@ function RoleResult({ role, result, posting, user }) {
         {result.eligible_count} people in the directory want this role and are eligible.
         {result.safety_filter_applied && " Only crew with FMTV-UT 101 safety training are shown."}
       </p>
-      <div className="table-scroll"><table className="top10">
+      {!crew.length && <p className="stat">No one fits this role yet.{/driver/i.test(role) && " Drivers come from CrewCall members who picked Driver and have a license."}</p>}
+      {crew.length > 0 && <div className="table-scroll"><table className="top10">
         <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Safety Training</th><th>Portfolio</th><th>Set Experience</th><th>Predicted Rating</th><th></th></tr></thead>
         <tbody>
           {crew.map((c, i) => (
@@ -1720,7 +1721,7 @@ function RoleResult({ role, result, posting, user }) {
             </Fragment>
           ))}
         </tbody>
-      </table></div>
+      </table></div>}
       <AlsoOnCrewCall members={result.members_eligible} user={user} postingId={posting.id} />
     </div>
   );
