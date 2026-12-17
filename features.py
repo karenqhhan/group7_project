@@ -389,9 +389,12 @@ def screen_posting(p):
 @bp.route("/api/postings", methods=["GET", "POST"])
 def postings():
     if request.method == "GET":
-        rows = query("SELECT * FROM postings ORDER BY id DESC LIMIT 300")
+        rows = query("""SELECT p.*, (SELECT COUNT(*) FROM interests i WHERE i.posting_id = p.id AND i.status = 'Booked') AS booked_count
+                        FROM postings p ORDER BY p.id DESC LIMIT 300""")
         for r in rows:
             r["role_text"], r["project_text"] = display_role(r["role_text"]), display_project(r["project_text"])
+            r["booked_count"] = int(r.get("booked_count") or 0)
+            r["filled"] = r["booked_count"] >= 1   # each crew call is one position: filled once someone is booked
             for k in ("start_date", "end_date"):
                 r[k] = r[k].isoformat() if r.get(k) else None
         return jsonify(rows)

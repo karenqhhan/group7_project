@@ -1760,7 +1760,7 @@ function PostingList({ list: all, user, empty, statusOf, canDelete, compact, act
           {list.map((p) => (
             <Fragment key={p.id}>
             <tr className={`dept-row ${DEPT_CLASS[roleDept(p.role_text)]}`}>
-              <td><span className="rg-dept">{roleDept(p.role_text)}</span><br /><b>{p.role_text}</b>{p.producer_email.startsWith("sample.") && <> <span className="badge">Sample</span></>}
+              <td><span className="rg-dept">{roleDept(p.role_text)}</span><br /><b>{p.role_text}</b>{p.producer_email.startsWith("sample.") && <> <span className="badge">Sample</span></>}{p.filled && <> <span className="badge ok">Filled</span></>}
                 {!compact && p.project_title && <div className="stat">{p.project_title}</div>}
                 {activityOf && activityOf(p) && <div className="stat activity">{activityLine(activityOf(p))}</div>}</td>
               {!compact && <td>{p.project_text}{p.location && <div className="stat">{p.location}</div>}</td>}
@@ -1886,8 +1886,11 @@ function Discover({ user }) {
       .then((r) => setWanted((r.roles_wanted || "").split(", ").filter(Boolean)))
       .catch(() => setWanted([]));
   }, [user.email]);
-  const open = list ? list.filter((p) => p.producer_email !== user.email).sort((a, b) => b.id - a.id) : null;
-  const picks = open && wanted ? open.filter((p) => wanted.some((w) => roleMatches(p.role_text, w))) : null;
+  const [mineApps, setMineApps] = useState(null);   // crew calls you already applied to, were asked to join, or are booked on
+  useEffect(() => { api(`/api/me/applications?email=${encodeURIComponent(user.email)}`).then((l) => setMineApps(new Set(l.map((a) => a.posting_id)))).catch(() => setMineApps(new Set())); }, [user.email]);
+  // Filled crew calls are hidden; ones you're already part of stay out of Matches (they live in My Applications)
+  const open = list && mineApps ? list.filter((p) => p.producer_email !== user.email && !p.filled).sort((a, b) => b.id - a.id) : null;
+  const picks = open && wanted ? open.filter((p) => !mineApps.has(p.id) && wanted.some((w) => roleMatches(p.role_text, w))) : null;
   const rest = open && picks ? open.filter((p) => !picks.includes(p)) : null;
   const active = tab || (picks && !picks.length ? "rest" : "picks");
   const pick = (t) => { setTab(t); setShown(FIND_PAGE); sessionStorage.setItem("findTab", t); };
@@ -2136,7 +2139,7 @@ function ManagePosting({ posting: initial, user }) {
           <button type="button" className="pp-edit" aria-label="Edit this posting" title="Edit" onClick={() => setEditing(true)}><PencilIcon /></button>
           <button type="button" className="pp-edit trash-btn" aria-label="Delete this posting" title="Delete" onClick={() => setAsking(true)}><TrashIcon /></button>
         </div>
-        <h2 className="pd-title">{posting.role_text}</h2>
+        <h2 className="pd-title">{posting.role_text}{(posting.filled || bookedList.length > 0) && <> <span className="badge ok">Filled</span></>}</h2>
         <p className="pd-sub">{[posting.project_title, posting.project_text].filter(Boolean).join(" · ")}</p>
         {posting.logline && <p className="pd-desc">{posting.logline}</p>}
         <PostingFacts posting={posting} />
