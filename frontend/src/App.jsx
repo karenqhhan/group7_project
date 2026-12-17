@@ -776,7 +776,6 @@ function PublicProfile({ email, own, onEdit }) {
   const roles = (prof.roles_wanted || "").split(", ").filter(Boolean);
   const exps = [...(prof.experiences || [])].sort(byRecent);
   const skills = (prof.skills || "").split(/,\s*/).filter(Boolean);
-  const latest = exps[0];
   const name = who.display_name || prof.display_name || email;
   const Section = ({ title, to, add, children }) => (
     <section className="pp-section">
@@ -808,12 +807,13 @@ function PublicProfile({ email, own, onEdit }) {
               {prof.portfolio_url && <a className="ghost pill-link" href={prof.portfolio_url} target="_blank" rel="noreferrer">Watch Reel</a>}
             </div>
           </div>
-          <ul className="pp-side">
-            {latest && <li><span className="pp-ico"><ClapperIcon /></span><span><b>{latest.role}</b><span className="stat">{latest.project}</span></span></li>}
-            <li className={prof.safety_status === "Completed" ? "ok" : "muted"}><span className="pp-ico"><ShieldIcon /></span>
-              <span><b>FMTV-UT 101</b><span className="stat">{prof.safety_status === "Completed" ? "Safety training completed" : `Safety training: ${(prof.safety_status || "not given").toLowerCase()}`}</span></span></li>
-            {who.producer_verified && <li className="ok"><span className="pp-ico"><ShieldIcon /></span><span><b>Verified project</b><span className="stat">{who.production_name}</span></span></li>}
-          </ul>
+          {exps.length > 0 && (   // three most recent projects, newest first
+            <ul className="pp-side">
+              {exps.slice(0, 3).map((e, i) => (
+                <li key={i}><span className="pp-ico"><ClapperIcon /></span><span><b>{e.project}</b><span className="stat">{e.role}</span></span></li>
+              ))}
+            </ul>
+          )}
         </div>
         <div className="pp-tabs" role="tablist">
           {[["about", "About"], ["experience", "Experience"], ["details", "Roles & Skills"]].map(([id, label]) => (
@@ -846,7 +846,8 @@ function PublicProfile({ email, own, onEdit }) {
           </Section>
           <Section title="Working Details" to="details">
             <div className="facts">
-              <Fact label="Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
+              <Fact label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
+              {who.producer_verified && <Fact label="Verified Project" value={who.production_name} ok />}
               <Fact label="Driver's License" value={prof.has_license ? "Yes" : "No"} ok={prof.has_license} />
               <Fact label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will Work Unpaid"} />
               {prof.availability && <Fact label="Availability" value={prof.availability} />}
