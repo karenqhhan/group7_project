@@ -483,7 +483,7 @@ button.link.contact-link:hover { text-decoration: underline; }
 .contact-list a:hover { text-decoration: underline; }
 
 .other-dept { display: flex; flex-direction: column; gap: 8px; }
-.other-dept input { width: 100%; margin-top: 4px; }
+.other-dept input:not([type=checkbox]) { width: 100%; margin-top: 4px; }
 .other-dept .stat { font-size: 13px; }
 
 /* Work Details: one full-width row per fact */
@@ -568,3 +568,4 @@ input.switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px
 .dept-role { font-size: 14px; gap: 7px; }
 .dept-head { font-size: 10px; letter-spacing: .03em; }
 .dept-role input { flex: none; }
+.other-dept .dept-role { margin: 0; }

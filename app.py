@@ -465,7 +465,7 @@ TOKEN_LABELS = {
     "pos_production_assistant": "Production Assistant", "pos_assistant_director": "Assistant Director",
     "pos_2nd_assistant_director": "2nd Assistant Director", "pos_script_supervisor": "Script Supervisor",
     "pos_1st_camera_assistant": "1st Camera Assistant", "pos_2nd_camera_assistant": "2nd Camera Assistant",
-    "pos_director_of_photography": "Director of Photography", "pos_photo_bts": "Photo / BTS",
+    "pos_director_of_photography": "Director of Photography", "pos_photo_bts": "BTS Photo",
     "pos_gaffer": "Gaffer", "pos_key_grip": "Key Grip", "pos_grip": "Grip", "pos_art_assistant": "Art Assistant",
     "pos_art_director": "Art Director", "pos_production_designer": "Production Designer",
     "pos_hair_makeup_wardrobe": "Hair / Makeup / Wardrobe", "pos_hair_makeup": "Hair and Makeup",

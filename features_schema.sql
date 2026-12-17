@@ -155,3 +155,6 @@ ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS social TEXT;
 UPDATE crew_profiles SET roles_wanted = replace(roles_wanted, 'Costume Designer / Wardrobe', 'Costume Designer')
   WHERE roles_wanted LIKE '%Costume Designer / Wardrobe%';
 UPDATE postings SET role_text = 'Costume Designer' WHERE role_text = 'Costume Designer / Wardrobe';
+-- "Photo / BTS" is now "BTS Photo".
+UPDATE crew_profiles SET roles_wanted = replace(roles_wanted, 'Photo / BTS', 'BTS Photo') WHERE roles_wanted LIKE '%Photo / BTS%';
+UPDATE postings SET role_text = 'BTS Photo' WHERE role_text = 'Photo / BTS';

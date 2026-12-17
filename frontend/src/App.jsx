@@ -431,7 +431,7 @@ const POSITIONS = ["Production Assistant", "2nd Camera Assistant", "1st Camera A
   "Assistant Director", "Script Supervisor", "Art Assistant", "Grip", "Key Grip", "Gaffer", "Editor",
   "Director of Photography", "Producer", "UPM / Line Producer", "Production Designer",
   "Art Director", "VFX / Colorist", "Sound Mixer", "Boom Operator", "Hair and Makeup", "Costume Designer",
-  "Photo / BTS", "Music Composer", "Driver", "Open to anything"];
+  "BTS Photo", "Music Composer", "Driver", "Open to anything"];
 const BANNERS = Array.from({ length: 16 }, (_, i) => `${i + 1}.jpg`);
 const bannerUrl = (b) => (BANNERS.includes(b) ? `/banners/${b}` : null);
 
@@ -510,18 +510,19 @@ function EmailStep({ user, onUser, compact }) {
 const DEPARTMENTS = [
   ["Producing", ["Producer", "UPM / Line Producer", "Production Assistant"]],
   ["Directing", ["Assistant Director", "2nd Assistant Director", "Script Supervisor"]],
-  ["Camera", ["Director of Photography", "1st Camera Assistant", "2nd Camera Assistant", "Photo / BTS"]],
-  ["Grip & Electric", ["Gaffer", "Key Grip", "Grip", "Driver"]],
+  ["Camera", ["Director of Photography", "1st Camera Assistant", "2nd Camera Assistant"]],
+  ["Grip & Electric", ["Gaffer", "Key Grip", "Grip"]],
   ["Art & Looks", ["Production Designer", "Art Director", "Art Assistant", "Hair and Makeup", "Costume Designer"]],
   ["Sound & Music", ["Sound Mixer", "Boom Operator", "Music Composer"]],
   ["Post-Production", ["Editor", "VFX / Colorist"]],
 ];
 const OPEN_TO_ANYTHING = "Open to anything";
-const PICKER_ROLES = new Set([...DEPARTMENTS.flatMap(([, r]) => r), OPEN_TO_ANYTHING]);
+const OTHER_ROLES = ["Driver", "BTS Photo"];   // listed in the Other box, above the free-text field
+const PICKER_ROLES = new Set([...DEPARTMENTS.flatMap(([, r]) => r), ...OTHER_ROLES, OPEN_TO_ANYTHING]);
 const HEAD_ROLES = new Set(["Producer", "Assistant Director", "Director of Photography", "Gaffer", "Production Designer", "Sound Mixer", "Editor"]);
 
 // "Other (write your own)": free text the ranker matches by similar words. Shows what it counts as.
-function OtherRoleBox({ value, onChange }) {
+function OtherRoleBox({ value, onChange, picked, onToggle }) {
   const [counts, setCounts] = useState(null);
   useEffect(() => {
     if (!value.trim()) { setCounts(null); return; }
@@ -530,9 +531,14 @@ function OtherRoleBox({ value, onChange }) {
     return () => clearTimeout(t);
   }, [value]);
   return (
-    <fieldset className={`dept other-dept ${value.trim() ? "has" : ""}`}>
+    <fieldset className={`dept other-dept ${value.trim() || OTHER_ROLES.some((r) => picked.includes(r)) ? "has" : ""}`}>
       <legend>Other</legend>
-      <input aria-label="Other roles" placeholder="e.g. assistant positions, lighting" value={value} onChange={(e) => onChange(e.target.value)} />
+      {OTHER_ROLES.map((r) => (
+        <label key={r} className={`dept-role ${picked.includes(r) ? "on" : ""}`}>
+          <input type="checkbox" checked={picked.includes(r)} onChange={() => onToggle(r)} /><span>{r}</span>
+        </label>
+      ))}
+      {onChange && <input aria-label="Other roles" placeholder="e.g. assistant positions, lighting" value={value} onChange={(e) => onChange(e.target.value)} />}
       {counts && <span className="stat">{counts.length ? <>Counts as: {counts.join(", ")}</> : "No matching crew role yet."}</span>}
     </fieldset>
   );
@@ -557,7 +563,7 @@ function RolePicker({ picked, onToggle, onOther, otherValue, openToAnything = tr
             </fieldset>
           );
         })}
-        {onOther && <OtherRoleBox value={other} onChange={onOther} />}
+        <OtherRoleBox value={other} onChange={onOther} picked={picked} onToggle={onToggle} />
       </div>
       {openToAnything && <div className="picker-bottom">
         <button type="button" className={`chip ${picked.includes(OPEN_TO_ANYTHING) ? "on" : ""}`} onClick={() => onToggle(OPEN_TO_ANYTHING)}>{OPEN_TO_ANYTHING}</button>
@@ -628,7 +634,7 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
   const set = (k, v) => setP({ ...p, [k]: v });
   const [cropSrc, setCropSrc] = useState(null);
   const [photoErr, setPhotoErr] = useState("");
-  const picked = p.roles_wanted ? p.roles_wanted.replace("Costume Designer / Wardrobe", "Costume Designer").split(", ").filter(Boolean) : [];
+  const picked = p.roles_wanted ? p.roles_wanted.replace("Costume Designer / Wardrobe", "Costume Designer").replace("Photo / BTS", "BTS Photo").split(", ").filter(Boolean) : [];
   const toggleRole = (r) => set("roles_wanted", (picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r]).join(", "));
   async function saveAll(profile, stayOpen) {
     await api("/api/account", { email: user.email, ...a });
@@ -1021,7 +1027,7 @@ function PublicProfile({ email, own, onEdit }) {
   }, [email]);
   if (!who || !prof) return <div className="card"><p className="stat">Loading profile…</p></div>;
 
-  const roles = (prof.roles_wanted || "").replace("Costume Designer / Wardrobe", "Costume Designer").split(", ").filter(Boolean);
+  const roles = (prof.roles_wanted || "").replace("Costume Designer / Wardrobe", "Costume Designer").replace("Photo / BTS", "BTS Photo").split(", ").filter(Boolean);
   const exps = [...(prof.experiences || [])].sort(byRecent);
   const skills = (prof.skills || "").split(/,\s*/).filter(Boolean).map(titleCase);
   const gear = (prof.gear || "").split(/,\s*/).filter(Boolean);
@@ -1272,7 +1278,8 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
       const out = [];
       let projectLabel = form.Project_Text;
       for (const role of roles) {   // one v2 prediction + one posting per position
-        const base = { ...form, Project_Text: projectLabel, Role_Text: role, Days, Description };
+        const base = { ...form, Project_Text: projectLabel, Role_Text: role, Days, Description,
+                       Needs_License: form.Needs_License || role === "Driver" };   // drivers always need a license
         const r = await api("/api/predict", base);
         projectLabel = r.matched_role.Project_Label;
         const posting = await api("/api/postings", { email: user.email, ...base, Project_Text: projectLabel });
