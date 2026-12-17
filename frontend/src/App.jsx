@@ -714,9 +714,18 @@ function SectionEditModal({ user, section, exp, onClose, onUser }) {
 }
 
 // Sign-up shows every section on one page, in the same order as the profile; editing later shows one section.
+// Sign-up wizard: one screen per profile tab (Intro, About, Experience, Skills & Equipment). (The same fields open one at a time in the profile's edit pop-ups.)
+const PROFILE_STEPS = [
+  { title: "Intro", parts: ["basics"] },
+  { title: "About", parts: ["roles", "work"] },
+  { title: "Experience", parts: ["experience"] },
+  { title: "Skills & Equipment", parts: ["skills", "license", "gear", "portfolio"] },
+];
+
 function ProfileStep({ user, onUser, only, exp, onCancel }) {
-  const show = (t) => !only || only === t;
-  const heading = (t) => !only && <h3 className="section">{t}</h3>;
+  const [wiz, setWiz] = useState(0);
+  const show = (t) => (only ? only === t : PROFILE_STEPS[wiz].parts.includes(t));
+  const heading = (t) => !only && PROFILE_STEPS[wiz].parts.length > 1 && <h3 className="wiz-sub">{t}</h3>;
   const [a, setA] = useState({ display_name: user.display_name || "", phone: user.phone || "", grad_year: user.grad_year || "" });
   const [p, setP] = useState(EMPTY_PROFILE);
   const [run, notes] = useRun();
@@ -736,7 +745,11 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
   }
   return (
     <div className={only ? "" : "card"}>
-      {!only && <h2>Build Your Profile</h2>}
+      {!only && <>
+        <p className="wiz-count">Step {wiz + 1} of {PROFILE_STEPS.length}</p>
+        <h2 className="wiz-title">{PROFILE_STEPS[wiz].title}</h2>
+        <div className="wiz-bar" aria-hidden="true">{PROFILE_STEPS.map((x, i) => <span key={x.title} className={i <= wiz ? "on" : ""} />)}</div>
+      </>}
       {show("basics") && (<>
       {heading("About You")}
       <div className="row photo-row">
@@ -838,9 +851,21 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
       </>)}
       {only === "experience" && exp != null ? null : only === "experience" ? (
         <p className="row" style={{ marginTop: 20 }}><button className="primary" onClick={() => onUser(null)}>Done</button></p>
+      ) : !only ? (
+        <p className="row wiz-nav">
+          {wiz > 0 && <button type="button" className="ghost" onClick={() => { setWiz(wiz - 1); window.scrollTo(0, 0); }}>Back</button>}
+          {wiz < PROFILE_STEPS.length - 1
+            ? <button type="button" className="primary" onClick={() => run(async () => {
+                if (wiz === 0 && !a.display_name.trim()) throw new Error("Add your name.");
+                if (wiz === 0 && !a.grad_year) throw new Error("Pick your graduation year.");
+                await saveAll(p, true);   // save as you go, so nothing is lost
+                setWiz(wiz + 1); window.scrollTo(0, 0);
+              })}>Next</button>
+            : <button type="button" className="primary" onClick={() => run(() => saveAll(p))}>Finish</button>}
+        </p>
       ) : (
-        <p className="row" style={{ marginTop: 20 }}><button className="primary" onClick={() => run(() => saveAll(p))}>{only ? "Save" : "Save Profile"}</button>
-          {only && <button type="button" className="ghost" onClick={onCancel}>Cancel</button>}</p>
+        <p className="row" style={{ marginTop: 20 }}><button className="primary" onClick={() => run(() => saveAll(p))}>Save</button>
+          <button type="button" className="ghost" onClick={onCancel}>Cancel</button></p>
       )}
       {notes}
     </div>

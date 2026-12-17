@@ -964,3 +964,12 @@ td .who-cell + .badge { margin-left: 8px; }
 .also-members { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
 .also-members h4 { margin: 0 0 4px; font-size: 18px; }
 .hero-signup { margin-top: 12px; }
+/* Sign-up profile wizard */
+.wiz-count { margin: 0 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); }
+.card h2.wiz-title { margin: 0 0 14px; }
+.wiz-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 24px; }
+.wiz-bar span { height: 4px; border-radius: 4px; background: var(--line); }
+.wiz-bar span.on { background: var(--ink); }
+.card h3.wiz-sub { margin: 40px 0 12px; font-size: 18px; }
+.wiz-bar + h3.wiz-sub { margin-top: 4px; }
+.wiz-nav { margin-top: 28px; justify-content: flex-end; gap: 10px; }
