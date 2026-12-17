@@ -236,9 +236,9 @@ const EMPTY_PROFILE = { photo: "", roles_wanted: "", bio: "", experiences: [], s
   portfolio_url: "", contact_link: "", min_rate: 0, availability: "" };
 
 function Profile({ user, onUser, go, want }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(null);   // which edit tab is open, or null when viewing
   const step = !user.email_verified ? "email" : (!user.display_name || !user.has_crew_profile) ? "profile" : "done";
-  if (step === "done" && !editing) return <ProfileSummary user={user} onEdit={() => setEditing(true)} go={go} />;
+  if (step === "done" && !editing) return <ProfileSummary user={user} onEdit={(t) => { setEditing(t || "basics"); window.scrollTo(0, 0); }} go={go} />;
   const idx = { email: 0, profile: 1, done: 2 }[step];
   return (
     <>
@@ -251,7 +251,8 @@ function Profile({ user, onUser, go, want }) {
         </ol>
       )}
       {step === "email" && <EmailStep user={user} onUser={onUser} />}
-      {(step === "profile" || editing) && <ProfileStep user={user} onUser={(u) => { onUser(u); setEditing(false); }} />}
+      {(step === "profile" || editing) && <ProfileStep user={user} startTab={editing} onCancel={editing ? () => setEditing(null) : null}
+        onUser={(u) => { onUser(u); setEditing(null); }} />}
     </>
   );
 }
@@ -295,7 +296,13 @@ function EmailStep({ user, onUser }) {
   );
 }
 
-function ProfileStep({ user, onUser }) {
+const EDIT_TABS = [["basics", "Photo & Basics"], ["about", "Bio & Roles"], ["experience", "Experience"], ["skills", "Skills & Links"]];
+
+// Sign-up shows every section on one page; editing later splits them into tabs.
+function ProfileStep({ user, onUser, onCancel, startTab }) {
+  const tabbed = !!onCancel;
+  const [tab, setTab] = useState(startTab || "basics");
+  const show = (t) => !tabbed || tab === t;
   const [a, setA] = useState({ display_name: user.display_name || "", phone: user.phone || "", grad_year: user.grad_year || "" });
   const [p, setP] = useState(EMPTY_PROFILE);
   const [run, notes] = useRun();
@@ -310,8 +317,20 @@ function ProfileStep({ user, onUser }) {
   const toggleRole = (r) => set("roles_wanted", (picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r]).join(", "));
   return (
     <div className="card">
-      <h2>Your Profile</h2>
-      <p className="hint">One profile for everyone. Producers see it when you're interested in a role, and crew see it when you post one.</p>
+      {tabbed ? (
+        <>
+          <div className="modal-head"><h2>Edit Profile</h2><button type="button" className="ghost" onClick={onCancel}>Back to Profile</button></div>
+          <div className="pp-edit-tabs" role="tablist">
+            {EDIT_TABS.map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>
+            ))}
+          </div>
+        </>
+      ) : (<>
+        <h2>Your Profile</h2>
+        <p className="hint">One profile for everyone. Producers see it when you're interested in a role, and crew see it when you post one.</p>
+      </>)}
+      {show("basics") && (<>
       <div className="row photo-row">
         <Avatar src={p.photo} size={88} />
         <label className="ghost upload">{p.photo ? "Change Photo" : "Add a Photo"}
@@ -327,7 +346,7 @@ function ProfileStep({ user, onUser }) {
       </div>
       {photoErr && <p className="error">{photoErr}</p>}
       {cropSrc && <PhotoCropper src={cropSrc} onCancel={() => setCropSrc(null)} onDone={(d) => { set("photo", d); setCropSrc(null); }} />}
-      <h3 className="section">Basic Info</h3>
+      {!tabbed && <h3 className="section">Basic Info</h3>}
       <div className="grid2">
         <label className="f">Name<input value={a.display_name} onChange={(e) => setA({ ...a, display_name: e.target.value })} /></label>
         <label className="f">NYU Email<input value={user.email} disabled /></label>
@@ -344,18 +363,22 @@ function ProfileStep({ user, onUser }) {
         </label>
         <label className="f">Minimum Day Rate ($, 0 = Will Work Unpaid)<input type="number" min="0" value={p.min_rate} onChange={(e) => set("min_rate", Number(e.target.value))} /></label>
       </div>
-      <h3 className="section">Roles & Experience</h3>
-      <p className="f-label">Roles You're Interested In</p>
+      </>)}
+      {show("about") && (<>
+      {!tabbed && <h3 className="section">Roles & Experience</h3>}
+      <label className="f">Bio<span className="stat" style={{ fontWeight: 400 }}>Shown at the top of your profile. Say what you love doing on set and what you're looking for.</span>
+        <textarea placeholder="e.g. Senior producer who loves scrappy night shoots. Looking for 1st AD and UPM work this spring." value={p.bio} onChange={(e) => set("bio", e.target.value)} />
+      </label>
+      <p className="f-label" style={{ marginTop: 16 }}>Roles You're Interested In</p>
       <div className="chips">
         {POSITIONS.map((r) => (
           <button type="button" key={r} className={`chip ${picked.includes(r) ? "on" : ""}`} onClick={() => toggleRole(r)}>{r}</button>
         ))}
       </div>
-      <label className="f" style={{ marginTop: 16 }}>Bio
-        <textarea placeholder="A few lines about you and what you like working on" value={p.bio} onChange={(e) => set("bio", e.target.value)} />
-      </label>
-      <ExperienceEditor list={p.experiences || []} onChange={(l) => set("experiences", l)} />
-      <h3 className="section">Skills & Links</h3>
+      </>)}
+      {show("experience") && <ExperienceEditor list={p.experiences || []} onChange={(l) => set("experiences", l)} />}
+      {show("skills") && (<>
+      {!tabbed && <h3 className="section">Skills & Links</h3>}
       <div className="grid2">
         <label className="f">Other Skills & Gear<input placeholder="e.g. Aputure lights, focus pulling, Premiere" value={p.skills} onChange={(e) => set("skills", e.target.value)} /></label>
         <label className="f">Availability and Hours<input placeholder="e.g. weekends in March, up to 12 h days" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
@@ -363,11 +386,12 @@ function ProfileStep({ user, onUser }) {
         <label className="f">Website or Social (Optional)<input placeholder="e.g. instagram.com/yourhandle" value={p.contact_link} onChange={(e) => set("contact_link", e.target.value)} /></label>
       </div>
       <label className="row check"><input type="checkbox" checked={p.has_license} onChange={(e) => set("has_license", e.target.checked)} /> I have a driver's license and can drive a production van</label>
-      <p><button className="primary" onClick={() => run(async () => {
+      </>)}
+      <p className="row"><button className="primary" onClick={() => run(async () => {
         await api("/api/account", { email: user.email, ...a });
         await api("/api/profile", { email: user.email, display_name: a.display_name, ...p });
         onUser(await api(`/api/me?email=${encodeURIComponent(user.email)}`));
-      })}>Save Profile</button></p>
+      })}>Save Profile</button>{tabbed && <span className="stat">Saves every tab at once.</span>}</p>
       {notes}
     </div>
   );
@@ -494,52 +518,148 @@ function Fact({ label, value, ok }) {
 }
 
 function ProfileSummary({ user, onEdit, go }) {
-  const [prof, setProf] = useState(null);
-  useEffect(() => { api(`/api/profile?email=${encodeURIComponent(user.email)}`).then(setProf); }, [user.email]);
   return (
     <>
-      <div className="card summary">
-        <Avatar src={user.photo} size={96} />
-        <div>
-        <h2>{user.display_name}</h2>
-        <p className="hint">Class of {user.grad_year} · {user.email}</p>
-        <div className="row">
-          <span className="badge ok">NYU Verified</span>
-          {user.producer_verified && <span className="badge ok">Verified project: {user.production_name}</span>}
-          <button className="ghost" onClick={onEdit}>Edit Profile</button>
-        </div>
-        </div>
-      </div>
-      {prof && (
-        <div className="card">
-          <h3>About</h3>
-          {prof.bio && <p style={{ marginTop: 0 }}>{prof.bio}</p>}
-          <p className="f-label">Roles Interested In</p>
-          <div className="chips">
-            {(prof.roles_wanted || "").split(", ").filter(Boolean).map((r) => <span key={r} className="chip on static">{r}</span>)}
-            {!prof.roles_wanted && <span className="stat">None added yet.</span>}
-          </div>
-          <div className="facts">
-            <Fact label="Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
-            <Fact label="Driver's License" value={prof.has_license ? "Yes" : "No"} ok={prof.has_license} />
-            <Fact label="Graduation Year" value={user.grad_year ? `Class of ${user.grad_year}` : "Not given"} />
-            <Fact label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will Work Unpaid"} />
-            {prof.availability && <Fact label="Availability" value={prof.availability} />}
-            {prof.portfolio_url && <Fact label="Portfolio" value={<a href={prof.portfolio_url} target="_blank" rel="noreferrer">Open Link</a>} />}
-          </div>
-          {prof.skills && (<>
-            <p className="f-label">Skills & Gear</p>
-            <div className="chips">{prof.skills.split(/,\s*/).filter(Boolean).map((k) => <span key={k} className="chip static">{k}</span>)}</div>
-          </>)}
-          <h3 style={{ marginTop: 20 }}>Set Experience</h3>
-          <ExperienceList list={prof.experiences || []} />
-        </div>
-      )}
+      <PublicProfile email={user.email} own onEdit={onEdit} />
       <div className="choice-row">
         <button type="button" className="choice" onClick={() => go("post")}><b>Post a Role</b><span>Find Crew for Your Production</span></button>
         <button type="button" className="choice" onClick={() => go("discover")}><b>Discover Roles</b><span>See open crew calls and apply</span></button>
       </div>
     </>
+  );
+}
+
+// ---------------------------------------------------------------- scoutable profile (what producers and crew see)
+const NON_CLASS = new Set(["Independent Student Short Film", "Music Video / Micro-budget Commercial"]);
+let classNames = null;   // UGFTV classes, so credits can be split into class projects and other set work
+function useClassNames() {
+  const [names, setNames] = useState(classNames);
+  useEffect(() => {
+    if (classNames) return;
+    api("/api/options").then((o) => { classNames = new Set(o.project_suggestions.filter((p) => !NON_CLASS.has(p))); setNames(classNames); }).catch(() => {});
+  }, []);
+  return names || new Set();
+}
+const byRecent = (a, b) => (b.current - a.current) || (b.end || b.start || "").localeCompare(a.end || a.start || "");
+
+function PublicProfile({ email, own, onEdit }) {
+  const startDM = useContext(DM);
+  const [who, setWho] = useState(null);
+  const [prof, setProf] = useState(null);
+  const [tab, setTab] = useState("about");
+  const classes = useClassNames();
+  useEffect(() => {
+    api(`/api/me?email=${encodeURIComponent(email)}`).then(setWho);
+    api(`/api/profile?email=${encodeURIComponent(email)}`).then(setProf);
+  }, [email]);
+  if (!who || !prof) return <div className="card"><p className="stat">Loading profile…</p></div>;
+
+  const roles = (prof.roles_wanted || "").split(", ").filter(Boolean);
+  const exps = [...(prof.experiences || [])].sort(byRecent);
+  const classExps = exps.filter((e) => classes.has(e.project_type));
+  const setExps = exps.filter((e) => !classes.has(e.project_type));
+  const skills = (prof.skills || "").split(/,\s*/).filter(Boolean);
+  const latest = exps[0];
+  const name = who.display_name || prof.display_name || email;
+  const Pencil = ({ to }) => own ? <button type="button" className="pp-edit" aria-label="Edit" title="Edit" onClick={() => onEdit(to)}>✎</button> : null;
+  const Section = ({ title, to, children }) => (
+    <section className="pp-section"><div className="pp-section-head"><h3>{title}</h3><Pencil to={to} /></div>{children}</section>
+  );
+  const empty = (text, to) => <p className="stat">{own ? <>{text} <button type="button" className="link" onClick={() => onEdit(to)}>Add it</button></> : "Nothing added yet."}</p>;
+
+  return (
+    <>
+      <div className="card pp">
+        <div className="pp-cover" aria-hidden="true" />
+        <div className="pp-head">
+          <div className="pp-main">
+            <img className="pp-avatar" src={prof.photo || PLACEHOLDER} alt="" width="132" height="132" />
+            <h2>{name} <span className="pp-verified" title="Verified @nyu.edu email">✓ NYU</span></h2>
+            <p className="pp-headline">{roles.length ? roles.slice(0, 3).join(" · ") : own ? "Add the roles you want so producers can find you" : "Open to crew roles"}</p>
+            <p className="stat">{[who.grad_year && `Class of ${who.grad_year}`, exps.length && `${exps.length} credit${exps.length > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</p>
+            <div className="row" style={{ marginTop: 14 }}>
+              {own ? <button className="primary" onClick={() => onEdit("basics")}>Edit Profile</button>
+                : <button className="primary" onClick={() => startDM({ email, name, photo: prof.photo })}>Message</button>}
+              {prof.portfolio_url && <a className="ghost pill-link" href={prof.portfolio_url} target="_blank" rel="noreferrer">Watch Reel</a>}
+            </div>
+          </div>
+          <ul className="pp-side">
+            {latest && <li><span className="pp-ico">🎬</span><span><b>{latest.role}</b><span className="stat">{latest.project}</span></span></li>}
+            <li className={prof.safety_status === "Completed" ? "ok" : ""}><span className="pp-ico">{prof.safety_status === "Completed" ? "✓" : "!"}</span>
+              <span><b>FMTV-UT 101</b><span className="stat">{prof.safety_status === "Completed" ? "Safety training completed" : `Safety training: ${(prof.safety_status || "not given").toLowerCase()}`}</span></span></li>
+            {who.producer_verified && <li className="ok"><span className="pp-ico">✓</span><span><b>Verified project</b><span className="stat">{who.production_name}</span></span></li>}
+          </ul>
+        </div>
+        <div className="pp-tabs" role="tablist">
+          {[["about", "About"], ["experience", `Experience${exps.length ? ` (${exps.length})` : ""}`], ["details", "Skills & Details"]].map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>
+          ))}
+        </div>
+      </div>
+
+      {tab === "about" && (
+        <div className="card">
+          <Section title="About" to="about">{prof.bio ? <p className="pp-bio">{prof.bio}</p> : empty("A short bio is the first thing producers read.", "about")}</Section>
+          <Section title="Set Experience" to="experience">
+            {setExps.length ? <ExperienceList list={setExps.slice(0, 2)} /> : empty("No set credits yet.", "experience")}
+            {setExps.length > 2 && <button type="button" className="link" onClick={() => setTab("experience")}>See all {setExps.length} set credits</button>}
+          </Section>
+          <Section title="Class Projects" to="experience">
+            {classExps.length ? <ExperienceList list={classExps.slice(0, 2)} /> : empty("No class projects yet.", "experience")}
+            {classExps.length > 2 && <button type="button" className="link" onClick={() => setTab("experience")}>See all {classExps.length} class projects</button>}
+          </Section>
+          <Section title="Roles Wanted" to="about">
+            {roles.length ? <div className="chips">{roles.map((r) => <span key={r} className="chip on static">{r}</span>)}</div> : empty("No roles picked yet.", "about")}
+          </Section>
+        </div>
+      )}
+      {tab === "experience" && (
+        <div className="card">
+          <Section title="Set Experience" to="experience">{setExps.length ? <ExperienceList list={setExps} /> : empty("No set credits yet.", "experience")}</Section>
+          <Section title="Class Projects" to="experience">{classExps.length ? <ExperienceList list={classExps} /> : empty("No class projects yet.", "experience")}</Section>
+        </div>
+      )}
+      {tab === "details" && (
+        <div className="card">
+          <Section title="Skills & Gear" to="skills">
+            {skills.length ? <div className="chips">{skills.map((k) => <span key={k} className="chip static">{k}</span>)}</div> : empty("No skills or gear listed.", "skills")}
+          </Section>
+          <Section title="Working Details" to="skills">
+            <div className="facts">
+              <Fact label="Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
+              <Fact label="Driver's License" value={prof.has_license ? "Yes" : "No"} ok={prof.has_license} />
+              <Fact label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will Work Unpaid"} />
+              {prof.availability && <Fact label="Availability" value={prof.availability} />}
+            </div>
+          </Section>
+          <Section title="Links" to="skills">
+            {prof.portfolio_url || prof.contact_link ? (
+              <div className="row">
+                {prof.portfolio_url && <a className="ghost pill-link" href={prof.portfolio_url} target="_blank" rel="noreferrer">Portfolio / Reel</a>}
+                {prof.contact_link && <a className="ghost pill-link" href={/^https?:/.test(prof.contact_link) ? prof.contact_link : `https://${prof.contact_link}`} target="_blank" rel="noreferrer">Website or Social</a>}
+              </div>
+            ) : empty("No links yet.", "skills")}
+          </Section>
+        </div>
+      )}
+    </>
+  );
+}
+
+// Someone else's profile, opened from an applicant list or a conversation.
+function ProfileModal({ email, onClose }) {
+  useEffect(() => {
+    const esc = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal pp-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <div className="pp-modal-close"><button className="ghost" onClick={onClose}>Close</button></div>
+        <PublicProfile email={email} />
+      </div>
+    </div>
   );
 }
 
@@ -916,6 +1036,7 @@ function Messages({ user, target, onRead }) {
   const [thread, setThread] = useState(null);
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
+  const [scout, setScout] = useState(null);
   const endRef = useRef(null);
   const loadList = () => api(`/api/dms?email=${encodeURIComponent(user.email)}`).then((l) => { setConvos(l); onRead && onRead(l); });
   const loadThread = (other) => api(`/api/dms/thread?email=${encodeURIComponent(user.email)}&with=${encodeURIComponent(other)}`).then(setThread);
@@ -941,6 +1062,7 @@ function Messages({ user, target, onRead }) {
 
   return (
     <div className="card dm">
+      {scout && <ProfileModal email={scout} onClose={() => setScout(null)} />}
       <aside className="dm-list">
         <h2>Messages</h2>
         {convos && !list.length && <p className="stat">No messages yet. Open a crew call and click Message to start a conversation.</p>}
@@ -960,6 +1082,7 @@ function Messages({ user, target, onRead }) {
           <>
             <div className="dm-head">
               <Avatar src={thread && thread.with.photo} size={36} /><b>{thread ? thread.with.display_name : ""}</b>
+              {thread && <button type="button" className="ghost" style={{ marginLeft: "auto" }} onClick={() => setScout(active)}>View Profile</button>}
             </div>
             {(context || pendingPosting) && (() => {
               const c = context || { role_text: pendingPosting.role_text, project_title: pendingPosting.project_title, project_text: pendingPosting.project_text, start_date: pendingPosting.start_date, end_date: pendingPosting.end_date, location: pendingPosting.location };
@@ -1053,6 +1176,7 @@ function PostingDetail({ posting, user }) {
   const mine = user.email && user.email === posting.producer_email;
   const myApp = interested.find((i) => i.email === user.email);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [scout, setScout] = useState(null);
   const [removed, setRemoved] = useState(false);
   useEffect(() => {
     api(`/api/postings/${posting.id}/interest`).then(setInterested);
@@ -1081,7 +1205,7 @@ function PostingDetail({ posting, user }) {
           {interested.length ? (
             <table><tbody>{interested.map((i) => (
               <tr key={i.email}>
-                <td><span className="who-cell"><Avatar src={i.photo} size={36} /><span><b>{i.display_name}</b>
+                <td><span className="who-cell"><Avatar src={i.photo} size={36} /><span><button type="button" className="link name-link" onClick={() => setScout(i.email)}>{i.display_name}</button>
                   <div className="stat">Class of {i.grad_year}</div></span></span></td>
                 <td>{i.roles_wanted}<div className="stat">Safety: {i.safety_status || "Not given"}</div></td>
                 <td>{i.note || <span className="stat">No note</span>}
@@ -1105,6 +1229,7 @@ function PostingDetail({ posting, user }) {
             Message the Production</button>
         </div>
       )}
+      {scout && <ProfileModal email={scout} onClose={() => setScout(null)} />}
       {applying && <ApplyModal posting={posting} user={user} onClose={() => setApplying(false)}
         onDone={(l) => { setInterested(l); setApplying(false); setJustApplied(true); }} />}
       {justApplied && (
