@@ -907,6 +907,38 @@ const shortUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")
 const isWebAddress = (v) => !v.trim().startsWith("@") && (/^https?:|\//.test(v.trim()) || /\.(com|net|org|io|co|me|tv|art|studio|site)$/i.test(v.trim()));
 const socialUrl = (v) => (isWebAddress(v) ? fullUrl(v.trim()) : `https://instagram.com/${v.trim().replace(/^@/, "")}`);
 const socialText = (v) => (isWebAddress(v) ? shortUrl(v.trim()) : `@${v.trim().replace(/^@/, "")}`);
+// Round icon button for a link; the icon comes from the site (Vimeo, YouTube, Instagram, TikTok…).
+const SITE_ICONS = {
+  vimeo: <path d="M21 8c-.1 2-1.5 4.8-4.2 8.2C14 19.7 11.7 21.5 9.8 21.5c-1.2 0-2.2-1.1-3-3.3L5.2 12.3C4.6 10.1 4 9 3.3 9c-.2 0-.7.3-1.6 1L.8 8.7l3-2.6C5.2 5 6.2 4.3 6.9 4.3c1.6-.2 2.6.9 3 3.4.4 2.6.7 4.2.8 4.9.5 2.1 1 3.1 1.5 3.1.4 0 1.1-.7 1.9-2 .9-1.4 1.3-2.4 1.4-3.1.1-1.2-.4-1.8-1.4-1.8-.5 0-1 .1-1.5.3 1-3.3 2.9-4.9 5.7-4.8 2.1.1 3 1.4 2.9 4z" fill="currentColor" stroke="none" />,
+  youtube: <><rect x="2.5" y="5.5" width="19" height="13" rx="4" /><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" /></>,
+  instagram: <><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r=".8" fill="currentColor" /></>,
+  tiktok: <path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5M14 3c.4 2.6 2 4.2 4.5 4.5" />,
+  x: <path d="M4 4l16 16M20 4L4 20" />,
+  linkedin: <><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><path d="M8 10.5V16M8 7.8v.1M11.5 16v-5.5M11.5 13c0-1.5 1-2.5 2.3-2.5S16 11.3 16 13v3" /></>,
+  reel: <><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" /></>,
+  web: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z" /></>,
+};
+function siteOf(url) {
+  const h = url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0].toLowerCase();
+  if (h.includes("vimeo")) return "vimeo";
+  if (h.includes("youtu")) return "youtube";
+  if (h.includes("instagram")) return "instagram";
+  if (h.includes("tiktok")) return "tiktok";
+  if (h === "x.com" || h.includes("twitter")) return "x";
+  if (h.includes("linkedin")) return "linkedin";
+  return null;
+}
+function LinkIcon({ label, url, fallback }) {
+  const icon = SITE_ICONS[siteOf(url) || fallback];
+  return (
+    <a className="link-icon" href={url} target="_blank" rel="noreferrer" title={url} aria-label={`${label}: ${url}`}>
+      <span className="link-icon-circle"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg></span>
+      <span className="link-icon-label">{label}</span>
+    </a>
+  );
+}
+
 function LinkRow({ label, url, text }) {
   return <div className="fact-row"><dt>{label}</dt><dd><a href={fullUrl(url)} target="_blank" rel="noreferrer">{text || shortUrl(url)}</a></dd></div>;
 }
@@ -976,7 +1008,7 @@ function PublicProfile({ email, own, onEdit }) {
   const [who, setWho] = useState(null);
   const [prof, setProf] = useState(null);
   // Remember the open tab, so saving a section (which reloads the profile) keeps you where you were.
-  const [tab, setTabState] = useState(() => PROFILE_TAB[email] || "about");
+  const [tab, setTabState] = useState(() => (["about", "experience", "skills"].includes(PROFILE_TAB[email]) ? PROFILE_TAB[email] : "about"));
   const setTab = (t) => { PROFILE_TAB[email] = t; setTabState(t); };
   const [bioOpen, setBioOpen] = useState(false);
   const [recs, setRecs] = useState([]);
@@ -1044,7 +1076,7 @@ function PublicProfile({ email, own, onEdit }) {
         </div>
         {contact && <ContactModal name={name} email={email} phone={who.phone} onClose={() => setContact(false)} />}
         <div className="pp-tabs" role="tablist">
-          {[["about", "About"], ["prefs", "Preferences"], ["experience", "Experience"], ["skills", "Skills & Equipment"]].map(([id, label]) => (
+          {[["about", "About"], ["experience", "Experience"], ["skills", "Skills & Equipment"]].map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>
           ))}
         </div>
@@ -1057,12 +1089,19 @@ function PublicProfile({ email, own, onEdit }) {
             {longBio && <button type="button" className="link more-link" onClick={() => setBioOpen(!bioOpen)}>{bioOpen ? "less" : "more"}</button>}
           </Section>
         </div>}
-        <div className="card">
-          <Section title="Set Experience" to="experience" add>
-            {exps.length ? credits(exps.slice(0, 3)) : empty("Add", "experience", "new")}
-            {exps.length > 3 && <button type="button" className="link" onClick={() => setTab("experience")}>See all {exps.length} credits</button>}
-          </Section>
-        </div>
+        {(own || roles.length > 0) && <div className="card"><Section title="Interested Roles" to="roles">
+          {roles.length ? <div className="chips">{roles.map((r) => <span key={r} className="chip on static">{r}</span>)}</div> : empty("Add", "roles")}
+        </Section></div>}
+        <div className="card"><Section title="Work Details" to="work">
+          <dl className="fact-rows">
+            <FactRow label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
+            <FactRow label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will work unpaid"} />
+            {prof.available_days && <FactRow label="General Availability" value={prof.available_days.split(";").join(", ")} />}
+            {prof.availability && <FactRow label="Availability Notes" value={prof.availability} />}
+            {prof.max_daily_hours && <FactRow label="Most Hours a Day" value={`${Number(prof.max_daily_hours)} hours`} />}
+            {prof.work_locations && <FactRow label="Where You Can Work" value={prof.work_locations.split(";").join(", ")} />}
+          </dl>
+        </Section></div>
         <div className="card">
           <section className="pp-section">
             <div className="pp-section-head"><h3>Recommendations</h3>
@@ -1092,51 +1131,35 @@ function PublicProfile({ email, own, onEdit }) {
           <Section title="Set Experience" to="experience" add>{exps.length ? credits(exps) : empty("Add", "experience", "new")}</Section>
         </div>
       </>)}
-      {tab === "prefs" && (<>
-        {(own || roles.length > 0) && <div className="card"><Section title="Interested Roles" to="roles">
-          {roles.length ? <div className="chips">{roles.map((r) => <span key={r} className="chip on static">{r}</span>)}</div> : empty("Add", "roles")}
-        </Section></div>}
-        <div className="card"><Section title="Work Details" to="work">
-          <dl className="fact-rows">
-            <FactRow label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
-            <FactRow label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will work unpaid"} />
-            {prof.available_days && <FactRow label="General Availability" value={prof.available_days.split(";").join(", ")} />}
-            {prof.availability && <FactRow label="Availability Notes" value={prof.availability} />}
-            {prof.max_daily_hours && <FactRow label="Most Hours a Day" value={`${Number(prof.max_daily_hours)} hours`} />}
-            {prof.work_locations && <FactRow label="Where You Can Work" value={prof.work_locations.split(";").join(", ")} />}
-          </dl>
-        </Section></div>
-      </>)}
       {tab === "skills" && (<>
         {(own || prof.has_license) && <div className={`card${prof.has_license ? " license-card" : ""}`}><Section title="Driver's License" to="license">
           {prof.has_license ? <div className="license-row"><span className="license-ico" aria-hidden="true"><CarIcon /></span>
             <div><b>Licensed driver</b><div className="stat">Can drive a production van</div></div></div> : empty("Add", "license")}
         </Section></div>}
         {(own || skills.length > 0) && <div className="card"><Section title="Skills" to="skills">
-          {skills.length ? <ul className="skill-list">
-            {skills.map((k) => {
+          {skills.length ? <>
+            <div className="chips">{skills.map((k) => {
               const by = endorse[k.toLowerCase()] || [];
               const mine = by.some((x) => x.email === viewer);
-              return (
-                <li key={k}><div><b>{k}</b>
-                  {by.length > 0 && <div className="stat" title={by.map((x) => x.name).join(", ")}>{by.length} endorsement{by.length > 1 ? "s" : ""}
-                    {by.length <= 2 && ` · ${by.map((x) => x.name).join(", ")}`}</div>}</div>
-                  {canEndorse && <button type="button" className={mine ? "ghost endorsed" : "ghost"} onClick={() => toggleEndorse(k)}>{mine ? "✓ Endorsed" : "Endorse"}</button>}
-                </li>
-              );
-            })}
-          </ul> : empty("Add", "skills")}
+              const tip = by.length ? `Endorsed by ${by.map((x) => x.name).join(", ")}` : "No endorsements yet";
+              return canEndorse
+                ? <button key={k} type="button" className={`chip skill-chip${mine ? " on" : ""}`} title={`${mine ? "Remove your endorsement" : "Endorse"} · ${tip}`}
+                    aria-pressed={mine} onClick={() => toggleEndorse(k)}>{mine && "✓ "}{k}{by.length > 0 && <span className="chip-n">{by.length}</span>}</button>
+                : <span key={k} className="chip static skill-chip" title={tip}>{k}{by.length > 0 && <span className="chip-n">{by.length}</span>}</span>;
+            })}</div>
+            {canEndorse && <p className="stat muted" style={{ marginBottom: 0 }}>Tap a skill to endorse it.</p>}
+          </> : empty("Add", "skills")}
         </Section></div>}
         {(own || gear.length > 0) && <div className="card"><Section title="Gear Owned" to="gear">
           {gear.length ? <div className="chips">{gear.map((k) => <span key={k} className="chip static">{k}</span>)}</div> : empty("Add", "gear")}
         </Section></div>}
         {(own || prof.portfolio_url || prof.contact_link || prof.social) && <div className="card"><Section title="Portfolio & Socials" to="portfolio">
           {prof.portfolio_url || prof.contact_link || prof.social ? (
-            <dl className="fact-rows">
-              {prof.portfolio_url && <LinkRow label="Reel" url={prof.portfolio_url} />}
-              {prof.contact_link && <LinkRow label="Portfolio / Website" url={prof.contact_link} />}
-              {prof.social && <LinkRow label="Social" url={socialUrl(prof.social)} text={socialText(prof.social)} />}
-            </dl>
+            <div className="link-icons">
+              {prof.portfolio_url && <LinkIcon label="Reel" url={fullUrl(prof.portfolio_url)} fallback="reel" />}
+              {prof.contact_link && <LinkIcon label="Portfolio" url={fullUrl(prof.contact_link)} fallback="web" />}
+              {prof.social && <LinkIcon label={socialText(prof.social)} url={socialUrl(prof.social)} fallback="instagram" />}
+            </div>
           ) : empty("Add", "portfolio")}
         </Section></div>}
       </>)}
