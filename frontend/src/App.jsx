@@ -455,16 +455,16 @@ function Landing({ go, pickRole, signedIn, signUp }) {
         </div>
       </section>
 
-      <section className="band band-warm">
-        <div className="band-inner">
-        <figure className="quote quote-photo">
-          <img src="/scorsese.jpg" alt="Martin Scorsese" width="160" height="160" />
-          <div>
+      <section className="band closing">
+        <figure className="closing-inner">
+          <img className="closing-photo" src="/photos/scorsese-portrait.jpg" alt="Martin Scorsese" width="900" height="938" />
+          <div className="closing-text">
+            <p className="kicker">From a Tisch Alum</p>
             <blockquote>“Every single person on your set plays a role in making your film. You absolutely need them, and you should trust their expertise.”</blockquote>
-            <figcaption><cite>Martin Scorsese, American director, NYU Tisch alum</cite></figcaption>
+            <figcaption>Martin Scorsese<span>American director, NYU Tisch alum</span></figcaption>
+            <p className="closing-signoff">Built by Tisch students, for the crews behind every film.</p>
           </div>
         </figure>
-        </div>
       </section>
     </div>
   );
