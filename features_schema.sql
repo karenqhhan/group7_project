@@ -117,3 +117,12 @@ ALTER TABLE interests ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'Appli
 
 -- Producer can require a driver's license on any post (Driver posts always require one).
 ALTER TABLE postings ADD COLUMN IF NOT EXISTS needs_license BOOLEAN NOT NULL DEFAULT FALSE;
+-- Recommendations one member writes for another (LinkedIn-style), one per author per person.
+CREATE TABLE IF NOT EXISTS recommendations (
+    about_email  VARCHAR(255) REFERENCES app_users(email) ON DELETE CASCADE,
+    author_email VARCHAR(255) REFERENCES app_users(email) ON DELETE CASCADE,
+    relationship VARCHAR(255),   -- e.g. "Worked together on Night Swim (Gaffer)"
+    text         TEXT NOT NULL,
+    created_at   TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (about_email, author_email)
+);
