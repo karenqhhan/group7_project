@@ -152,7 +152,8 @@ def _directory_row(prof, user):
         "crew_id": app_crew_id(prof["email"]), "first_name": first, "last_name": last, "email": prof["email"],
         "grad_year": user.get("grad_year") or None, "year_in_school": user.get("year_in_school"),
         "safety_status": prof.get("safety_status") or "Not completed",
-        "portfolio_seen": 1 if (prof.get("portfolio_url") or "").strip() else 0,
+        # "Has a portfolio or reel": the Reel link or the Portfolio / Website link counts
+        "portfolio_seen": 1 if ((prof.get("portfolio_url") or "").strip() or (prof.get("contact_link") or "").strip()) else 0,
         "prior_set_experience": 1 if (exps or (prof.get("past_experience") or "").strip()) else 0,
         "positions": ";".join(tokens),
         "has_license": bool(prof.get("has_license")),
