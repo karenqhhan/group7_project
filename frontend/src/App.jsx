@@ -743,11 +743,9 @@ function PublicProfile({ email, own, onEdit }) {
   const [contact, setContact] = useState(false);
   const viewer = localStorage.getItem("email") || "";
   const [endorse, setEndorse] = useState({});     // skill (lowercase) -> [{ email, name }]
-  const [history, setHistory] = useState([]);     // productions booked on or posted through CrewCall
   useEffect(() => {
     api(`/api/recommendations?email=${encodeURIComponent(email)}`).then(setRecs);
     api(`/api/endorsements?email=${encodeURIComponent(email)}`).then(setEndorse);
-    api(`/api/crewcall-history?email=${encodeURIComponent(email)}`).then(setHistory);
   }, [email]);
   useEffect(() => {
     api(`/api/me?email=${encodeURIComponent(email)}`).then(setWho);
@@ -852,14 +850,6 @@ function PublicProfile({ email, own, onEdit }) {
         <div className="card">
           <Section title="Set Experience" to="experience" add>{exps.length ? credits(exps) : empty("Add", "experience", "new")}</Section>
         </div>
-        {(own || history.length > 0) && <div className="card">
-          <section className="pp-section"><div className="pp-section-head"><h3>Productions on CrewCall</h3></div>
-            {history.length ? <ul className="cc-history">{history.map((h) => (
-              <li key={`${h.how}${h.id}`}><span className="pp-ico"><ClapperIcon /></span>
-                <a href={`#/posting/${h.id}`}><b>{h.project || "Untitled project"}</b>
-                  <span className="stat">{[h.how === "Booked" ? `Booked as ${h.role}` : `Posted ${h.role} crew call`, h.start_date && monthLabel(h.start_date)].filter(Boolean).join(" · ")}</span></a></li>
-            ))}</ul> : <p className="stat muted">Crew calls you're booked on or post will show here.</p>}
-          </section></div>}
       </>)}
       {tab === "prefs" && (<>
         {(own || roles.length > 0) && <div className="card"><Section title="Interested Roles" to="roles">
