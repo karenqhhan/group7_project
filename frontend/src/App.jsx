@@ -1903,12 +1903,11 @@ function Messages({ user, target, onRead }) {
               return (
                 <div className="dm-context">
                   <span className="dm-context-text">
-                    <span className="stat">About this crew call</span>
                     <b>{c.role_text}{c.project_title && ` · ${c.project_title}`}</b>
                     <span className="stat">{[c.project_text, c.start_date && dateRange(c.start_date, c.end_date), c.location].filter(Boolean).join(" · ")}</span>
                   </span>
                   {postingId && <button className="ghost" onClick={() => go(`posting/${postingId}`)}>
-                    {ownPosting ? "View Crew Call" : "View Crew Call / Apply"}</button>}
+                    View Role</button>}
                 </div>
               );
             })()}
