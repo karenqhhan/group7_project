@@ -438,6 +438,12 @@ const POSITIONS = ["Production Assistant", "2nd Camera Assistant", "1st Camera A
   "BTS Photo", "Music Composer", "Driver", "Open to anything"];
 const BANNERS = Array.from({ length: 16 }, (_, i) => `${i + 1}.jpg`);
 const bannerUrl = (b) => (BANNERS.includes(b) ? `/banners/${b}` : null);
+const bannerFor = (saved, key) => {
+  if (BANNERS.includes(saved)) return `/banners/${saved}`;
+  let h = 0;
+  for (const ch of key || "") h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `/banners/${BANNERS[h % BANNERS.length]}`;
+};
 
 const EMPTY_PROFILE = { photo: "", headline: "", roles_wanted: "", bio: "", experiences: [], skills: "", gear: "", social: "", has_license: false, safety_status: "",
   portfolio_url: "", contact_link: "", min_rate: 0, availability: "", max_daily_hours: "", available_days: "", work_locations: "" };
@@ -1108,7 +1114,7 @@ function PublicProfile({ email, own, onEdit }) {
   return (
     <>
       <div className="card pp">
-        <div className="pp-cover" aria-hidden="true" style={bannerUrl(prof.banner) ? { backgroundImage: `url(${bannerUrl(prof.banner)})` } : undefined} />
+        <div className="pp-cover" aria-hidden="true" style={{ backgroundImage: `url(${bannerFor(prof.banner, email)})` }} />
         <div className="pp-head">
           <div className="pp-main">
             <img className="pp-avatar" src={prof.photo || PLACEHOLDER} alt="" width="132" height="132" />
@@ -1182,10 +1188,13 @@ function PublicProfile({ email, own, onEdit }) {
       </>)}
       {tab === "experience" && (<>
         <div className="card">
-          <Section title="Set Experience" to="experience" add>{exps.length ? credits(exps) : empty("Add", "experience", "new")}</Section>
+          {own || exps.length ? <Section title="Set Experience" to="experience" add>{exps.length ? credits(exps) : empty("Add", "experience", "new")}</Section>
+            : <p className="stat empty-tab">No experience added yet.</p>}
         </div>
       </>)}
       {tab === "skills" && (<>
+        {!own && !prof.has_license && !skills.length && !gear.length && !prof.portfolio_url && !prof.contact_link && !prof.social &&
+          <div className="card"><p className="stat empty-tab">No skills or equipment added yet.</p></div>}
         {(own || prof.has_license) && <div className={`card${prof.has_license ? " license-card" : ""}`}><Section title="Driver's License" to="license">
           {prof.has_license ? <div className="license-row"><span className="license-ico" aria-hidden="true"><CarIcon /></span>
             <div><b>Licensed driver</b><div className="stat">Can drive a production van</div></div></div> : empty("Add", "license")}
@@ -1286,9 +1295,7 @@ function PersonPage({ id, user }) {
 
 // Crew from the survey directory who haven't joined CrewCall: same layout as a profile, with what we know.
 function DirectoryProfile({ crew }) {
-  let h = 0;
-  for (const ch of crew.crew_id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const banner = bannerUrl(BANNERS[h % BANNERS.length]);
+  const banner = bannerFor(null, crew.crew_id);
   const roles = (crew.positions || []).map((r) => titleCase(r.replace("upm", "UPM")));
   return (
     <>
@@ -1453,12 +1460,15 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
 
   return (
     <>
-      <form className="card post-form" onSubmit={submit}>
-        <div className="post-cover" role="img" aria-label="Illustration of a film crew: boom operator, crew member and camera operator" />
-        <h2>Post a Crew Call</h2>
-        <p className="stat" style={{ marginTop: 0 }}><span className="req">*</span> Required</p>
+      <form className="post-stack" onSubmit={submit}>
+        <div className="card post-form post-intro">
+          <div className="post-cover" role="img" aria-label="Illustration of a film crew: boom operator, crew member and camera operator" />
+          <h2>Post a Crew Call</h2>
+          <p className="stat" style={{ marginTop: 0 }}>Fill in the details below and we'll suggest the top 10 crew for each role. <span className="req">*</span> Required</p>
+        </div>
 
-        <h3 className="section">Project Details</h3>
+        <section className="card post-sec">
+        <h3 className="sec-title"><span className="num">1</span>Project Details</h3>
         <div className="grid2">
           <label className="f"><span>Project Title<span className="req">*</span></span><input required value={form.project_title} onChange={(e) => set("project_title", e.target.value)} /></label>
           <label className="f">Director's Name<input placeholder="First Last" value={form.director_name} onChange={(e) => set("director_name", e.target.value)} /></label>
@@ -1472,7 +1482,10 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
           </label>
           <label className="f">Contact Information<input placeholder="Mobile, WhatsApp" value={form.other_contact} onChange={(e) => set("other_contact", e.target.value)} /></label>
         </div>
-        <h3 className="section">Shoot Details</h3>
+        </section>
+
+        <section className="card post-sec">
+        <h3 className="sec-title"><span className="num">2</span>Shoot Details</h3>
         <div className="grid3">
           <label className="f"><span>Production Start Date<span className="req">*</span></span><input type="date" required value={form.start_date} onChange={(e) => set("start_date", e.target.value)} /></label>
           <label className="f"><span>Production End Date<span className="req">*</span></span><input type="date" required value={form.end_date} onChange={(e) => set("end_date", e.target.value)} /></label>
@@ -1488,13 +1501,22 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
             <span className="stat">Only crew with a license will be suggested.</span></span>
           <input type="checkbox" className="switch" checked={form.Needs_License} onChange={(e) => set("Needs_License", e.target.checked)} />
         </label>
+        </section>
 
-        <h3 className="section">Crew Positions<span className="req">*</span></h3>
+        <section className="card post-sec">
+        <h3 className="sec-title"><span className="num">3</span>Crew Positions<span className="req">*</span></h3>
         <RolePicker picked={positions} onToggle={toggle} otherValue={other} onOther={setOther} openToAnything={false} />
-        <h3 className="section">Additional Details</h3>
+        </section>
+
+        <section className="card post-sec">
+        <h3 className="sec-title"><span className="num">4</span>Additional Details <span className="stat">(Optional)</span></h3>
         <label className="f"><textarea aria-label="Production details, website or social (optional)" placeholder="Production details, website, social" value={form.details} onChange={(e) => set("details", e.target.value)} /></label>
-        <p><button className="primary" type="submit" disabled={busy}>{busy ? "Posting…" : "Post & Find Crew"}</button></p>
-        {error && <p className="error">{error}</p>}
+        </section>
+
+        <div className="post-submit">
+          <button className="primary" type="submit" disabled={busy}>{busy ? "Posting…" : "Post & Find Crew"}</button>
+          {error && <p className="error">{error}</p>}
+        </div>
         {choices.length > 0 && (
           <div className="row">
             {choices.map((c) => (
