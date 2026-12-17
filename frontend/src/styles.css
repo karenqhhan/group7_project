@@ -219,18 +219,18 @@ button.danger { color: var(--bad); border-color: #e8b4bb; }
 .card.pp { padding: 0; overflow: hidden; }
 .pp-cover { height: 150px; background:
   radial-gradient(circle at 86% 120%, transparent 0 46px, rgba(255,255,255,.28) 47px 49px, transparent 50px 76px, rgba(255,255,255,.2) 77px 79px, transparent 80px),
-  linear-gradient(120deg, #3c0461 0%, #57068C 55%, #8a3fbf 115%); }
+  linear-gradient(120deg, var(--ink) 0%, var(--steel) 60%, var(--blue) 115%); }
 .pp-head { display: flex; gap: var(--s4); justify-content: space-between; padding: 0 32px var(--s3); flex-wrap: wrap; }
 .pp-main { flex: 1 1 420px; min-width: 0; }
 .pp-avatar { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; border: 4px solid #fff; background: #fff;
   margin-top: -70px; box-shadow: 0 4px 16px rgba(20, 33, 61, .15); display: block; }
 .card.pp h2 { margin: 12px 0 2px; font-size: 30px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pp-verified { display: inline-flex; color: #57068C; }
+.pp-verified { display: inline-flex; color: var(--blue); }
 .pp-headline { font-size: 18px; margin: 0 0 4px; color: var(--ink); }
-.pp-side { list-style: none; margin: var(--s3) 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; flex: 0 1 300px; }
+.pp-side { list-style: none; margin: 78px 0 0; align-self: flex-start; padding: 0; display: flex; flex-direction: column; gap: 12px; flex: 0 1 300px; }
 .pp-side li { display: flex; gap: 12px; align-items: center; }
 .pp-side li > span:last-child { display: flex; flex-direction: column; line-height: 1.35; }
-.pp-ico { width: 40px; height: 40px; flex: none; border-radius: 10px; display: grid; place-items: center; background: #f3edf8; color: #57068C; }
+.pp-ico { width: 40px; height: 40px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--sky-soft); color: var(--ink); }
 .pp-side li.muted .pp-ico { background: var(--bg-soft); color: var(--text-3); }
 .pp-tabs { display: flex; gap: 4px; padding: 0 24px; border-top: 1px solid var(--line); }
 .pp-tabs button { font: inherit; font-size: 15px; font-weight: 700; color: var(--text-2); background: none; border: none;
@@ -253,6 +253,7 @@ button.name-link { text-decoration: none; } button.name-link:hover { text-decora
 .modal.pp-modal { max-width: 900px; padding: 12px; background: var(--bg-soft); }
 .pp-modal .card { margin-bottom: 12px; }
 .pp-modal-close { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+@media (max-width: 860px) { .pp-side { margin-top: 0; } }
 @media (max-width: 640px) { .pp-head { padding: 0 20px var(--s3); } .pp-tabs { padding: 0 12px; overflow-x: auto; } }
 
 /* Role picker grouped by department */
@@ -282,7 +283,7 @@ button.name-link { text-decoration: none; } button.name-link:hover { text-decora
   background: #14213D; color: #fff; font-size: 13px; font-weight: 600; letter-spacing: 0; white-space: nowrap; padding: 5px 10px;
   border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity .12s; }
 .pp-verified:hover::after, .pp-verified:focus::after { opacity: 1; }
-.exp-link { display: inline-block; margin-top: 6px; font-size: 15px; font-weight: 700; color: #57068C; text-decoration: none; }
+.exp-link { display: inline-block; margin-top: 6px; font-size: 15px; font-weight: 700; color: var(--ink); text-decoration: none; }
 .exp-link:hover { text-decoration: underline; }
 
 /* Cover photos (random at first, picked in Edit Intro) */
@@ -291,4 +292,9 @@ button.name-link { text-decoration: none; } button.name-link:hover { text-decora
 .banner-pick button { aspect-ratio: 4 / 1; padding: 0; border: 2px solid transparent; border-radius: 6px; cursor: pointer;
   background-size: cover; background-position: center; min-width: 0; }
 .banner-pick button:hover { border-color: var(--text-3); }
-.banner-pick button.on { border-color: #57068C; box-shadow: 0 0 0 2px #57068C; }
+.banner-pick button.on { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+
+/* Long bios fold to three lines with a LinkedIn-style "more" */
+.pp-bio.clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+button.link.more-link { margin-top: 4px; color: var(--text-3); text-decoration: none; font-weight: 600; }
+button.link.more-link:hover { color: var(--ink); text-decoration: underline; }

@@ -621,9 +621,10 @@ function ProfileSummary({ user, onEdit, go }) {
 const byRecent = (a, b) => (b.current - a.current) || (b.end || b.start || "").localeCompare(a.end || a.start || "");
 
 // Line icons (LinkedIn-style verification shield, edit pencil, add, clapperboard).
-const ShieldIcon = ({ size = 22 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 2.8 4.8 5.6v5.9c0 4.5 3 8.3 7.2 9.8 4.2-1.5 7.2-5.3 7.2-9.8V5.6L12 2.8z" /><path d="m8.6 12 2.3 2.3 4.5-4.6" />
+const ShieldIcon = ({ size = 22 }) => (   // solid badge: fills stay crisp at small sizes, unlike thin strokes
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" shapeRendering="geometricPrecision">
+    <path fill="currentColor" d="M12 2 4 5.2v6.1c0 5 3.4 9.3 8 10.7 4.6-1.4 8-5.7 8-10.7V5.2L12 2z" />
+    <path fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="m8.4 12.2 2.5 2.5 4.8-5" />
   </svg>
 );
 const PencilIcon = () => (
@@ -645,6 +646,7 @@ function PublicProfile({ email, own, onEdit }) {
   const [who, setWho] = useState(null);
   const [prof, setProf] = useState(null);
   const [tab, setTab] = useState("about");
+  const [bioOpen, setBioOpen] = useState(false);
   useEffect(() => {
     api(`/api/me?email=${encodeURIComponent(email)}`).then(setWho);
     api(`/api/profile?email=${encodeURIComponent(email)}`).then(setProf);
@@ -666,7 +668,9 @@ function PublicProfile({ email, own, onEdit }) {
     </section>
   );
   const empty = (label, to, start) => <p className="stat">{own ? <button type="button" className="link" onClick={() => onEdit(to, start)}>{label}</button> : "Nothing added yet."}</p>;
-  const credits = (list) => <ExperienceList list={list} onPencil={own ? (e) => onEdit("experience", prof.experiences.indexOf(e)) : null} />;
+  const credits = (list) => <ExperienceList list={list} />;
+  const bio = (prof.bio || "").trim();
+  const longBio = bio.length > 280 || bio.split("\n").length > 3;
 
   return (
     <>
@@ -675,19 +679,18 @@ function PublicProfile({ email, own, onEdit }) {
         <div className="pp-head">
           <div className="pp-main">
             <img className="pp-avatar" src={prof.photo || PLACEHOLDER} alt="" width="132" height="132" />
-            <h2>{name} <span className="pp-verified" data-tip="NYU-verified" tabIndex={0} aria-label="NYU-verified"><ShieldIcon size={26} /></span></h2>
+            <h2>{name} <span className="pp-verified" data-tip="NYU-verified" tabIndex={0} aria-label="NYU-verified"><ShieldIcon size={24} /></span></h2>
             {prof.headline ? <p className="pp-headline">{prof.headline}</p>
               : own && <p className="pp-headline"><button type="button" className="link" onClick={() => onEdit("basics")}>Add a headline</button></p>}
-            {who.grad_year && <p className="stat">NYU · Class of {who.grad_year}</p>}
             <div className="row" style={{ marginTop: 14 }}>
               {own ? <button className="primary" onClick={() => onEdit("basics")}>Edit Profile</button>
                 : <button className="primary" onClick={() => startDM({ email, name, photo: prof.photo })}>Message</button>}
               {prof.portfolio_url && <a className="ghost pill-link" href={prof.portfolio_url} target="_blank" rel="noreferrer">Watch Reel</a>}
             </div>
           </div>
-          {exps.length > 0 && (   // three most recent projects, newest first
+          {exps.length > 0 && (   // two most recent projects, newest first, level with the name
             <ul className="pp-side">
-              {exps.slice(0, 3).map((e, i) => (
+              {exps.slice(0, 2).map((e, i) => (
                 <li key={i}><span className="pp-ico"><ClapperIcon /></span><span><b>{e.project}</b><span className="stat">{e.role}</span></span></li>
               ))}
             </ul>
@@ -702,7 +705,10 @@ function PublicProfile({ email, own, onEdit }) {
 
       {tab === "about" && (
         <div className="card">
-          <Section title="About" to="basics">{prof.bio ? <p className="pp-bio">{prof.bio}</p> : empty("Add a bio", "basics")}</Section>
+          {bio && <Section title="About" to="basics">
+            <p className={`pp-bio${longBio && !bioOpen ? " clamped" : ""}`}>{bio}</p>
+            {longBio && <button type="button" className="link more-link" onClick={() => setBioOpen(!bioOpen)}>{bioOpen ? "less" : "more"}</button>}
+          </Section>}
           <Section title="Set Experience" to="experience" add>
             {exps.length ? credits(exps.slice(0, 3)) : empty("Add set experience", "experience", "new")}
             {exps.length > 3 && <button type="button" className="link" onClick={() => setTab("experience")}>See all {exps.length} credits</button>}
