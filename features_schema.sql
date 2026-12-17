@@ -158,3 +158,7 @@ UPDATE postings SET role_text = 'Costume Designer' WHERE role_text = 'Costume De
 -- "Photo / BTS" is now "BTS Photo".
 UPDATE crew_profiles SET roles_wanted = replace(roles_wanted, 'Photo / BTS', 'BTS Photo') WHERE roles_wanted LIKE '%Photo / BTS%';
 UPDATE postings SET role_text = 'BTS Photo' WHERE role_text = 'Photo / BTS';
+
+-- Role requests: a poster asks someone to join a crew call. Stored as an interests row
+-- with requested = TRUE and status 'Requested'; the person accepts (-> 'Booked') or declines (-> 'Declined').
+ALTER TABLE interests ADD COLUMN IF NOT EXISTS requested BOOLEAN NOT NULL DEFAULT FALSE;

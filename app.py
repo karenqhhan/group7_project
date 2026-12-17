@@ -289,6 +289,14 @@ def crew_detail(crew_id):
     if not person:
         return jsonify({"error": "Not found"}), 404
     person["positions"] = [k[4:].replace("_", " ") for k in person if k.startswith("pos_")]
+    if crew_id.startswith("U"):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT email FROM crew_directory WHERE crew_id = %s", (crew_id,))
+        row = cur.fetchone()
+        cur.close()
+        conn.close()
+        person["email"] = row[0] if row else None
     return jsonify(person)
 
 

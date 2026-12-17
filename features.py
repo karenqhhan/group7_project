@@ -439,7 +439,7 @@ def interest(pid):
 
 
 def applicants(pid):
-    return jsonify(query("""SELECT i.email, i.note, i.status, u.display_name, u.grad_year, u.phone, c.roles_wanted, c.past_experience,
+    return jsonify(query("""SELECT i.email, i.note, i.status, i.requested, u.display_name, u.grad_year, u.phone, c.roles_wanted, c.past_experience,
                                    c.portfolio_url, c.safety_status, c.bio, c.photo
                             FROM interests i JOIN app_users u ON u.email = i.email
                             LEFT JOIN crew_profiles c ON c.email = i.email
@@ -478,6 +478,53 @@ def my_interests():
     """Posting ids this student said they're interested in (for My Postings)."""
     email = request.args.get("email", "").lower()
     return jsonify([r["posting_id"] for r in query("SELECT posting_id FROM interests WHERE email = %s", (email,))])
+
+
+def _book(pid, email):
+    """Mark someone booked on a crew call, and book their directory row so the ranker's overlap rule sees it."""
+    query("UPDATE interests SET status = 'Booked', status_at = NOW() WHERE posting_id = %s AND email = %s", (pid, email))
+    query("INSERT INTO bookings (posting_id, crew_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (pid, app_crew_id(email)))
+    query("UPDATE bookings SET status = 'booked' WHERE posting_id = %s AND crew_id = %s", (pid, app_crew_id(email)))
+
+
+@bp.route("/api/postings/<int:pid>/request", methods=["POST"])
+def role_request(pid):
+    """The poster asks a CrewCall member to join this crew call. They can accept or decline."""
+    body = request.get_json(force=True) or {}
+    poster = body.get("email", "").lower()
+    to = body.get("to", "").lower()
+    p = query("SELECT producer_email FROM postings WHERE id = %s", (pid,), one=True)
+    if not p or p["producer_email"] != poster:
+        return jsonify({"error": "You can only send requests for crew calls you posted."}), 403
+    if not to or to == poster:
+        return jsonify({"error": "Pick someone else to send this to."}), 400
+    if not query("SELECT 1 FROM app_users WHERE email = %s", (to,), one=True):
+        return jsonify({"error": "This person isn't on CrewCall yet."}), 400
+    row = query("SELECT status FROM interests WHERE posting_id = %s AND email = %s", (pid, to), one=True)
+    if row and row["status"] == "Booked":
+        return jsonify({"error": "They're already booked on this crew call."}), 400
+    note = str(body.get("note") or "").strip()[:500] or None
+    query("""INSERT INTO interests (posting_id, email, note, status, requested, status_at)
+             VALUES (%s, %s, %s, 'Requested', TRUE, NOW())
+             ON CONFLICT (posting_id, email) DO UPDATE
+             SET status = 'Requested', requested = TRUE, status_at = NOW(), note = COALESCE(EXCLUDED.note, interests.note)""",
+          (pid, to, note))
+    return jsonify({"ok": True, "status": "Requested"})
+
+
+@bp.route("/api/postings/<int:pid>/respond", methods=["POST"])
+def role_request_respond(pid):
+    """The person answers a role request: accept books them, decline just marks it declined."""
+    body = request.get_json(force=True) or {}
+    email = body.get("email", "").lower()
+    row = query("SELECT status FROM interests WHERE posting_id = %s AND email = %s AND requested", (pid, email), one=True)
+    if not row or row["status"] != "Requested":
+        return jsonify({"error": "There's no open request for you on this crew call."}), 400
+    if body.get("accept"):
+        _book(pid, email)
+    else:
+        query("UPDATE interests SET status = 'Declined', status_at = NOW() WHERE posting_id = %s AND email = %s", (pid, email))
+    return jsonify(query("SELECT status FROM interests WHERE posting_id = %s AND email = %s", (pid, email), one=True))
 
 
 @bp.route("/api/postings/<int:pid>/book", methods=["POST"])
@@ -581,7 +628,7 @@ def notifications():
     for r in query("""SELECT i.posting_id, i.created_at AS at, u.display_name, p.role_text, p.project_title
                       FROM interests i JOIN postings p ON p.id = i.posting_id
                       LEFT JOIN app_users u ON u.email = i.email
-                      WHERE p.producer_email = %s AND i.email <> %s
+                      WHERE p.producer_email = %s AND i.email <> %s AND NOT i.requested
                       ORDER BY i.created_at DESC LIMIT 30""", (email, email)):
         out.append({"kind": "applicant", "posting_id": r["posting_id"], "at": r["at"],
                     "text": f"{r['display_name'] or 'Someone'} applied for {display_role(r['role_text'])}"
@@ -592,6 +639,21 @@ def notifications():
         out.append({"kind": "booked", "posting_id": r["posting_id"], "at": r["at"],
                     "text": f"You're booked as {display_role(r['role_text'])}"
                             + (f" on {r['project_title']}" if r["project_title"] else "")})
+    # Role requests sent to you, and answers to the ones you sent.
+    for r in query("""SELECT i.posting_id, i.status_at AS at, u.display_name, p.role_text, p.project_title
+                      FROM interests i JOIN postings p ON p.id = i.posting_id
+                      LEFT JOIN app_users u ON u.email = p.producer_email
+                      WHERE i.email = %s AND i.requested AND i.status = 'Requested'""", (email,)):
+        out.append({"kind": "request", "posting_id": r["posting_id"], "at": r["at"],
+                    "text": f"{r['display_name'] or 'A producer'} asked you to join as {display_role(r['role_text'])}"
+                            + (f" on {r['project_title']}" if r["project_title"] else "")})
+    for r in query("""SELECT i.posting_id, i.status_at AS at, i.status, u.display_name, p.role_text
+                      FROM interests i JOIN postings p ON p.id = i.posting_id
+                      LEFT JOIN app_users u ON u.email = i.email
+                      WHERE p.producer_email = %s AND i.requested AND i.status IN ('Booked', 'Declined')""", (email,)):
+        out.append({"kind": "booked" if r["status"] == "Booked" else "applicant", "posting_id": r["posting_id"], "at": r["at"],
+                    "text": f"{r['display_name'] or 'Someone'} {'accepted' if r['status'] == 'Booked' else 'declined'}"
+                            f" your role request for {display_role(r['role_text'])}"})
     prof = query("SELECT roles_wanted FROM crew_profiles WHERE email = %s", (email,), one=True) or {}
     wanted = [w.strip().lower() for w in (prof.get("roles_wanted") or "").split(",") if w.strip()]
     if wanted:

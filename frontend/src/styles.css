@@ -569,3 +569,25 @@ input.switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px
 .dept-head { font-size: 10px; letter-spacing: .03em; }
 .dept-role input { flex: none; }
 .other-dept .dept-role { margin: 0; }
+
+/* ---------- Person page + role requests ---------- */
+.back-row { margin: 0 0 12px; }
+.request-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; width: 100%;
+  padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--blue) 8%, white); border: 1px solid color-mix(in srgb, var(--blue) 25%, white); }
+.request-box .note { display: block; margin-top: 4px; }
+.person-list li > .ghost { flex: none; }
+
+/* ---------- Roles You Posted, grouped by production ---------- */
+.prod-group { border: 1px solid var(--line, #e3e3e3); border-radius: 12px; padding: 14px 16px 4px; margin-top: 14px; }
+.prod-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--line, #e3e3e3); }
+.prod-head h3 { margin: 0; }
+.prod-head .badge { margin-left: auto; }
+.prod-group table { margin-top: 0; }
+.prod-group tr:last-child td { border-bottom: none; }
+
+/* ---------- Crew call details as tiles ---------- */
+.posting-facts { margin-top: 14px; }
+.license-fact { background: color-mix(in srgb, #f5a623 14%, white); border-color: color-mix(in srgb, #f5a623 45%, white); }
+.license-fact .fact-value { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.license-fact svg { width: 18px; height: 18px; }
+.fact-contact { overflow-wrap: anywhere; }
