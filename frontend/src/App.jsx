@@ -430,9 +430,11 @@ function Landing({ go, pickRole, signedIn, signUp }) {
           ) : (
             <>
               <div className="row">
-                <button className="cta" onClick={signUp}>Sign Up With Your NYU Email</button>
                 <button className="cta-quiet" onClick={() => go("discover")}>Find a Role</button>
                 <button className="cta-quiet" onClick={() => go("post")}>Post a Role</button>
+              </div>
+              <div className="row hero-signup">
+                <button className="cta" onClick={signUp}>Sign Up With Your NYU Email</button>
               </div>
               <p className="hero-note">Already a member? <button className="link" onClick={signUp}>Log in</button></p>
             </>
