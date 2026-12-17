@@ -1623,7 +1623,7 @@ function PostingList({ list: all, user, empty, statusOf, canDelete, compact }) {
   const [err, setErr] = useState("");
   const list = all && all.filter((p) => !gone.includes(p.id));
   if (!list) return <p className="stat">Loading…</p>;
-  if (!list.length) return <p className="stat">{empty}</p>;
+  if (!list.length) return typeof empty === "string" ? <p className="stat">{empty}</p> : empty;
   async function remove(p) {
     try { await api(`/api/postings/${p.id}/delete`, { email: user.email }); setGone([...gone, p.id]); setAsking(null); setErr(""); }
     catch (x) { setErr(x.message); }
@@ -1634,15 +1634,15 @@ function PostingList({ list: all, user, empty, statusOf, canDelete, compact }) {
         <tbody>
           {list.map((p) => (
             <Fragment key={p.id}>
-            <tr>
-              <td><b>{p.role_text}</b>{p.producer_email.startsWith("sample.") && <> <span className="badge">Sample</span></>}
+            <tr className={`dept-row ${DEPT_CLASS[roleDept(p.role_text)]}`}>
+              <td><span className="rg-dept">{roleDept(p.role_text)}</span><br /><b>{p.role_text}</b>{p.producer_email.startsWith("sample.") && <> <span className="badge">Sample</span></>}
                 {!compact && p.project_title && <div className="stat">{p.project_title}</div>}</td>
               {!compact && <td>{p.project_text}{p.location && <div className="stat">{p.location}</div>}</td>}
               {compact ? <td>{Number(p.hours_per_day)} h days</td>
                 : <td>{p.start_date ? dateRange(p.start_date, p.end_date) : `${p.days} day${p.days > 1 ? "s" : ""}`} · {Number(p.hours_per_day)} h</td>}
               <td>{Number(p.pay_per_day) ? `$${Number(p.pay_per_day)}/day` : "Unpaid"}</td>
               {statusOf && (() => { const a = statusOf(p) || {}; return (
-                <td className="status-cell"><span className={`badge ${appStage(a).ok ? "ok" : ""}`}>{a.requested ? requestLabel(a.status) : appStage(a).label}</span>
+                <td className="status-cell"><span className={`badge st ${STAGE_CLASS[appStage(a).label] || ""}`}>{a.requested ? requestLabel(a.status) : appStage(a).label}</span>
                   {a.created_at && <div className="stat">{dateShort(a.created_at)}</div>}</td>); })()}
               <td><span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
                 <button className="ghost" onClick={() => go(`posting/${p.id}`)}>Open</button>
@@ -1683,6 +1683,32 @@ function roleMatches(roleText, wanted) {
   const words = (t) => t.split(/[^a-z0-9]+/).filter((x) => x && !GENERIC.has(x));
   return words(w).some((x) => words(r).includes(x));
 }
+
+// Light page header shared by every signed-in page: title, one line, a campus photo fading in on the right.
+function PageHeader({ title, sub, photo, icon, children }) {
+  return (
+    <section className="page-hero" style={{ "--hero-photo": `url(/banners/${photo})` }}>
+      <div className="page-hero-text">
+        <h1>{icon && <span className="page-hero-ico" aria-hidden="true"><NavIcon name={icon} /></span>}{title}</h1>
+        {sub && <p>{sub}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+// Friendly empty state: an icon in a soft circle, a line, and an optional button.
+function EmptyState({ icon, title, text, action, onAction }) {
+  return (
+    <div className="empty-state">
+      <span className="empty-ico" aria-hidden="true"><NavIcon name={icon} /></span>
+      <b>{title}</b>
+      {text && <p>{text}</p>}
+      {action && <button type="button" className="cta-quiet" onClick={onAction}>{action}</button>}
+    </div>
+  );
+}
+const STAGE_CLASS = { "Sent": "st-sent", "Viewed": "st-viewed", "Role Request": "st-request", "Booked": "st-booked",
+  "Not Selected": "st-end", "You Declined": "st-end" };
 
 // Department of a posted role, for the colored tag on Find a Role cards.
 function roleDept(roleText) {
@@ -1742,11 +1768,8 @@ function Discover({ user }) {
   const current = active === "picks" ? picks : rest;
   return (
     <div className="find-page">
-      <section className="find-hero">
-        <div className="find-hero-text">
-          <h1>Find a Role</h1>
-          <p>Crew calls from NYU student productions. Start with the ones that match the roles on your profile.</p>
-        </div>
+      <PageHeader title="Find a Role" photo="7.jpg"
+        sub="Crew calls from NYU student productions. See roles matched to your profile, or browse every recent posting.">
         <div className="find-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={active === "picks"} className={active === "picks" ? "on" : ""} onClick={() => pick("picks")}>
             Matches Your Roles{picks && <span className="find-count">{picks.length}</span>}
@@ -1755,7 +1778,7 @@ function Discover({ user }) {
             Recent Postings{rest && <span className="find-count">{rest.length}</span>}
           </button>
         </div>
-      </section>
+      </PageHeader>
       {active === "picks" && wanted && !wanted.length && (
         <p className="find-empty">Add the roles you want on <a href="#/account">your profile</a> to see matching crew calls here.</p>
       )}
@@ -1785,9 +1808,10 @@ function Search({ user, initial = "" }) {
     (!f.location || (p.location || "").toLowerCase().includes(f.location.toLowerCase())) &&
     (!f.paid || Number(p.pay_per_day) > 0));
   return (
+    <div className="page">
+    <PageHeader title="Search Crew Calls" icon="search" photo="9.jpg" sub="Filter every open crew call by role, project, place and date." />
     <div className="card">
-      <h2>Search Crew Calls</h2>
-      <label className="f" style={{ marginTop: 12 }}>Keyword<input placeholder="Role, project, director or place" value={f.q} onChange={(e) => set("q", e.target.value)} /></label>
+      <label className="f">Keyword<input placeholder="Role, project, director or place" value={f.q} onChange={(e) => set("q", e.target.value)} /></label>
       <div className="grid3" style={{ marginTop: 12 }}>
         <label className="f">Role<input placeholder="e.g. Gaffer" value={f.role} onChange={(e) => set("role", e.target.value)} /></label>
         <label className="f">Class or Project Type<input list="search-projects" value={f.project} onChange={(e) => set("project", e.target.value)} />
@@ -1798,6 +1822,7 @@ function Search({ user, initial = "" }) {
       <label className="row check"><input type="checkbox" checked={f.paid} onChange={(e) => set("paid", e.target.checked)} /> Paid roles only</label>
       <p className="stat" style={{ marginTop: 16 }}>{hits ? `${hits.length} crew call${hits.length === 1 ? "" : "s"}` : ""}</p>
       <PostingList list={hits} user={user} empty="No crew calls match. Try fewer filters." />
+    </div>
     </div>
   );
 }
@@ -1840,14 +1865,16 @@ function Notifications({ user, onSeen }) {
     });
   }, [user.email]);
   return (
+    <div className="page">
+    <PageHeader title="Notifications" icon="notifications" photo="14.jpg" sub="Applications, role requests and bookings, newest first." />
     <div className="card">
-      <h2>Notifications</h2>
-      {!list ? <p className="stat">Loading…</p> : !list.length ? <p className="stat">Nothing new yet.</p> : (
+      {!list ? <p className="stat">Loading…</p> : !list.length ? <EmptyState icon="notifications" title="Nothing new yet"
+        text="When someone applies to your roles or a production answers you, it shows up here." action="Find a Role" onAction={() => go("discover")} /> : (
         <ul className="notif-list">
           {list.map((n, i) => (
             <li key={i}>
               <button type="button" className={n.at > seen ? "new" : ""} onClick={() => go(`posting/${n.posting_id}`)}>
-                <span className="pp-ico"><NavIcon name={NOTIF_ICON[n.kind] || "notifications"} /></span>
+                <span className={`pp-ico n-${n.kind}`}><NavIcon name={NOTIF_ICON[n.kind] || "notifications"} /></span>
                 <span className="notif-text">{n.text}</span>
                 <span className="stat">{timeShort(n.at)}</span>
               </button>
@@ -1856,10 +1883,12 @@ function Notifications({ user, onSeen }) {
         </ul>
       )}
     </div>
+    </div>
   );
 }
 
 function MyPostings({ user }) {
+  const go = useContext(Nav);
   const list = usePostings();
   // One group per production (same title, type and dates), newest production first.
   const groups = [];
@@ -1871,11 +1900,12 @@ function MyPostings({ user }) {
     g.items.push(p);
   }
   return (
-    <div className="card">
-      <h2>Roles You Posted</h2>
-      {!list ? <p className="stat">Loading…</p> : !groups.length ? <p className="stat">You haven't posted any roles yet.</p>
+    <div className="page">
+      <PageHeader title="Roles You Posted" icon="post" photo="3.jpg" sub="Your productions and their open roles. Open a role to see applicants and suggested crew." />
+      {!list ? <p className="stat">Loading…</p> : !groups.length ? <div className="card"><EmptyState icon="post" title="No roles posted yet"
+        text="Post a role for your production and we'll suggest the top 10 crew for it." action="Post a Role" onAction={() => go("post")} /></div>
         : groups.map((g) => (
-          <section key={g.key} className="prod-group">
+          <section key={g.key} className="card prod-group">
             <div className="prod-head">
               <h3>{g.title}</h3>
               <span className="stat">{[g.type, g.dates, g.location].filter(Boolean).join(" · ")}</span>
@@ -1889,16 +1919,23 @@ function MyPostings({ user }) {
 }
 
 function MyApplications({ user }) {
+  const go = useContext(Nav);
   const list = usePostings();
   const [apps, setApps] = useState(null);
   useEffect(() => { api(`/api/me/applications?email=${encodeURIComponent(user.email)}`).then(setApps); }, [user.email]);
   const byId = Object.fromEntries((apps || []).map((a) => [a.posting_id, a]));
   const mine = list && apps ? apps.map((a) => list.find((p) => p.id === a.posting_id)).filter(Boolean) : null;
   return (
-    <div className="card">
-      <h2>My Applications</h2>
-      <PostingList list={mine} user={user} statusOf={(p) => byId[p.id]}
-        empty="You haven't applied to any roles yet. Find one in Discover or Search." />
+    <div className="page">
+      <PageHeader title="My Applications" icon="apps" photo="11.jpg" sub="Every role you applied to, and where each one stands." />
+      {mine && mine.length > 0 && (
+        <div className="stage-key">{["Sent", "Viewed", "Role Request", "Booked"].map((k) => (
+          <span key={k} className={`badge st ${STAGE_CLASS[k]}`}>{k} <b>{(apps || []).filter((a) => appStage(a).label === k).length}</b></span>))}</div>
+      )}
+      <div className="card">
+        <PostingList list={mine} user={user} statusOf={(p) => byId[p.id]}
+          empty={<EmptyState icon="apps" title="No applications yet" text="Find a role that fits and apply in a minute." action="Find a Role" onAction={() => go("discover")} />} />
+      </div>
     </div>
   );
 }
@@ -2058,10 +2095,10 @@ function Messages({ user, target, onRead }) {
   return (
     <>
     {target && <p className="back-row"><button className="ghost" onClick={() => window.history.back()}>← Back</button></p>}
+    <PageHeader title="Messaging" icon="messages" photo="5.jpg" sub="Talk with productions and crew about a role." />
     <div className="card dm">
       <aside className="dm-list">
-        <h2>Messages</h2>
-        {convos && !list.length && <p className="stat">No messages yet.</p>}
+        {convos && !list.length && <EmptyState icon="messages" title="No messages yet" text="Message a production from any role, or a person from their profile." />}
         {list.map((c) => (
           <button key={c.email} className={`dm-row ${active === c.email ? "on" : ""}`} onClick={() => setActive(c.email)}>
             <Avatar src={c.photo} size={44} />
