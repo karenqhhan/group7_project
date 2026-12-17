@@ -501,3 +501,8 @@ button.link.contact-link:hover { text-decoration: underline; }
 .license-ico { width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--blue); display: grid; place-items: center; flex: none; }
 .fact-row dd a { color: var(--blue); text-decoration: none; word-break: break-all; }
 .fact-row dd a:hover { text-decoration: underline; }
+
+.trash-btn { width: 36px; height: 36px; }
+.trash-btn:hover { color: var(--bad); background: #fdecee; }
+.confirm-modal { max-width: 440px; }
+button.primary.danger-fill { background: var(--bad); border-color: var(--bad); }

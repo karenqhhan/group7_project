@@ -951,6 +951,11 @@ function CarIcon() {
   );
 }
 
+const TrashIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 7h16" /><path d="M9 7V4h6v3" /><path d="M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" />
+  </svg>
+);
 const PencilIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M15.2 5.2l3.6 3.6M4 20l1-4.6L16.4 4a1.8 1.8 0 0 1 2.6 0l1 1a1.8 1.8 0 0 1 0 2.6L8.6 19 4 20z" />
@@ -1434,17 +1439,25 @@ function CrewCard({ crewId, reviewer }) {
   );
 }
 
-// ---------------------------------------------------------------- 7 + 9: postings, chat, cancellation
+// ---------------------------------------------------------------- 7: postings, chat
 function usePostings() {
   const [list, setList] = useState(null);
   useEffect(() => { api("/api/postings").then(setList); }, []);
   return list;
 }
 
-function PostingList({ list, user, empty, statusOf }) {
+function PostingList({ list: all, user, empty, statusOf, canDelete }) {
   const [open, setOpen] = useState(null);
+  const [gone, setGone] = useState([]);          // postings deleted from this list
+  const [asking, setAsking] = useState(null);    // the posting the "Delete this posting?" pop-up is about
+  const [err, setErr] = useState("");
+  const list = all && all.filter((p) => !gone.includes(p.id));
   if (!list) return <p className="stat">Loading…</p>;
   if (!list.length) return <p className="stat">{empty}</p>;
+  async function remove(p) {
+    try { await api(`/api/postings/${p.id}/delete`, { email: user.email }); setGone([...gone, p.id]); setAsking(null); setErr(""); }
+    catch (x) { setErr(x.message); }
+  }
   return (
     <>
       <table>
@@ -1460,13 +1473,30 @@ function PostingList({ list, user, empty, statusOf }) {
               {statusOf && (() => { const a = statusOf(p) || {}; return (
                 <td><span className={`badge ${a.status === "Booked" ? "ok" : ""}`}>{a.status || "Applied"}</span>
                   {a.created_at && <div className="stat">Applied {timeShort(a.created_at)}</div>}</td>); })()}
-              <td><button className="ghost" onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? "Close" : "Open"}</button></td>
+              <td><span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+                <button className="ghost" onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? "Close" : "Open"}</button>
+                {canDelete && <button type="button" className="pp-edit trash-btn" aria-label={`Delete ${p.role_text} posting`} title="Delete"
+                  onClick={() => { setErr(""); setAsking(p); }}><TrashIcon /></button>}
+              </span></td>
             </tr>
-            {open === p.id && <tr className="open-row"><td colSpan={statusOf ? 6 : 5}><PostingDetail key={p.id} posting={p} user={user} /></td></tr>}
+            {open === p.id && <tr className="open-row"><td colSpan={statusOf ? 6 : 5}><PostingDetail key={p.id} posting={p} user={user} inList={canDelete} /></td></tr>}
             </Fragment>
           ))}
         </tbody>
       </table>
+      {asking && (
+        <div className="modal-bg" onClick={() => setAsking(null)}>
+          <div className="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="del-title" onClick={(e) => e.stopPropagation()}>
+            <h2 id="del-title" style={{ marginTop: 0 }}>Delete this posting?</h2>
+            <p className="stat"><b>{asking.role_text}</b>{asking.project_title ? ` on ${asking.project_title}` : ""}. Its applications and bookings are deleted too. This can't be undone.</p>
+            {err && <p className="error">{err}</p>}
+            <p className="row" style={{ marginTop: 16 }}>
+              <button type="button" className="primary danger-fill" onClick={() => remove(asking)}>Delete</button>
+              <button type="button" className="ghost" onClick={() => setAsking(null)}>Cancel</button>
+            </p>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -1578,7 +1608,7 @@ function MyPostings({ user }) {
   return (
     <div className="card">
       <h2>Roles You Posted</h2>
-      <PostingList list={list && list.filter((p) => p.producer_email === user.email)} user={user} empty="You haven't posted any roles yet." />
+      <PostingList list={list && list.filter((p) => p.producer_email === user.email)} user={user} canDelete empty="You haven't posted any roles yet." />
     </div>
   );
 }
@@ -1762,13 +1792,11 @@ function ApplyModal({ posting, user, onClose, onDone }) {
   );
 }
 
-function PostingDetail({ posting, user }) {
+function PostingDetail({ posting, user, inList }) {
   const startDM = useContext(DM);
   const go = useContext(Nav);
   const [applying, setApplying] = useState(false);
   const [justApplied, setJustApplied] = useState(false);
-  const [cancel, setCancel] = useState({ crew_id: "", hours_before_call: 24 });
-  const [cancelOut, setCancelOut] = useState(null);
 
   const [interested, setInterested] = useState([]);
   const mine = user.email && user.email === posting.producer_email;
@@ -1837,16 +1865,7 @@ function PostingDetail({ posting, user }) {
         </div>
       )}
 
-      {mine && (<>
-      <h3 style={{ marginTop: 18 }}>Last-Minute Cancellation</h3>
-      <p className="hint">Crew who cancel within 48 hours of call time pay ${posting.cancellation_fee} (25% of the posted pay, minimum $15).</p>
-      <div className="row">
-        <input placeholder="Crew ID (e.g. C0821)" value={cancel.crew_id} onChange={(e) => setCancel({ ...cancel, crew_id: e.target.value })} />
-        <label className="stat">Hours before call <input type="number" style={{ width: 80 }} value={cancel.hours_before_call}
-          onChange={(e) => setCancel({ ...cancel, hours_before_call: Number(e.target.value) })} /></label>
-        <button className="ghost" onClick={async () => setCancelOut(await api(`/api/postings/${posting.id}/cancel`, cancel))}>Cancel Booking</button>
-      </div>
-      {cancelOut && <p className={cancelOut.fee ? "error" : "success"}>{cancelOut.fee ? `Fee: $${cancelOut.fee}. ` : ""}{cancelOut.note}</p>}
+      {mine && !inList && (<>
       <h3 style={{ marginTop: 18 }}>Remove This Crew Call</h3>
       <p className="hint">Takes down the call and its applicants.</p>
       <button className="ghost danger" onClick={async () => {

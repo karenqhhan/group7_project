@@ -3,7 +3,7 @@
 Roadmap features (Feature Identification deck), in build order:
   1 Student email verification     4 Required hours and rates      7 Project chat box
   2 Project verification          5 Personalized discovery feed   8 Skill endorsements and reviews
-  3 Crew profiles (interests/skills) 6 Crew-call screening         9 Last-minute cancellation fee
+  3 Crew profiles (interests/skills) 6 Crew-call screening
 Feature 5 is the v2 model itself (/api/predict in app.py). Verification is a demo stand-in
 (a code shown on screen instead of an email), and screening uses keyword rules, not an LLM.
 Tables are created on first use (features_schema.sql).
@@ -25,9 +25,6 @@ display_role = lambda text: text        # replaced by app.py with the clean-name
 display_project = lambda text: text
 role_tokens = lambda text: []           # replaced by app.py: typed role -> crew_directory pos_* tokens
 
-CANCEL_WINDOW_HOURS = 48     # cancelling within 48 h of call time triggers the fee
-CANCEL_FEE_SHARE = 0.25      # 25% of the posted pay for the shoot
-MIN_FLAT_FEE = 15            # unpaid / low-pay roles: flat fee in dollars
 
 
 def db():
@@ -91,10 +88,10 @@ def seed_sample_calls(cur):
         days = (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
         desc = f"Shooting {start[5:]} to {end[5:]} in {location}. {logline} {details}"
         cur.execute("""INSERT INTO postings (producer_email, role_text, project_text, hours_per_day, days, crew_size,
-                         pay_per_day, required_hours, description, screening_status, screening_flags, cancellation_fee,
+                         pay_per_day, required_hours, description, screening_status, screening_flags,
                          project_title, logline, director_name, production_role, start_date, end_date, location, details)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,0,%s,'clear','',%s,%s,%s,%s,'Producer',%s,%s,%s,%s)""",
-                    (email, role, course, hours, days, crew, pay, desc, cancellation_fee(pay, days),
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,0,%s,'clear','',%s,%s,%s,'Producer',%s,%s,%s,%s)""",
+                    (email, role, course, hours, days, crew, pay, desc,
                      production, logline, director, start, end, location, details))
 
 
@@ -365,7 +362,7 @@ def with_experiences(row):
     return row
 
 
-# ---------------- 4 + 6 + 9. Postings: hours/rates, screening, cancellation ----------------
+# ---------------- 4 + 6. Postings: hours/rates, screening ----------------
 SCREEN_RULES = [
     (lambda p: p["pay_per_day"] == 0 and p["hours_per_day"] > 12,
      "Unpaid and over 12 hours a day: hard to fill. Consider pay, meals or shorter days."),
@@ -386,11 +383,6 @@ def screen_posting(p):
     flags = [msg for rule, msg in SCREEN_RULES if rule(p)]
     return {"status": "needs_changes" if any("not allowed" in f for f in flags) else
             ("review" if flags else "clear"), "flags": flags}
-
-
-def cancellation_fee(pay_per_day, days):
-    total = pay_per_day * max(days, 1)
-    return round(max(total * CANCEL_FEE_SHARE, MIN_FLAT_FEE), 2)
 
 
 @bp.route("/api/postings", methods=["GET", "POST"])
@@ -419,13 +411,13 @@ def postings():
     screening = screen_posting(p)
     row = query("""INSERT INTO postings (producer_email, role_text, project_text, hours_per_day, days, crew_size,
                                          pay_per_day, required_hours, description, screening_status,
-                                         screening_flags, cancellation_fee, project_title, logline, director_name,
+                                         screening_flags, project_title, logline, director_name,
                                          production_role, other_contact, start_date, end_date, location, details,
                                          needs_license)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
                 (email, p["role_text"], p["project_text"], p["hours_per_day"], p["days"], p["crew_size"],
                  p["pay_per_day"], p["required_hours"], p["description"], screening["status"],
-                 "\n".join(screening["flags"]), cancellation_fee(p["pay_per_day"], p["days"]),
+                 "\n".join(screening["flags"]),
                  *extra.values()), one=True)
     for k in ("start_date", "end_date"):
         row[k] = row[k].isoformat() if row.get(k) else None
@@ -493,21 +485,6 @@ def book(pid):
     crew_id = (request.get_json(force=True) or {}).get("crew_id")
     query("INSERT INTO bookings (posting_id, crew_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (pid, crew_id))
     return jsonify(query("SELECT * FROM bookings WHERE posting_id = %s", (pid,)))
-
-
-@bp.route("/api/postings/<int:pid>/cancel", methods=["POST"])
-def cancel(pid):
-    body = request.get_json(force=True) or {}
-    hours_before = float(body.get("hours_before_call") or 0)
-    posting = query("SELECT * FROM postings WHERE id = %s", (pid,), one=True)
-    if not posting:
-        return jsonify({"error": "No such posting"}), 404
-    fee = posting["cancellation_fee"] if hours_before < CANCEL_WINDOW_HOURS else 0
-    query("UPDATE bookings SET status = 'cancelled', fee_charged = %s WHERE posting_id = %s AND crew_id = %s",
-          (fee, pid, body.get("crew_id")))
-    return jsonify({"fee": fee, "window_hours": CANCEL_WINDOW_HOURS,
-                    "note": "Fee goes to the production to cover a last-minute replacement." if fee else
-                            "Cancelled more than 48 hours ahead: no fee."})
 
 
 # ---------------- 7. Project chat ----------------
