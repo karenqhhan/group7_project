@@ -439,7 +439,7 @@ def interest(pid):
 
 
 def applicants(pid):
-    return jsonify(query("""SELECT i.email, i.note, i.status, i.requested, u.display_name, u.grad_year, u.phone, c.roles_wanted, c.past_experience,
+    return jsonify(query("""SELECT i.email, i.note, i.status, i.requested, i.created_at, u.display_name, u.grad_year, u.phone, c.roles_wanted, c.past_experience,
                                    c.portfolio_url, c.safety_status, c.bio, c.photo
                             FROM interests i JOIN app_users u ON u.email = i.email
                             LEFT JOIN crew_profiles c ON c.email = i.email

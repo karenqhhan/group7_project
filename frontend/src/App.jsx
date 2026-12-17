@@ -2112,6 +2112,7 @@ function PostingDetail({ posting, user, inList }) {
                 <button className="ghost" onClick={() => respond(false)}>Decline</button>
               </span>
             </div>)
+            : myApp && !myApp.requested ? null
             : myApp ? <span className={`badge ${myApp.status === "Booked" ? "ok" : ""}`}>{myApp.status === "Booked" ? "Booked" : myApp.status === "Declined" ? "Declined" : "Applied"}</span>
             : <button className="primary" onClick={() => setApplying(true)}>Apply</button>}
           <button className="ghost" onClick={() => startDM({ email: posting.producer_email, name: posting.director_name || posting.producer_email, posting })}>
@@ -2119,6 +2120,16 @@ function PostingDetail({ posting, user, inList }) {
         </div>
       )}
       {answer && <p className="success">{answer}</p>}
+      {!mine && myApp && !myApp.requested && (
+        <section className="my-app">
+          <div className="my-app-head"><h3>Your Application</h3>
+            <span className={`badge ${myApp.status === "Booked" ? "ok" : ""}`}>{myApp.status || "Applied"}</span></div>
+          {myApp.created_at && <p className="stat" style={{ margin: "0 0 10px" }}>Sent {dateShort(myApp.created_at)}</p>}
+          {myApp.note ? <blockquote className="my-app-note">{myApp.note}</blockquote> : <p className="stat">You didn't add a note.</p>}
+          <p className="stat" style={{ marginBottom: 0 }}>The production also sees your profile.{" "}
+            <button type="button" className="link" onClick={() => go("account")}>View your profile</button></p>
+        </section>
+      )}
       {applying && <ApplyModal posting={posting} user={user} onClose={() => setApplying(false)}
         onDone={(l) => { setInterested(l); setApplying(false); setJustApplied(true); }} />}
       {justApplied && (
