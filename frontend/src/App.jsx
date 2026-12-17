@@ -877,11 +877,11 @@ function PublicProfile({ email, own, onEdit }) {
           {roles.length ? <div className="chips">{roles.map((r) => <span key={r} className="chip on static">{r}</span>)}</div> : empty("Add", "roles")}
         </Section></div>}
         <div className="card"><Section title="Work Details" to="work">
-          <dl className="fact-rows">
-            <FactRow label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
-            <FactRow label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will work unpaid"} />
-            {prof.availability && <FactRow label="Availability Notes" value={prof.availability} />}
-          </dl>
+          <div className="facts">
+            <Fact label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
+            <Fact label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will work unpaid"} />
+            {prof.availability && <Fact label="Availability Notes" value={prof.availability} />}
+          </div>
         </Section></div>
         <div className="card">
           <section className="pp-section">
