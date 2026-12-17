@@ -647,6 +647,10 @@ function PublicProfile({ email, own, onEdit }) {
   const [prof, setProf] = useState(null);
   const [tab, setTab] = useState("about");
   const [bioOpen, setBioOpen] = useState(false);
+  const [recs, setRecs] = useState([]);
+  const [writing, setWriting] = useState(false);
+  const viewer = localStorage.getItem("email") || "";
+  useEffect(() => { api(`/api/recommendations?email=${encodeURIComponent(email)}`).then(setRecs); }, [email]);
   useEffect(() => {
     api(`/api/me?email=${encodeURIComponent(email)}`).then(setWho);
     api(`/api/profile?email=${encodeURIComponent(email)}`).then(setProf);
@@ -703,18 +707,43 @@ function PublicProfile({ email, own, onEdit }) {
         </div>
       </div>
 
-      {tab === "about" && (
-        <div className="card">
-          {bio && <Section title="About" to="basics">
+      {tab === "about" && (<>
+        {bio && <div className="card">   {/* About gets its own card, like LinkedIn */}
+          <Section title="About" to="basics">
             <p className={`pp-bio${longBio && !bioOpen ? " clamped" : ""}`}>{bio}</p>
             {longBio && <button type="button" className="link more-link" onClick={() => setBioOpen(!bioOpen)}>{bioOpen ? "less" : "more"}</button>}
-          </Section>}
+          </Section>
+        </div>}
+        <div className="card">
           <Section title="Set Experience" to="experience" add>
             {exps.length ? credits(exps.slice(0, 3)) : empty("Add set experience", "experience", "new")}
             {exps.length > 3 && <button type="button" className="link" onClick={() => setTab("experience")}>See all {exps.length} credits</button>}
           </Section>
         </div>
-      )}
+        <div className="card">
+          <section className="pp-section">
+            <div className="pp-section-head"><h3>Recommendations</h3>
+              {!own && viewer && viewer !== email && <button type="button" className="ghost" onClick={() => setWriting(true)}>
+                {recs.some((r) => r.author_email === viewer) ? "Edit Your Recommendation" : `Recommend ${name.split(" ")[0]}`}</button>}
+            </div>
+            {recs.length ? (
+              <ul className="rec-list">{recs.map((r) => (
+                <li key={r.author_email}>
+                  <img className="avatar" src={r.photo || PLACEHOLDER} alt="" width="44" height="44" />
+                  <div>
+                    <b>{r.display_name || r.author_email}</b>
+                    {r.headline && <div className="stat">{r.headline}</div>}
+                    {r.relationship && <div className="stat">{r.relationship}</div>}
+                    <p className="rec-text">{r.text}</p>
+                  </div>
+                </li>
+              ))}</ul>
+            ) : <p className="stat">No recommendations yet.</p>}
+          </section>
+        </div>
+        {writing && <RecommendModal about={email} name={name} viewer={viewer} existing={recs.find((r) => r.author_email === viewer)}
+          onClose={() => setWriting(false)} onSaved={(l) => { setRecs(l); setWriting(false); }} />}
+      </>)}
       {tab === "experience" && (
         <div className="card">
           <Section title="Set Experience" to="experience" add>{exps.length ? credits(exps) : empty("Add set experience", "experience", "new")}</Section>
@@ -752,6 +781,32 @@ function PublicProfile({ email, own, onEdit }) {
 }
 
 // Someone else's profile, opened from an applicant list or a conversation.
+function RecommendModal({ about, name, viewer, existing, onClose, onSaved }) {
+  const [relationship, setRelationship] = useState(existing ? existing.relationship || "" : "");
+  const [text, setText] = useState(existing ? existing.text : "");
+  const [err, setErr] = useState("");
+  const save = async () => {
+    try { onSaved(await api("/api/recommendations", { email: viewer, about, relationship, text })); }
+    catch (e) { setErr(e.message); }
+  };
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head"><h2>Recommend {name}</h2><button className="x-btn" aria-label="Close" onClick={onClose}>×</button></div>
+        <label className="f" style={{ marginTop: 16 }}>How You Worked Together
+          <input placeholder="e.g. I was the DP on Night Swim; they were our Gaffer" value={relationship} onChange={(e) => setRelationship(e.target.value)} /></label>
+        <label className="f" style={{ marginTop: 16 }}>Recommendation
+          <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} /></label>
+        {err && <p className="error">{err}</p>}
+        <div className="row" style={{ marginTop: 16 }}>
+          <button className="primary" onClick={save}>Post Recommendation</button>
+          <button className="ghost" onClick={onClose}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ProfileModal({ email, onClose }) {
   useEffect(() => {
     const esc = (e) => e.key === "Escape" && onClose();
