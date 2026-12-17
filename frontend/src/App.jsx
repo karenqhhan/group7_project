@@ -2124,9 +2124,10 @@ function ManagePosting({ posting: initial, user }) {
   async function remove() {
     try { await api(`/api/postings/${posting.id}/delete`, { email: user.email }); go("mine"); } catch (x) { setErr(x.message); }
   }
-  const applied = (apps || []).filter((a) => !a.requested);
-  const requests = (apps || []).filter((a) => a.requested);
-  const requestedSet = new Set(requests.map((a) => a.email));
+  const bookedList = (apps || []).filter((a) => a.status === "Booked");
+  const applied = (apps || []).filter((a) => !a.requested && a.status !== "Booked");
+  const requests = (apps || []).filter((a) => a.requested && a.status !== "Booked");
+  const requestedSet = new Set((apps || []).filter((a) => a.requested).map((a) => a.email));
   const booked = (apps || []).filter((a) => a.status === "Booked").length;
   return (
     <>
@@ -2142,9 +2143,46 @@ function ManagePosting({ posting: initial, user }) {
         {posting.details && <p style={{ marginTop: 12 }}>{posting.details}</p>}
       </div>
 
+      <div className="role-summary stage-key">
+        <span className={`badge st ${bookedList.length ? "st-booked" : ""}`}>Booked <b>{apps ? bookedList.length : "…"}</b></span>
+        <span className={`badge st ${requests.length ? "st-request" : ""}`}>Requests <b>{apps ? requests.length : "…"}</b></span>
+        <span className={`badge st ${applied.length ? "st-sent" : ""}`}>Applicants <b>{apps ? applied.length : "…"}</b></span>
+      </div>
+
+      {bookedList.length > 0 && (
+        <div className="card">
+          <div className="pp-section-head"><h3>Booked Crew</h3></div>
+          <ul className="person-list">{bookedList.map((i) => (
+            <li key={i.email}>
+              <button type="button" className="person" onClick={() => openPerson(go, i.email)}>
+                <Avatar src={i.photo} size={48} />
+                <span><b>{i.display_name}</b><span className="stat">{[i.grad_year && `Class of ${i.grad_year}`, i.roles_wanted].filter(Boolean).join(" · ")}</span></span>
+              </button>
+              <span className="badge ok">Booked</span>
+              <button className="ghost" onClick={() => startDM({ email: i.email, name: i.display_name, photo: i.photo })}>Message</button>
+            </li>
+          ))}</ul>
+        </div>
+      )}
+
+      {requests.length > 0 && (
+        <div className="card">
+          <div className="pp-section-head"><h3>Requests Sent</h3></div>
+          <p className="stat" style={{ marginTop: 0 }}>People you asked to join this crew call.</p>
+          <ul className="person-list">{requests.map((i) => (
+            <li key={i.email}>
+              <button type="button" className="person" onClick={() => openPerson(go, i.email)}>
+                <Avatar src={i.photo} size={48} />
+                <span><b>{i.display_name}</b><span className="stat">{[i.grad_year && `Class of ${i.grad_year}`, i.roles_wanted].filter(Boolean).join(" · ")}</span></span>
+              </button>
+              <span className={`badge ${i.status === "Booked" ? "ok" : ""}`}>{{ Requested: "Pending", Booked: "Accepted", Declined: "Declined" }[i.status] || i.status}</span>
+              <button className="ghost" onClick={() => startDM({ email: i.email, name: i.display_name, photo: i.photo })}>Message</button>
+            </li>
+          ))}</ul>
+        </div>
+      )}
       <div className="card">
         <div className="pp-section-head"><h3>Applicants</h3></div>
-        <div className="app-count"><b>{apps ? applied.length : "…"}</b> application{apps && applied.length === 1 ? "" : "s"}{booked > 0 && <span className="stat"> · {booked} booked</span>}</div>
         {apps && (applied.length ? (
           <ul className="person-list">{applied.map((i) => (
             <li key={i.email}>
@@ -2164,23 +2202,6 @@ function ManagePosting({ posting: initial, user }) {
           ))}</ul>
         ) : <p className="stat">No applications yet.</p>)}
       </div>
-
-      {requests.length > 0 && (
-        <div className="card">
-          <div className="pp-section-head"><h3>Requests Sent</h3></div>
-          <p className="stat" style={{ marginTop: 0 }}>People you asked to join this crew call.</p>
-          <ul className="person-list">{requests.map((i) => (
-            <li key={i.email}>
-              <button type="button" className="person" onClick={() => openPerson(go, i.email)}>
-                <Avatar src={i.photo} size={48} />
-                <span><b>{i.display_name}</b><span className="stat">{[i.grad_year && `Class of ${i.grad_year}`, i.roles_wanted].filter(Boolean).join(" · ")}</span></span>
-              </button>
-              <span className={`badge ${i.status === "Booked" ? "ok" : ""}`}>{{ Requested: "Pending", Booked: "Accepted", Declined: "Declined" }[i.status] || i.status}</span>
-              <button className="ghost" onClick={() => startDM({ email: i.email, name: i.display_name, photo: i.photo })}>Message</button>
-            </li>
-          ))}</ul>
-        </div>
-      )}
 
       <div className="card">
         <div className="pp-section-head"><h3>Suggested Crew</h3></div>
