@@ -533,3 +533,10 @@ button.primary.danger-fill { background: var(--bad); border-color: var(--bad); }
   transition: background .15s, color .15s; }
 .link-icon:hover .link-icon-circle { background: var(--blue); color: #fff; }
 .link-icon-label { font-size: 13px; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }
+
+/* Work Details tiles in blue */
+.fact { border-color: #d6e4f2; background: var(--sky-soft); }
+.fact.ok { border-color: #b9d3ec; background: var(--sky-soft); }
+.fact-label { color: var(--text-3); }
+.fact-value { color: var(--ink); }
+.fact.ok .tick { color: var(--blue); }

@@ -1093,14 +1093,14 @@ function PublicProfile({ email, own, onEdit }) {
           {roles.length ? <div className="chips">{roles.map((r) => <span key={r} className="chip on static">{r}</span>)}</div> : empty("Add", "roles")}
         </Section></div>}
         <div className="card"><Section title="Work Details" to="work">
-          <dl className="fact-rows">
-            <FactRow label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
-            <FactRow label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will work unpaid"} />
-            {prof.available_days && <FactRow label="General Availability" value={prof.available_days.split(";").join(", ")} />}
-            {prof.availability && <FactRow label="Availability Notes" value={prof.availability} />}
-            {prof.max_daily_hours && <FactRow label="Most Hours a Day" value={`${Number(prof.max_daily_hours)} hours`} />}
-            {prof.work_locations && <FactRow label="Where You Can Work" value={prof.work_locations.split(";").join(", ")} />}
-          </dl>
+          <div className="facts">
+            <Fact label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
+            <Fact label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will work unpaid"} />
+            {prof.available_days && <Fact label="General Availability" value={prof.available_days.split(";").join(", ")} />}
+            {prof.availability && <Fact label="Availability Notes" value={prof.availability} />}
+            {prof.max_daily_hours && <Fact label="Most Hours a Day" value={`${Number(prof.max_daily_hours)} hours`} />}
+            {prof.work_locations && <Fact label="Where You Can Work" value={prof.work_locations.split(";").join(", ")} />}
+          </div>
         </Section></div>
         <div className="card">
           <section className="pp-section">
