@@ -488,6 +488,19 @@ def my_applications():
     return jsonify(rows)
 
 
+@bp.route("/api/me/posting_stats")
+def my_posting_stats():
+    """Activity on each crew call you posted: applicants, role requests by status, and bookings."""
+    email = request.args.get("email", "").lower()
+    rows = query("""SELECT p.id,
+                           COUNT(i.email) FILTER (WHERE NOT i.requested) AS applicants,
+                           COUNT(i.email) FILTER (WHERE i.requested AND i.status = 'Requested') AS pending,
+                           COUNT(i.email) FILTER (WHERE i.status = 'Booked') AS booked
+                    FROM postings p LEFT JOIN interests i ON i.posting_id = p.id
+                    WHERE p.producer_email = %s GROUP BY p.id""", (email,))
+    return jsonify({str(r["id"]): {k: int(r[k]) for k in ("applicants", "pending", "booked")} for r in rows})
+
+
 @bp.route("/api/me/interests")
 def my_interests():
     """Posting ids this student said they're interested in (for My Postings)."""

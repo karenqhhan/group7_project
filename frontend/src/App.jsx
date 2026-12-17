@@ -60,13 +60,15 @@ function NavDrop({ id, label, open, setOpen, active, right, children }) {
 }
 function NavPostings({ user, go }) {
   const [list, setList] = useState(null);
+  const stats = usePostingStats(user.email);
   useEffect(() => { api("/api/postings").then((l) => setList(l.filter((p) => p.producer_email === user.email).sort((a, b) => b.id - a.id))); }, [user.email]);
   return (<>
     <div className="drop-head"><p className="drop-title">My Postings</p>
       <button className="link drop-all" onClick={() => go("mine")}>View All{list && list.length ? ` (${list.length})` : ""}</button></div>
     {!list ? <p className="stat">Loading…</p> : !list.length ? <p className="stat">You haven't posted any roles yet.</p> : (
       <ul className="drop-list">{list.slice(0, 2).map((p) => (
-        <li key={p.id}><button onClick={() => go(`posting/${p.id}`)}><b>{p.role_text}</b><span className="stat">{p.project_title || p.project_text}</span></button></li>
+        <li key={p.id}><button onClick={() => go(`posting/${p.id}`)}><b>{p.role_text}</b><span className="stat">{p.project_title || p.project_text}</span>
+          {stats[p.id] && <span className="stat activity">{activityLine(stats[p.id])}</span>}</button></li>
       ))}</ul>
     )}
   </>);
@@ -1730,7 +1732,16 @@ function usePostings() {
   return list;
 }
 
-function PostingList({ list: all, user, empty, statusOf, canDelete, compact }) {
+// "2 applicants · 1 request pending · 0 booked" for a role you posted
+const activityLine = (a) => a && [`${a.applicants} applicant${a.applicants === 1 ? "" : "s"}`,
+  a.pending ? `${a.pending} request${a.pending === 1 ? "" : "s"} pending` : null, `${a.booked} booked`].filter(Boolean).join(" · ");
+function usePostingStats(email) {
+  const [stats, setStats] = useState({});
+  useEffect(() => { if (email) api(`/api/me/posting_stats?email=${encodeURIComponent(email)}`).then(setStats).catch(() => {}); }, [email]);
+  return stats;
+}
+
+function PostingList({ list: all, user, empty, statusOf, canDelete, compact, activityOf }) {
   const go = useContext(Nav);
   const [gone, setGone] = useState([]);          // postings deleted from this list
   const [asking, setAsking] = useState(null);    // the posting the "Delete this posting?" pop-up is about
@@ -1750,7 +1761,8 @@ function PostingList({ list: all, user, empty, statusOf, canDelete, compact }) {
             <Fragment key={p.id}>
             <tr className={`dept-row ${DEPT_CLASS[roleDept(p.role_text)]}`}>
               <td><span className="rg-dept">{roleDept(p.role_text)}</span><br /><b>{p.role_text}</b>{p.producer_email.startsWith("sample.") && <> <span className="badge">Sample</span></>}
-                {!compact && p.project_title && <div className="stat">{p.project_title}</div>}</td>
+                {!compact && p.project_title && <div className="stat">{p.project_title}</div>}
+                {activityOf && activityOf(p) && <div className="stat activity">{activityLine(activityOf(p))}</div>}</td>
               {!compact && <td>{p.project_text}{p.location && <div className="stat">{p.location}</div>}</td>}
               {compact ? <td>{Number(p.hours_per_day)} h days</td>
                 : <td>{p.start_date ? dateRange(p.start_date, p.end_date) : `${p.days} day${p.days > 1 ? "s" : ""}`} · {Number(p.hours_per_day)} h</td>}
@@ -2004,6 +2016,7 @@ function Notifications({ user, onSeen }) {
 function MyPostings({ user }) {
   const go = useContext(Nav);
   const list = usePostings();
+  const stats = usePostingStats(user.email);
   // One group per production (same title, type and dates), newest production first.
   const groups = [];
   for (const p of (list || []).filter((x) => x.producer_email === user.email).sort((a, b) => b.id - a.id)) {
@@ -2025,7 +2038,7 @@ function MyPostings({ user }) {
               <span className="stat">{[g.type, g.dates, g.location].filter(Boolean).join(" · ")}</span>
               <span className="badge">{g.items.length} role{g.items.length === 1 ? "" : "s"}</span>
             </div>
-            <PostingList list={g.items} user={user} canDelete compact empty="All roles in this production were deleted." />
+            <PostingList list={g.items} user={user} canDelete compact activityOf={(p) => stats[p.id]} empty="All roles in this production were deleted." />
           </section>
         ))}
     </div>
@@ -2112,7 +2125,8 @@ function ManagePosting({ posting: initial, user }) {
     try { await api(`/api/postings/${posting.id}/delete`, { email: user.email }); go("mine"); } catch (x) { setErr(x.message); }
   }
   const applied = (apps || []).filter((a) => !a.requested);
-  const requestedSet = new Set((apps || []).filter((a) => a.requested).map((a) => a.email));
+  const requests = (apps || []).filter((a) => a.requested);
+  const requestedSet = new Set(requests.map((a) => a.email));
   const booked = (apps || []).filter((a) => a.status === "Booked").length;
   return (
     <>
@@ -2131,8 +2145,8 @@ function ManagePosting({ posting: initial, user }) {
       <div className="card">
         <div className="pp-section-head"><h3>Applicants</h3></div>
         <div className="app-count"><b>{apps ? applied.length : "…"}</b> application{apps && applied.length === 1 ? "" : "s"}{booked > 0 && <span className="stat"> · {booked} booked</span>}</div>
-        {apps && (apps.length ? (
-          <ul className="person-list">{apps.map((i) => (
+        {apps && (applied.length ? (
+          <ul className="person-list">{applied.map((i) => (
             <li key={i.email}>
               <button type="button" className="person" onClick={() => openPerson(go, i.email)}>
                 <Avatar src={i.photo} size={48} />
@@ -2150,6 +2164,23 @@ function ManagePosting({ posting: initial, user }) {
           ))}</ul>
         ) : <p className="stat">No applications yet.</p>)}
       </div>
+
+      {requests.length > 0 && (
+        <div className="card">
+          <div className="pp-section-head"><h3>Requests Sent</h3></div>
+          <p className="stat" style={{ marginTop: 0 }}>People you asked to join this crew call.</p>
+          <ul className="person-list">{requests.map((i) => (
+            <li key={i.email}>
+              <button type="button" className="person" onClick={() => openPerson(go, i.email)}>
+                <Avatar src={i.photo} size={48} />
+                <span><b>{i.display_name}</b><span className="stat">{[i.grad_year && `Class of ${i.grad_year}`, i.roles_wanted].filter(Boolean).join(" · ")}</span></span>
+              </button>
+              <span className={`badge ${i.status === "Booked" ? "ok" : ""}`}>{{ Requested: "Pending", Booked: "Accepted", Declined: "Declined" }[i.status] || i.status}</span>
+              <button className="ghost" onClick={() => startDM({ email: i.email, name: i.display_name, photo: i.photo })}>Message</button>
+            </li>
+          ))}</ul>
+        </div>
+      )}
 
       <div className="card">
         <div className="pp-section-head"><h3>Suggested Crew</h3></div>

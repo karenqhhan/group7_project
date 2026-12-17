@@ -982,3 +982,5 @@ table.top10 .who-name { display: flex; flex-direction: column; line-height: 1.25
 .person-list .who-tag { margin-left: 4px; }
 table.top10 .top-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; white-space: nowrap; }
 .modal.edit-posting { max-width: 720px; max-height: 90vh; overflow-y: auto; }
+.stat.activity { color: var(--blue); font-weight: 600; font-size: 13px; }
+.drop-list .activity { display: block; }
