@@ -431,12 +431,14 @@ function Landing({ go, pickRole, signedIn, signUp }) {
 
       <section className="band band-sky">
         <div className="band-inner">
-          <h2 className="section-title">Most-Wanted Roles in the Directory</h2>
+          <h2 className="section-title">The CrewCall Directory</h2>
           <div className="stats stats-dir stats-fun">
             <div><span className="stat-ico" aria-hidden="true"><HomeIcon name="crew" /></span><b>{st ? st.people : "—"}</b><span>crew in the directory</span></div>
             <div><span className="stat-ico" aria-hidden="true"><HomeIcon name="safety" /></span><b>{st ? st.safety_trained : "—"}</b><span>safety-trained (FMTV-UT 101)</span></div>
             <div><span className="stat-ico" aria-hidden="true"><HomeIcon name="reel" /></span><b>{st ? st.with_portfolio : "—"}</b><span>with a portfolio or reel</span></div>
           </div>
+          <h2 className="section-title roles-title">Roles With the Most Available Crew</h2>
+          <p className="section-sub">How many crew in the directory are interested in each role.</p>
           <div className="bento">
             {(st ? st.roles : []).map((r, i) => (
               <button key={r.role} className={`tile t${i % 4}`} onClick={() => pickRole(r.role)}>
