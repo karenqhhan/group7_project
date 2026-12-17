@@ -413,6 +413,16 @@ def postings():
               "start_date", "end_date", "location", "details")}
     extra["needs_license"] = bool(body.get("Needs_License"))
     screening = screen_posting(p)
+    # A second click (or a resend) of the same post within a minute returns the first copy instead of a duplicate
+    row = query("""SELECT * FROM postings WHERE producer_email = %s AND lower(role_text) = lower(%s)
+                   AND project_title IS NOT DISTINCT FROM %s AND start_date IS NOT DISTINCT FROM %s::date
+                   AND end_date IS NOT DISTINCT FROM %s::date AND created_at > now() - interval '60 seconds'
+                   ORDER BY id LIMIT 1""",
+                (email, p["role_text"], extra["project_title"], extra["start_date"], extra["end_date"]), one=True)
+    if row:
+        for k in ("start_date", "end_date"):
+            row[k] = row[k].isoformat() if row.get(k) else None
+        return jsonify(row)
     row = query("""INSERT INTO postings (producer_email, role_text, project_text, hours_per_day, days, crew_size,
                                          pay_per_day, required_hours, description, screening_status,
                                          screening_flags, project_title, logline, director_name,

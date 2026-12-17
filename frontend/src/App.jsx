@@ -1536,6 +1536,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
   const [error, setError] = useState("");
   const [choices, setChoices] = useState([]);
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);   // blocks a fast double click before the button greys out
 
   useEffect(() => { api("/api/options").then(setOptions); }, []);
   useEffect(() => {   // fill in from the production details once they're verified
@@ -1546,14 +1547,17 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
 
   async function submit(e) {
     e.preventDefault();
+    if (sending.current) return;
     setError(""); setChoices([]); setResults([]);
-    const roles = [...positions, ...other.split(/[,;]/).map((x) => x.trim()).filter(Boolean)];
+    const seen = new Set();   // the same role picked and also typed under Other only posts once
+    const roles = [...positions, ...other.split(/[,;]/).map((x) => x.trim()).filter(Boolean)]
+      .filter((r) => { const k = r.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
     if (!roles.length) { setError("Pick at least one crew position."); return; }
     if (form.end_date && form.start_date && form.end_date < form.start_date) { setError("End date is before the start date."); return; }
     if (!(form.Daily_Hours >= 1 && form.Daily_Hours <= 24)) { setError("Add the hours per day (1 to 24)."); return; }
     const Days = shootDays(form.start_date, form.end_date);
     const Description = `Shooting ${md(form.start_date)} to ${md(form.end_date)}${form.location.trim() ? ` in ${form.location.trim()}` : ""}. ${form.logline} ${form.details}`.trim();
-    setBusy(true);
+    setBusy(true); sending.current = true;
     try {
       const out = [];
       let projectLabel = form.Project_Text;
@@ -1575,7 +1579,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
       setError(e2.message);
       const d = e2.data || {};
       if (d.field === "Project_Text" && d.suggestions && d.suggestions.length <= 6) setChoices(d.suggestions);
-    } finally { setBusy(false); }
+    } finally { setBusy(false); sending.current = false; }
   }
 
   if (!user.email_verified || !user.has_crew_profile) {
