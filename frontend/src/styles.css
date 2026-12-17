@@ -986,3 +986,4 @@ table.top10 .top-actions { display: flex; flex-wrap: nowrap; justify-content: fl
 .drop-list .activity { display: block; }
 .role-summary { margin: 0 0 16px; }
 .role-tabs-bar { margin: 0 0 16px; padding-bottom: 0; }
+.sibling-roles { margin: 0 0 12px; }

@@ -1567,6 +1567,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
       }
       set("Project_Text", projectLabel);
       setResults(out); setRoleTab(0);
+      if (out.length) { REPLACING = true; SCROLL_SAVED = true; window.location.replace(`#/posting/${out[0].posting.id}`); return; }
       // Remember the results on this history entry, so Back from a profile comes back to the top 10
       sessionStorage.setItem(POST_RESULTS_KEY, JSON.stringify({ out, form: { ...form, Project_Text: projectLabel }, positions, other }));
       window.history.replaceState({ ...(window.history.state || {}), crewcallPostResults: true }, "");
@@ -2120,7 +2121,7 @@ function MyApplications({ user }) {
 
 // One crew call on its own page (linked from a conversation about it).
 // Your own posting on its own page: the post, its applicants, and the model's suggested crew, each in its own section.
-function ManagePosting({ posting: initial, user }) {
+function ManagePosting({ posting: initial, user, siblings = [] }) {
   const go = useContext(Nav);
   const [posting, setPosting] = useState(initial);
   const [editing, setEditing] = useState(false);
@@ -2157,6 +2158,14 @@ function ManagePosting({ posting: initial, user }) {
           <button type="button" className="pp-edit" aria-label="Edit this posting" title="Edit" onClick={() => setEditing(true)}><PencilIcon /></button>
           <button type="button" className="pp-edit trash-btn" aria-label="Delete this posting" title="Delete" onClick={() => setAsking(true)}><TrashIcon /></button>
         </div>
+        {siblings.length > 1 && (
+          <div className="role-tabs sibling-roles" role="tablist" aria-label="Roles in this production">
+            {siblings.map((r) => (
+              <button key={r.id} type="button" role="tab" aria-selected={r.id === posting.id} className={r.id === posting.id ? "active" : ""}
+                onClick={() => { if (r.id !== posting.id) { REPLACING = true; window.location.replace(`#/posting/${r.id}`); } }}>{r.role_text}</button>
+            ))}
+          </div>
+        )}
         <h2 className="pd-title">{posting.role_text}{(posting.filled || bookedList.length > 0) && <> <span className="badge ok">Filled</span></>}</h2>
         <p className="pd-sub">{[posting.project_title, posting.project_text].filter(Boolean).join(" · ")}</p>
         {posting.logline && <p className="pd-desc">{posting.logline}</p>}
@@ -2322,7 +2331,13 @@ function PostingPage({ id, user }) {
   const list = usePostings();
   const go = useContext(Nav);
   const posting = list && list.find((p) => p.id === id);
-  if (posting && user.email && posting.producer_email === user.email) return <ManagePosting posting={posting} user={user} />;
+  if (posting && user.email && posting.producer_email === user.email) {
+    // Other roles posted together for the same production (same title and dates), so you can switch between them
+    const siblings = list.filter((p) => p.producer_email === user.email && (p.project_title || "") === (posting.project_title || "")
+      && p.start_date === posting.start_date && p.end_date === posting.end_date
+      && Math.abs(new Date(p.created_at) - new Date(posting.created_at)) < 5000).sort((a, b) => a.id - b.id);
+    return <ManagePosting key={posting.id} posting={posting} user={user} siblings={siblings} />;
+  }
   return (
     <div className="card">
       {!list ? <p className="stat">Loading…</p>
