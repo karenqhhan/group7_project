@@ -50,6 +50,14 @@ ROLE_TO_POSITIONS = {
     "UPM": ["pos_upm_line_producer"],
 }
 
+# Survey/profile choices that aren't one position. "Open to anything" fits every post;
+# "Other creative" fits the creative departments (art, looks, photo/BTS, post, music).
+OPEN_TO_ANYTHING = "pos_open_to_anything"
+OTHER_CREATIVE = "pos_other_creative"
+CREATIVE_ROLES = {"Art_Dept", "Hair_Makeup", "BTS_Photo", "Post_Color", "Post_Audio_Music"}
+CREATIVE_POSITIONS = {"pos_art_assistant", "pos_art_director", "pos_production_designer", "pos_hair_makeup_wardrobe",
+                      "pos_photo_bts", "pos_vfx_colorist", "pos_editor", "pos_animation", "pos_music_composer"}
+
 # Tisch rule: on class shoots, these key roles require FMTV-UT 101 marked "Completed".
 SAFETY_REQUIRED_POSITIONS = {
     "pos_producer",
@@ -89,14 +97,23 @@ def _table(name):
     return name
 
 
-def positions_for(post):
-    """Directory tokens this posting accepts. PA is the production-assistant column."""
+def _named_positions(post):
     if post.get("Position"):
         return [post["Position"]]
     role = str(post.get("Role_Hired") or post.get("Role_Text") or "").strip()
     if role.lower() in {"pa", "production assistant"}:
         return ["pos_production_assistant"]
     return list(ROLE_TO_POSITIONS.get(role, []))
+
+
+def positions_for(post):
+    """Directory tokens this posting accepts: the role's own position(s), plus people who picked
+    "Open to anything" (every post) or "Other creative" (creative-department posts)."""
+    named = _named_positions(post)
+    if not named:
+        return []
+    creative = str(post.get("Role_Hired") or "") in CREATIVE_ROLES or any(p in CREATIVE_POSITIONS for p in named)
+    return named + [OPEN_TO_ANYTHING] + ([OTHER_CREATIVE] if creative else [])
 
 
 def is_class_shoot(post):
