@@ -920,10 +920,10 @@ tr.dept-row .rg-dept { margin-bottom: 4px; font-size: 11px; padding: 2px 8px; }
 /* Uploaded set photos: the whole photo sits on the right; its left edge already fades into the header color */
 /* Set photos: cover the right side of the header, with the same long fade as the Find a Role photo */
 .page-hero.page-hero-fit { position: relative; isolation: isolate; background: var(--sky-soft); }
-.page-hero.page-hero-fit::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 36%; z-index: -2;
+.page-hero.page-hero-fit::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: var(--hero-left, 36%); z-index: -2;
   background: var(--hero-photo) var(--hero-pos, center) / cover no-repeat; }
 .page-hero.page-hero-fit::after { content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(90deg, var(--sky-soft) 0%, var(--sky-soft) 42%, rgb(231 241 250 / 40%) 64%, rgb(231 241 250 / 0%) 82%); }
+  background: linear-gradient(90deg, var(--sky-soft) 0%, var(--sky-soft) calc(var(--hero-left, 36%) + 4%), rgb(231 241 250 / 40%) calc(var(--hero-left, 36%) + 20%), rgb(231 241 250 / 0%) calc(var(--hero-left, 36%) + 34%)); }
 .band-dir { background: #fff; border-top: none; }
 @media (max-width: 640px) { .page-hero.page-hero-fit, .band-dir { background: var(--sky-soft); } .band-dir { background: #fff; } }
 /* ---------- Home: closing quote, like end credits ---------- */

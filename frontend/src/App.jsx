@@ -1692,9 +1692,9 @@ function roleMatches(roleText, wanted) {
 }
 
 // Light page header shared by every signed-in page: title, one line, a campus photo fading in on the right.
-function PageHeader({ title, sub, photo, pos, icon, children }) {
+function PageHeader({ title, sub, photo, pos, left, icon, children }) {
   return (
-    <section className={`page-hero${photo.includes("/") ? " page-hero-fit" : ""}`} style={{ "--hero-photo": `url(${photo.includes("/") ? photo : `/banners/${photo}`})`, "--hero-pos": pos || "center" }}>
+    <section className={`page-hero${photo.includes("/") ? " page-hero-fit" : ""}`} style={{ "--hero-photo": `url(${photo.includes("/") ? photo : `/banners/${photo}`})`, "--hero-pos": pos || "center", ...(left ? { "--hero-left": left } : {}) }}>
       <div className="page-hero-text">
         <h1>{title}</h1>
         {sub && <p>{sub}</p>}
@@ -1934,7 +1934,7 @@ function MyApplications({ user }) {
   const mine = list && apps ? apps.map((a) => list.find((p) => p.id === a.posting_id)).filter(Boolean) : null;
   return (
     <div className="page">
-      <PageHeader title="My Applications" icon="apps" photo="/photos/operator.jpg" pos="75% 30%" sub="Every role you applied to, and where each one stands." />
+      <PageHeader title="My Applications" icon="apps" photo="/photos/operator.jpg" pos="85% 52%" left="58%" sub="Every role you applied to, and where each one stands." />
       {mine && mine.length > 0 && (
         <div className="stage-key">{["Sent", "Viewed", "Role Request", "Booked"].map((k) => (
           <span key={k} className={`badge st ${STAGE_CLASS[k]}`}>{k} <b>{(apps || []).filter((a) => appStage(a).label === k).length}</b></span>))}</div>
@@ -2102,7 +2102,7 @@ function Messages({ user, target, onRead }) {
   return (
     <>
     {target && <p className="back-row"><button className="ghost" onClick={() => window.history.back()}>← Back</button></p>}
-    <PageHeader title="Messaging" icon="messages" photo="7.jpg" sub="Talk with productions and crew about a role." />
+    <PageHeader title="Messaging" icon="messages" photo="/photos/neon.jpg" left="52%" pos="center 52%" sub="Talk with productions and crew about a role." />
     <div className="card dm">
       <aside className="dm-list">
         {convos && !list.length && <EmptyState icon="messages" title="No messages yet" text="Message a production from any role, or a person from their profile." />}
