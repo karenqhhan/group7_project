@@ -363,6 +363,18 @@ features.display_role = lambda text: display_role(text)
 features.display_project = lambda text: display_project(text)
 
 
+def role_tokens(text):
+    """Typed role -> the crew_directory position tokens a post for that role filters on."""
+    role_hired, position = resolve_role(text)
+    if not role_hired:
+        return []
+    from algorithm import positions_for  # noqa: E402
+    return positions_for({"Role_Hired": role_hired, "Position": position})
+
+
+features.role_tokens = role_tokens
+
+
 def display_role(text):
     t = (text or "").strip()
     nice = {s.lower(): s for s in ROLE_SUGGESTIONS + list(ROLE_DISPLAY_EXTRA)}

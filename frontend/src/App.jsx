@@ -233,7 +233,8 @@ const POSITIONS = ["Production Assistant", "2nd Camera Assistant", "1st Camera A
   "Art Director", "Animation", "VFX / Colorist", "Sustainability Coordinator", "Sound", "Hair / Makeup / Wardrobe",
   "Photo / BTS", "Music Composer", "Other creative", "Open to anything"];
 const EMPTY_PROFILE = { photo: "", roles_wanted: "", bio: "", experiences: [], skills: "", has_license: false, safety_status: "",
-  portfolio_url: "", contact_link: "", min_rate: 0, availability: "" };
+  portfolio_url: "", contact_link: "", min_rate: 0, availability: "", max_daily_hours: "", available_days: "", work_locations: "" };
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function Profile({ user, onUser, go, want }) {
   const [editing, setEditing] = useState(false);
@@ -358,9 +359,26 @@ function ProfileStep({ user, onUser }) {
       <h3 className="section">Skills & Links</h3>
       <div className="grid2">
         <label className="f">Other Skills & Gear<input placeholder="e.g. Aputure lights, focus pulling, Premiere" value={p.skills} onChange={(e) => set("skills", e.target.value)} /></label>
-        <label className="f">Availability and Hours<input placeholder="e.g. weekends in March, up to 12 h days" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
+        <label className="f">Availability Notes (Optional)<input placeholder="e.g. free most of March" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
         <label className="f">Portfolio / Reel Link (Optional)<input value={p.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} /></label>
         <label className="f">Website or Social (Optional)<input placeholder="e.g. instagram.com/yourhandle" value={p.contact_link} onChange={(e) => set("contact_link", e.target.value)} /></label>
+      </div>
+      <h3 className="section">When and Where You Can Work</h3>
+      <div className="grid2">
+        <label className="f">Most Hours a Day
+          <input type="number" min="1" max="24" placeholder="e.g. 12" value={p.max_daily_hours ?? ""} onChange={(e) => set("max_daily_hours", e.target.value)} /></label>
+        <label className="f">Where You Can Work
+          <input placeholder="e.g. Manhattan, Brooklyn, or Anywhere" value={p.work_locations || ""} onChange={(e) => set("work_locations", e.target.value)} /></label>
+      </div>
+      <div className="f" style={{ marginTop: 16 }}>Days You Can Work
+        <div className="chips" style={{ marginTop: 6 }}>
+          {WEEKDAYS.map((d) => {
+            const days = (p.available_days || "").split(";").filter(Boolean);
+            const on = days.includes(d);
+            return <button type="button" key={d} className={`chip ${on ? "on" : ""}`}
+              onClick={() => set("available_days", WEEKDAYS.filter((x) => (x === d ? !on : days.includes(x))).join(";"))}>{d}</button>;
+          })}
+        </div>
       </div>
       <label className="row check"><input type="checkbox" checked={p.has_license} onChange={(e) => set("has_license", e.target.checked)} /> I have a driver's license and can drive a production van</label>
       <p><button className="primary" onClick={() => run(async () => {
@@ -525,6 +543,9 @@ function ProfileSummary({ user, onEdit, go }) {
             <Fact label="Graduation Year" value={user.grad_year ? `Class of ${user.grad_year}` : "Not given"} />
             <Fact label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will Work Unpaid"} />
             {prof.availability && <Fact label="Availability" value={prof.availability} />}
+            {prof.max_daily_hours && <Fact label="Most Hours a Day" value={`${Number(prof.max_daily_hours)} h`} />}
+            {prof.available_days && <Fact label="Days" value={prof.available_days.split(";").join(", ")} />}
+            {prof.work_locations && <Fact label="Where" value={prof.work_locations.split(";").slice(0, 3).join(", ") + (prof.work_locations.split(";").length > 3 ? " and more" : "")} />}
             {prof.portfolio_url && <Fact label="Portfolio" value={<a href={prof.portfolio_url} target="_blank" rel="noreferrer">Open Link</a>} />}
           </div>
           {prof.skills && (<>
