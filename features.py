@@ -327,8 +327,8 @@ def profile():
         return jsonify({"error": "Photo must be an image under about 300 KB."}), 400
     query("""INSERT INTO crew_profiles (email, display_name, roles_wanted, skills, has_license, portfolio_url,
                                         min_rate, availability, safety_completed, past_experience,
-                                        bio, safety_status, contact_link, photo, experiences, headline, banner)
-             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                        bio, safety_status, contact_link, photo, experiences, headline, banner, gear)
+             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
              ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name,
                roles_wanted = EXCLUDED.roles_wanted, skills = EXCLUDED.skills,
                has_license = EXCLUDED.has_license, portfolio_url = EXCLUDED.portfolio_url,
@@ -336,7 +336,7 @@ def profile():
                safety_completed = EXCLUDED.safety_completed, past_experience = EXCLUDED.past_experience,
                bio = EXCLUDED.bio, safety_status = EXCLUDED.safety_status, contact_link = EXCLUDED.contact_link,
                photo = EXCLUDED.photo, experiences = EXCLUDED.experiences, headline = EXCLUDED.headline,
-               banner = COALESCE(EXCLUDED.banner, crew_profiles.banner)""",
+               banner = COALESCE(EXCLUDED.banner, crew_profiles.banner), gear = EXCLUDED.gear""",
           (email, body.get("display_name") or public_user(email).get("display_name") or "",
            body.get("roles_wanted", ""), body.get("skills", ""),
            bool(body.get("has_license")), body.get("portfolio_url", ""),
@@ -344,7 +344,7 @@ def profile():
            body.get("safety_status") == "Completed", summary,
            body.get("bio", ""), body.get("safety_status", "Not completed"), body.get("contact_link", ""),
            photo, json.dumps(exps), str(body.get("headline") or "").strip()[:220],
-           body.get("banner") if body.get("banner") in BANNERS else None))
+           body.get("banner") if body.get("banner") in BANNERS else None, body.get("gear", "")))
     try:
         max_hours = float(body.get("max_daily_hours")) if str(body.get("max_daily_hours") or "").strip() else None
     except (TypeError, ValueError):
@@ -656,6 +656,53 @@ def recommendations():
                     WHERE r.about_email = %s ORDER BY r.created_at DESC""", (about_email,))
     for r in rows:
         r["created_at"] = r["created_at"].isoformat()
+    return jsonify(rows)
+
+
+@bp.route("/api/endorsements", methods=["GET", "POST"])
+def endorsements():
+    """Skill endorsements: GET ?email= lists them; POST {email, about, skill} toggles yours on that skill."""
+    if request.method == "POST":
+        body = request.get_json(force=True) or {}
+        me, about, skill = body.get("email", "").lower(), body.get("about", "").lower(), str(body.get("skill") or "").strip()[:80]
+        if not public_user(me).get("email_verified"):
+            return jsonify({"error": "Sign up with your NYU email first."}), 400
+        if me == about:
+            return jsonify({"error": "You can't endorse yourself."}), 400
+        prof = query("SELECT skills FROM crew_profiles WHERE email = %s", (about,), one=True) or {}
+        if skill.lower() not in [k.strip().lower() for k in (prof.get("skills") or "").split(",")]:
+            return jsonify({"error": "That skill isn't on their profile."}), 400
+        if query("SELECT 1 FROM skill_endorsements WHERE about_email = %s AND lower(skill) = lower(%s) AND endorser_email = %s",
+                 (about, skill, me), one=True):
+            query("DELETE FROM skill_endorsements WHERE about_email = %s AND lower(skill) = lower(%s) AND endorser_email = %s",
+                  (about, skill, me))
+        else:
+            query("INSERT INTO skill_endorsements (about_email, skill, endorser_email) VALUES (%s, %s, %s)", (about, skill, me))
+        about_email = about
+    else:
+        about_email = request.args.get("email", "").lower()
+    rows = query("""SELECT lower(e.skill) AS skill, e.endorser_email, u.display_name FROM skill_endorsements e
+                    JOIN app_users u ON u.email = e.endorser_email WHERE e.about_email = %s ORDER BY e.created_at""", (about_email,))
+    out = {}
+    for r in rows:
+        out.setdefault(r["skill"], []).append({"email": r["endorser_email"], "name": r["display_name"] or r["endorser_email"]})
+    return jsonify(out)
+
+
+@bp.route("/api/crewcall-history")
+def crewcall_history():
+    """Productions someone was booked on, or posted, through CrewCall."""
+    email = request.args.get("email", "").lower()
+    rows = query("""SELECT p.id, COALESCE(NULLIF(p.project_title, ''), p.project_text) AS project, p.role_text AS role,
+                           p.start_date, 'Booked' AS how
+                    FROM interests i JOIN postings p ON p.id = i.posting_id
+                    WHERE i.email = %s AND i.status = 'Booked'
+                    UNION ALL
+                    SELECT p.id, COALESCE(NULLIF(p.project_title, ''), p.project_text), p.role_text, p.start_date, 'Posted'
+                    FROM postings p WHERE p.producer_email = %s
+                    ORDER BY start_date DESC NULLS LAST, id DESC""", (email, email))
+    for r in rows:
+        r["start_date"] = r["start_date"].isoformat() if r["start_date"] else None
     return jsonify(rows)
 
 
