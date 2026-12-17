@@ -68,7 +68,6 @@ function NavPostings({ user, go }) {
         <li key={p.id}><button onClick={() => go(`posting/${p.id}`)}><b>{p.role_text}</b><span className="stat">{p.project_title || p.project_text}</span></button></li>
       ))}</ul>
     )}
-    <button className="primary drop-cta" onClick={() => go("post")}>Post a Role</button>
     <button className="link drop-all" onClick={() => go("mine")}>View All Postings</button>
   </>);
 }
@@ -87,7 +86,6 @@ function NavApplications({ user, go }) {
           <span className={`pill ${a.status === "Booked" ? "ok" : ""}`}>{a.status}</span></button></li>
       ))}</ul>
     )}
-    <button className="primary drop-cta" onClick={() => go("discover")}>Find Roles</button>
     <button className="link drop-all" onClick={() => go("apps")}>View All Applications</button>
   </>);
 }
@@ -269,7 +267,6 @@ export default function App() {
           {unread + notifNew > 0 && <span className="badge-num">{unread + notifNew > 9 ? "9+" : unread + notifNew}</span>}
         </button>
         <nav className={`topnav${burger ? " open" : ""}`} onClick={(e) => e.stopPropagation()}>
-          <button className={tab === "discover" ? "active" : ""} onClick={() => navGo("discover")}>Discover</button>
           {user.email ? (<>
             <NavDrop id="postings" label="Postings" open={menu} setOpen={setMenu} active={tab === "mine" || tab === "post"}>
               <NavPostings user={user} go={(t) => { navGo(t); }} />
@@ -281,7 +278,10 @@ export default function App() {
               Messaging{unread > 0 && <span className="count">{unread}</span>}</button>
             <button className={tab === "notifications" ? "active" : ""} onClick={() => navGo("notifications")}>
               Notifications{notifNew > 0 && <span className="count">{notifNew}</span>}</button>
-            <button className="primary nav-post" onClick={() => navGo("post")}>Post a Role</button>
+            <span className="nav-ctas">
+              <button className={`outline nav-find${tab === "discover" ? " on" : ""}`} onClick={() => navGo("discover")}>Find a Role</button>
+              <button className="primary nav-post" onClick={() => navGo("post")}>Post a Role</button>
+            </span>
             <NavDrop id="me" label={<><Avatar src={user.photo} size={26} /><span className="me-name">Me</span></>} open={menu} setOpen={setMenu} active={tab === "account"} right>
               <div className="drop-links">
                 <button onClick={() => { navGo("account"); }}>My Profile</button>
@@ -289,8 +289,11 @@ export default function App() {
               </div>
             </NavDrop>
           </>) : (<>
-            <button className={tab === "post" ? "active" : ""} onClick={() => navGo("post")}>Post a Role</button>
-            <button className="primary signup-btn" onClick={() => navGo("account")}>Sign Up or Log In</button>
+            <button className={tab === "account" ? "active" : ""} onClick={() => navGo("account")}>Sign Up or Log In</button>
+            <span className="nav-ctas">
+              <button className={`outline nav-find${tab === "discover" ? " on" : ""}`} onClick={() => navGo("discover")}>Find a Role</button>
+              <button className="primary nav-post" onClick={() => navGo("post")}>Post a Role</button>
+            </span>
           </>)}
         </nav>
       </header>

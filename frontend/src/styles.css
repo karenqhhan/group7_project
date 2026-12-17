@@ -386,8 +386,10 @@ nav.topnav > button:not(.primary):hover, .navdrop > button:hover { color: var(--
 nav.topnav > button.active, .navdrop > button.active, .navdrop.open > button { color: var(--ink); background: var(--sky-soft); }
 nav.topnav .count { margin-left: 2px; background: var(--bad); }
 nav.topnav .caret { font-size: 10px; }
-nav.topnav .nav-post { margin-left: var(--s2); padding: 9px 18px; font-size: 15px; }
-nav.topnav .signup-btn { margin-left: var(--s2); }
+.nav-ctas { display: inline-flex; gap: var(--s2); margin: 0 var(--s2); }
+nav.topnav .nav-post, nav.topnav .nav-find { padding: 9px 18px; font-size: 15px; font-weight: 700; border-radius: var(--pill); white-space: nowrap; cursor: pointer; }
+nav.topnav .nav-find { background: var(--bg); color: var(--ink); border: 2px solid var(--ink); padding: 7px 16px; font: inherit; font-size: 15px; font-weight: 700; }
+nav.topnav .nav-find:hover, nav.topnav .nav-find.on { background: var(--sky-soft); }
 .navdrop { position: relative; }
 .navdrop .avatar { width: 26px; height: 26px; }
 .drop { position: absolute; top: calc(100% + 8px); left: 0; width: 300px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r2);
@@ -422,7 +424,7 @@ nav.topnav .signup-btn { margin-left: var(--s2); }
     max-height: calc(100vh - 64px); overflow-y: auto; }
   nav.topnav.open { display: flex; }
   nav.topnav > button:not(.primary), .navdrop > button { width: 100%; justify-content: flex-start; border-radius: var(--r); padding: 12px; }
-  nav.topnav .nav-post, nav.topnav .signup-btn { margin: 8px 0 0; }
+  .nav-ctas { margin: 8px 0 4px; display: grid; grid-template-columns: 1fr 1fr; }
   nav.topnav .me-name { display: inline; }
   .drop, .drop.right { position: static; width: auto; box-shadow: none; border: 0; padding: 4px 12px 8px; }
   .navdrop .caret { margin-left: auto; }
