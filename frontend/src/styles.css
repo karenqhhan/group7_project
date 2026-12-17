@@ -754,3 +754,25 @@ button.cta.cta-light:hover { background: var(--sky-soft); }
 }
 .hero-split h1 { font-size: 54px; }
 @media (max-width: 600px) { .hero-split h1 { font-size: 38px; } }
+
+/* ---------- Home: studio photo hero, neon CTA band ---------- */
+.hero.hero-photo { position: relative; color: #fff;
+  background: linear-gradient(90deg, rgb(20 30 52 / 92%) 0%, rgb(20 30 52 / 78%) 38%, rgb(20 30 52 / 25%) 70%, rgb(20 30 52 / 5%) 100%),
+              #1b2640 url(/home-hero.jpg) center 45% / cover no-repeat; }
+.hero-photo-inner { min-height: 520px; display: flex; align-items: center; padding-top: 72px; padding-bottom: 72px; }
+.hero-photo .hero-copy { max-width: 600px; }
+.hero-photo h1 { color: #fff; font-size: 60px; text-shadow: 0 2px 18px rgb(0 0 0 / 25%); }
+.hero-photo .lede { color: rgb(255 255 255 / 88%); }
+.hero-photo button.cta { background: #fff; color: var(--ink); }
+.hero-photo button.cta:hover { background: var(--sky-soft); }
+.hero-photo button.cta-quiet { background: transparent; color: #fff; border-color: rgb(255 255 255 / 60%); }
+.hero-photo button.cta-quiet:hover { border-color: #fff; }
+.hero-photo .hero-note, .hero-photo .hero-note .link { color: rgb(255 255 255 / 85%); }
+.band-neon { background: linear-gradient(90deg, rgb(20 30 52 / 92%) 0%, rgb(20 30 52 / 70%) 45%, rgb(20 30 52 / 30%) 100%),
+  #1b2640 url(/home-neon.jpg) center 40% / cover no-repeat; }
+.band-neon .cta-band { padding-top: 80px; padding-bottom: 80px; }
+@media (max-width: 900px) {
+  .hero.hero-photo { background: linear-gradient(180deg, rgb(20 30 52 / 70%) 0%, rgb(20 30 52 / 90%) 100%), #1b2640 url(/home-hero.jpg) 30% center / cover no-repeat; }
+  .hero-photo-inner { min-height: 440px; }
+  .hero-photo h1 { font-size: 40px; }
+}

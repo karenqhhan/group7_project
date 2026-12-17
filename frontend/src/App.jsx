@@ -393,8 +393,8 @@ function Landing({ go, pickRole, signedIn, signUp }) {
   useEffect(() => { api("/api/stats").then(setSt).catch(() => setSt(null)); }, []);
   return (
     <div className="landing">
-      <section className="hero">
-        <div className="hero-inner hero-split">
+      <section className="hero hero-photo" aria-label="Students filming on an NYU studio set">
+        <div className="hero-inner hero-photo-inner">
           <div className="hero-copy">
           <h1>Find Your Crew.<br />Find Your Call.</h1>
           <p className="lede">CrewCall helps NYU film students find crew for their shoots and land roles on set, built by students, for students.</p>
@@ -414,7 +414,6 @@ function Landing({ go, pickRole, signedIn, signUp }) {
             </>
           )}
           </div>
-          <div className="hero-art" role="img" aria-label="Illustration of a film crew at work" />
         </div>
       </section>
       {!signedIn && <SignupNudge onSignUp={signUp} />}
@@ -449,7 +448,7 @@ function Landing({ go, pickRole, signedIn, signUp }) {
         </div>
       </section>
 
-      <section className="band band-navy">
+      <section className="band band-navy band-neon">
         <div className="band-inner cta-band">
           <div>
             <h2>Your next shoot starts here.</h2>
