@@ -1340,21 +1340,6 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
         )}
       </form>
 
-      {results.length > 0 && (
-        <div className="card">
-          <h3>Crew-Call Check{" "}
-            <span className={`badge ${results[0].posting.screening_status === "clear" ? "ok" : results[0].posting.screening_status === "review" ? "warn" : "bad"}`}>
-              {results[0].posting.screening_status === "clear" ? "Looks good" : results[0].posting.screening_status === "review" ? "Suggestions" : "Needs changes"}
-            </span>
-          </h3>
-          {results[0].posting.screening_flags && <ul className="flags">{results[0].posting.screening_flags.split("\n").map((f) => <li key={f}>{f}</li>)}</ul>}
-          <p className="stat" style={{ marginTop: 10 }}>
-            {results[0].posting.days} day(s) × {form.Daily_Hours} h · {Number(form.Pay_Per_Day) ? `$${form.Pay_Per_Day}/day` : "Unpaid"}
-            {" · "}Last-minute cancellation fee (under 48 h): <b>${results[0].posting.cancellation_fee}</b>
-            {" · "}Posted {results.length} position{results.length > 1 ? "s" : ""}
-          </p>
-        </div>
-      )}
       {results.length > 1 && (
         <div className="role-tabs" role="tablist">
           {results.map((x, i) => (
