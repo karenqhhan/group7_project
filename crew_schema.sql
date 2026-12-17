@@ -16,5 +16,7 @@ CREATE TABLE crew_directory (
     -- Filled in from profiles over time. NULL = not answered yet (the filter keeps them).
     has_license          BOOLEAN,                   -- driver's license, for Driver posts
     max_daily_hours      NUMERIC(4, 1),             -- most hours a day they will work
-    available_days       TEXT                       -- ';'-separated weekdays, e.g. Fri;Sat;Sun
+    available_days       TEXT,                      -- ';'-separated weekdays, e.g. Fri;Sat;Sun
+    min_day_rate         NUMERIC(8, 2),             -- lowest pay per day they accept (0 = will work unpaid)
+    work_locations       TEXT                       -- ';'-separated places they can work, e.g. NYC;Brooklyn or Anywhere
 );

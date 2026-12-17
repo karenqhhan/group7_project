@@ -565,7 +565,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
     project_title: "", logline: "", director_name: "", production_role: user.production_role || "Producer",
     Project_Text: user.course || "", other_contact: user.phone || "",
     start_date: "", end_date: "", location: "", details: "",
-    Daily_Hours: 10, Crew_Size: 10, Pay_Per_Day: 0, Required_Hours: 0,
+    Daily_Hours: 10, Crew_Size: 10, Pay_Per_Day: 0, Required_Hours: 0, Needs_License: false,
   });
   const [positions, setPositions] = useState(presetRole ? [presetRole] : []);
   const [other, setOther] = useState("");
@@ -651,6 +651,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
           <label className="f">Pay Per Day ($, 0 = Unpaid)<input type="number" min="0" value={form.Pay_Per_Day} onChange={(e) => set("Pay_Per_Day", Number(e.target.value))} /></label>
           <label className="f">Required PA / Set Hours (Optional)<input type="number" min="0" value={form.Required_Hours} onChange={(e) => set("Required_Hours", Number(e.target.value))} /></label>
         </div>
+        <label className="row check"><input type="checkbox" checked={form.Needs_License} onChange={(e) => set("Needs_License", e.target.checked)} /> This role needs a driver's license</label>
         {form.start_date && form.end_date && <p className="stat">{shootDays(form.start_date, form.end_date)} shoot day(s)</p>}
 
         <h3 className="section">Crew Positions</h3>
@@ -1068,6 +1069,7 @@ function PostingDetail({ posting, user }) {
           <p className="stat">
             Directed by {posting.director_name} · {posting.project_text} · {dateRange(posting.start_date, posting.end_date)} · {posting.location}
             {" · "}{Number(posting.pay_per_day) ? `$${Number(posting.pay_per_day)}/day` : "Unpaid"} · {Number(posting.hours_per_day)} h days
+            {posting.needs_license && " · Driver's license required"}
           </p>
           {posting.details && <p>{posting.details}</p>}
           <p className="stat">Contact: {posting.producer_email} ({posting.production_role}){posting.other_contact && ` · ${posting.other_contact}`}</p>

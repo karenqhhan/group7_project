@@ -36,6 +36,8 @@ def rows_from_csv(path):
                 int(r["portfolio_seen"]), int(r["prior_set_experience"]), positions,
                 _optional(r, "has_license", _bool), _optional(r, "max_daily_hours", float),
                 _optional(r, "available_days", str),
+                _optional(r, "min_day_rate", float),
+                _optional(r, "work_locations", str),
             )
 
 
@@ -54,8 +56,8 @@ def main():
         cur.executemany(
             "INSERT INTO crew_directory (crew_id, first_name, last_name, email, grad_year, year_in_school,"
             " safety_status, portfolio_seen, prior_set_experience, positions,"
-            " has_license, max_daily_hours, available_days)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            " has_license, max_daily_hours, available_days, min_day_rate, work_locations)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             rows,
         )
         conn.commit()

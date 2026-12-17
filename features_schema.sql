@@ -112,3 +112,6 @@ CREATE INDEX IF NOT EXISTS dms_people ON dms (sender, recipient);
 
 -- Applications: Applied until the poster books them.
 ALTER TABLE interests ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'Applied';
+
+-- Producer can require a driver's license on any post (Driver posts always require one).
+ALTER TABLE postings ADD COLUMN IF NOT EXISTS needs_license BOOLEAN NOT NULL DEFAULT FALSE;

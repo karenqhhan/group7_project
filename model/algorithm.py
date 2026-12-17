@@ -2,19 +2,22 @@
 
 Stage 1 keeps only students who can do the job and writes them into a second Postgres
 table, eligible_candidates. The feasibility rules:
-  1. they listed the posted position
+  1. they listed the posted position as a role they want
   2. FMTV-UT 101 completed, for key roles on class shoots (Tisch rule)
-  3. not graduated before the shoot starts (graduation = May 31 of grad_year)
-  4. Driver posts: no recorded "no" on driver's license
-  5. the posted hours per day are within their max_daily_hours
-  6. every weekday of the shoot is in their available_days
-Rules 4-6 use profile fields that are blank until people fill them in; blank keeps them in.
-Stage 2 reads that table and keeps the top 10 by
+  3. still a student on the last shoot day (graduation = May 31 of grad_year)
+  4. not already booked on another shoot with overlapping dates
+  5. has a driver's license, on Driver posts or posts marked as needing one
+  6. the posted hours per day are within their max_daily_hours
+  7. every weekday of the shoot is in their available_days
+  8. the posted pay per day meets their min_day_rate (0 = will work unpaid)
+  9. they can work in the post's location (work_locations)
+Rules 5-9 use profile fields that are blank until people fill them in; blank keeps them in.
+Stage 2 scores every remaining person and keeps the top 10 by
 
     predicted_score = round(7.5095 + 1.5415 * portfolio_seen + 0.8298 * prior_set_experience, 2)
 
-Ties are broken by set experience, then the older student (earlier grad_year), then a
-shuffle seeded by the post, so each post's list is stable but ties vary across posts.
+Equal scores are ordered older student first (earlier grad_year), then by a shuffle
+seeded by the post, so each post's list is stable but ties vary across posts.
 
 No pandas and no scikit-learn. Pass conn=None to filter an in-memory directory instead.
 """
@@ -167,6 +170,39 @@ def _daily_hours(post):
         return None
 
 
+def _number(post, key):
+    try:
+        value = float(post.get(key))
+    except (TypeError, ValueError):
+        return None
+    return value
+
+
+def _post_location(post):
+    return str(post.get("location") or "").strip().lower()
+
+
+def _works_in(work_locations, post_location):
+    """work_locations is ';'-separated places, e.g. "NYC;Brooklyn;Anywhere"."""
+    places = [p.strip().lower() for p in str(work_locations).split(";") if p.strip()]
+    return any(p == "anywhere" or p in post_location for p in places)
+
+
+def _overlaps(ranges, start, end):
+    """ranges: (start, end) dates of shoots the person is already booked on."""
+    for b_start, b_end in ranges or []:
+        b_start = date.fromisoformat(str(b_start)[:10])
+        b_end = date.fromisoformat(str(b_end or b_start)[:10])
+        if b_start <= end and start <= b_end:
+            return True
+    return False
+
+
+def license_required(post):
+    """Driver posts always need a license; any other post can ask for one (Needs_License)."""
+    return _is_driver(post) or _flag(post.get("Needs_License"))
+
+
 def _is_driver(post):
     return str(post.get("Role_Hired") or post.get("Role_Text") or "").strip().lower() == "driver"
 
@@ -218,23 +254,35 @@ def _opted_in(row, positions):
     return False
 
 
+def _blank(value):
+    return value is None or value == ""
+
+
 def _keeps_row(row, post, positions):
-    """The feasibility rules. A blank profile field (None) never removes anyone."""
-    if not positions or not _opted_in(row, positions):
+    """The feasibility rules. A blank profile field never removes anyone."""
+    start, end = _shoot_start(post), _shoot_end(post)
+    if not positions or not _opted_in(row, positions):                       # 1
         return False
-    if safety_required(post) and row.get("safety_status") != "Completed":
+    if safety_required(post) and row.get("safety_status") != "Completed":    # 2
         return False
-    if _graduated_by(row.get("grad_year"), _shoot_start(post)):
+    if _graduated_by(row.get("grad_year"), end):                             # 3
         return False
-    if _is_driver(post) and row.get("has_license") not in (None, "") and not _flag(row["has_license"]):
+    if start and end and _overlaps(row.get("booked_dates"), start, end):     # 4
         return False
-    hours, max_hours = _daily_hours(post), row.get("max_daily_hours")
-    if hours is not None and max_hours not in (None, "") and float(max_hours) < hours:
+    if license_required(post) and not _blank(row.get("has_license")) and not _flag(row["has_license"]):  # 5
         return False
-    available = row.get("available_days")
-    if available:
-        if not shoot_weekdays(post) <= set(filter(None, str(available).split(";"))):
-            return False
+    hours = _daily_hours(post)                                               # 6
+    if hours is not None and not _blank(row.get("max_daily_hours")) and float(row["max_daily_hours"]) < hours:
+        return False
+    available = row.get("available_days")                                    # 7
+    if available and not shoot_weekdays(post) <= set(filter(None, str(available).split(";"))):
+        return False
+    pay = _number(post, "Pay_Per_Day")                                       # 8
+    if pay is not None and not _blank(row.get("min_day_rate")) and float(row["min_day_rate"]) > pay:
+        return False
+    where = _post_location(post)                                             # 9
+    if where and not _blank(row.get("work_locations")) and not _works_in(row["work_locations"], where):
+        return False
     return True
 
 
@@ -258,16 +306,28 @@ def _columns(conn, table):
     return found
 
 
+def _has_table(conn, table):
+    cur = conn.cursor()
+    cur.execute("SELECT to_regclass(%s)", (f"public.{table}",))
+    found = cur.fetchone()[0] is not None
+    cur.close()
+    return found
+
+
 def _materialize(conn, post, target_table):
     """DROP and recreate target_table from crew_directory."""
     cols = _columns(conn, "crew_directory")
     positions = positions_for(post)
     if not positions:
         raise ValueError("post has no Role_Hired / Position to filter on")
-    shoot_start = _shoot_start(post)
+    shoot_start, shoot_end = _shoot_start(post), _shoot_end(post)
     hours = _daily_hours(post)
+    pay = _number(post, "Pay_Per_Day")
+    where_text = _post_location(post)
     weekdays = sorted(shoot_weekdays(post))
-    select_extra = [c for c in ("grad_year", "has_license", "max_daily_hours", "available_days") if c in cols]
+    profile_fields = ("grad_year", "has_license", "max_daily_hours", "available_days",
+                      "min_day_rate", "work_locations")
+    select_extra = [c for c in profile_fields if c in cols]
     select_extra = [f"d.{c}" for c in select_extra]
     joins = []
     where = []
@@ -284,27 +344,52 @@ def _materialize(conn, post, target_table):
     if safety_required(post):
         where.append("d.safety_status = 'Completed'")
 
-    # 3. Not graduated before the shoot starts (graduation = May 31 of grad_year).
-    if shoot_start is not None and "grad_year" in cols:
+    # 3. Still a student on the last shoot day (graduation = May 31 of grad_year).
+    if shoot_end is not None and "grad_year" in cols:
         where.append("(d.grad_year IS NULL OR make_date(d.grad_year, %s, %s) >= %s)")
-        params.extend([GRADUATION_MONTH, GRADUATION_DAY, shoot_start])
+        params.extend([GRADUATION_MONTH, GRADUATION_DAY, shoot_end])
 
-    # The rules below use profile fields that fill in as people update their profiles.
+    # 4. Not already booked on another shoot whose dates overlap this one.
+    if shoot_start is not None and _has_table(conn, "bookings") and _has_table(conn, "postings"):
+        where.append(
+            """NOT EXISTS (
+                SELECT 1 FROM bookings b JOIN postings p ON p.id = b.posting_id
+                WHERE b.crew_id = d.crew_id AND b.status = 'booked'
+                  AND p.start_date IS NOT NULL
+                  AND p.start_date <= %s AND COALESCE(p.end_date, p.start_date) >= %s)"""
+        )
+        params.extend([shoot_end, shoot_start])
+
+    # Rules 5-9 use profile fields that fill in as people update their profiles.
     # A blank (NULL) field keeps the person in; only a recorded answer removes them.
-    # 4. Driver posts: a recorded "no" on driver's license.
-    if _is_driver(post) and "has_license" in cols:
+    # 5. Driver's license: Driver posts, or any post marked "needs a driver's license".
+    if license_required(post) and "has_license" in cols:
         where.append("d.has_license IS NOT FALSE")
 
-    # 5. Hours: the posted day is longer than the most hours a day they will work.
+    # 6. Hours: the posted day is longer than the most hours a day they will work.
     if hours is not None and "max_daily_hours" in cols:
         where.append("(d.max_daily_hours IS NULL OR d.max_daily_hours >= %s)")
         params.append(hours)
 
-    # 6. Days: the shoot falls on a weekday they are not available.
+    # 7. Days: every weekday of the shoot is one they are available.
     if weekdays and "available_days" in cols:
         for day in weekdays:
             where.append("(d.available_days IS NULL OR (';' || d.available_days || ';') LIKE %s)")
             params.append(f"%;{day};%")
+
+    # 8. Pay: the posted day rate meets their minimum (0 = will work unpaid).
+    if pay is not None and "min_day_rate" in cols:
+        where.append("(d.min_day_rate IS NULL OR d.min_day_rate <= %s)")
+        params.append(pay)
+
+    # 9. Location: one of the places they can work appears in the post's location.
+    if where_text and "work_locations" in cols:
+        where.append(
+            """(d.work_locations IS NULL OR EXISTS (
+                SELECT 1 FROM unnest(string_to_array(lower(d.work_locations), ';')) AS place
+                WHERE trim(place) <> '' AND (trim(place) = 'anywhere' OR %s LIKE '%%' || trim(place) || '%%')))"""
+        )
+        params.append(where_text)
 
     extra_sql = (", " + ", ".join(select_extra)) if select_extra else ""
     # target_table is restricted to a plain identifier above, so it is safe to interpolate.
@@ -361,7 +446,7 @@ def _score_table(conn, target_table):
 
 
 def _fetch_ranked(conn, target_table, limit, seed):
-    """Ties: set experience, then older (earlier grad_year), then a shuffle seeded by the post."""
+    """Ties: older student (earlier grad_year), then a shuffle seeded by the post."""
     has_grad = "grad_year" in _columns(conn, target_table)
     grad_order = "grad_year ASC NULLS LAST," if has_grad else ""
     grad_col = "grad_year," if has_grad else ""
@@ -374,7 +459,6 @@ def _fetch_ranked(conn, target_table, limit, seed):
                portfolio_seen, prior_set_experience, predicted_score
         FROM {target_table}
         ORDER BY predicted_score DESC,
-                 prior_set_experience DESC,
                  {grad_order}
                  md5(%s || '|' || crew_id)
         LIMIT %s
@@ -424,7 +508,6 @@ def rank_post(conn, post, target_table="eligible_candidates", candidates=None, t
             ranked.append(item)
         ranked.sort(key=lambda row: (
             -row["predicted_score"],
-            -_flag(row.get("prior_set_experience")),
             _grad_order(row.get("grad_year")),
             _shuffle_key(seed, row.get("crew_id")),
         ))

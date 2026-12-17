@@ -294,12 +294,14 @@ def postings():
     extra = {k: (body.get(k) or "").strip() or None for k in
              ("project_title", "logline", "director_name", "production_role", "other_contact",
               "start_date", "end_date", "location", "details")}
+    extra["needs_license"] = bool(body.get("Needs_License"))
     screening = screen_posting(p)
     row = query("""INSERT INTO postings (producer_email, role_text, project_text, hours_per_day, days, crew_size,
                                          pay_per_day, required_hours, description, screening_status,
                                          screening_flags, cancellation_fee, project_title, logline, director_name,
-                                         production_role, other_contact, start_date, end_date, location, details)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
+                                         production_role, other_contact, start_date, end_date, location, details,
+                                         needs_license)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
                 (email, p["role_text"], p["project_text"], p["hours_per_day"], p["days"], p["crew_size"],
                  p["pay_per_day"], p["required_hours"], p["description"], screening["status"],
                  "\n".join(screening["flags"]), cancellation_fee(p["pay_per_day"], p["days"]),

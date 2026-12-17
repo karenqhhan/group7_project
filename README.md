@@ -9,14 +9,17 @@ CrewCall helps student producers fill crew roles. **Browser (React app in `front
 When a producer posts a role, `/api/predict` calls `rank_post()`:
 
 1. **Filter (feasibility).** From `crew_directory`, keep only people who can actually take the job:
-   - they listed the posted position;
-   - key roles (Producer, 1st AD, DP, Gaffer, Key Grip) on class shoots: FMTV-UT 101 completed (Tisch rule);
-   - they have not graduated before the shoot starts (graduation is taken as May 31 of `grad_year`);
-   - Driver posts: no recorded "no" on driver's license;
-   - the posted hours per day are within the most they will work (`max_daily_hours`);
-   - every weekday of the shoot is one they are available (`available_days`).
+   1. they listed the posted position as a role they want;
+   2. key roles (Producer, 1st AD, DP, Gaffer, Key Grip) on class shoots: FMTV-UT 101 completed (Tisch rule);
+   3. they are still a student on the last shoot day (graduation is taken as May 31 of `grad_year`);
+   4. they are not already booked on another shoot with overlapping dates;
+   5. they have a driver's license, on Driver posts or any post the producer marks "needs a driver's license";
+   6. the posted hours per day are within the most they will work;
+   7. every weekday of the shoot is a day they are available;
+   8. the posted pay per day meets their minimum day rate (0 = will work unpaid);
+   9. they can work in the post's location.
 
-   The last three use profile fields that are blank until people fill them in. A blank field keeps the person in, so these rules start filtering as profiles are updated.
+   Rules 5–9 use profile fields (`has_license`, `max_daily_hours`, `available_days`, `min_day_rate`, `work_locations`) that are blank until people fill them in. A blank field keeps the person in, so these rules start filtering as profiles are updated.
 
    The people who pass are written to the Postgres table `eligible_candidates`.
 2. **Score.** Every eligible person gets a predicted performance rating from the fitted regression:
@@ -24,7 +27,7 @@ When a producer posts a role, `/api/predict` calls `rank_post()`:
    `predicted_score = 7.5095 + 1.5415 × portfolio_seen + 0.8298 × prior_set_experience`
 
    The coefficients come from `fit_regression.py` in [group7_v2_model](https://github.com/ae3033-ship-it/group7_v2_model) (OLS on 29 rated survey hires).
-3. **Rank.** Sort by score and return the top 10 with the eligible count. Ties go to set experience, then the older student (earlier grad year), then a shuffle seeded by the post: the same post always gets the same list, and different posts break ties differently.
+3. **Rank.** Sort by score and return the top 10 with the eligible count. Equal scores go to the older student (earlier grad year), then a shuffle seeded by the post: the same post always gets the same list, and different posts break ties differently.
 
 ## Files
 
