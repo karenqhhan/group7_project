@@ -1708,7 +1708,7 @@ function RoleResult({ role, result, posting, user }) {
               <td>{i + 1}</td><td><span className="who-cell"><Avatar size={28} />{c.name}</span><OnCrewCall c={c} /></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
               <td>{yes(c.portfolio_seen)}</td><td>{yes(c.prior_set_experience)}</td>
               <td>{c.predicted_score ?? c.score}</td>
-              <td className="row top-actions"><MemberActions c={c} user={user} postingId={posting.id} /></td>
+              <td><span className="row top-actions"><MemberActions c={c} user={user} postingId={posting.id} /></span></td>
             </tr>
             </Fragment>
           ))}
