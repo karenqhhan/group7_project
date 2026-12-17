@@ -442,7 +442,6 @@ nav.topnav .nav-find:hover, nav.topnav .nav-find.on { background: var(--sky-soft
 .rec-text { margin: 8px 0 0; white-space: pre-line; line-height: 1.55; }
 
 /* Role picker bottom row: Open to anything + Other text box */
-.picker-bottom { display: flex; align-items: flex-end; gap: var(--s3); margin-top: var(--s3); flex-wrap: wrap; }
-.picker-bottom .chip { height: 46px; }
-.picker-bottom .other-role { flex: 1 1 260px; }
+.picker-bottom { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); margin-top: var(--s3); }
+.picker-bottom .other-role { align-self: stretch; }
 .other-role .stat { font-weight: 500; }
