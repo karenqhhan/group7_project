@@ -735,8 +735,8 @@ main:empty { display: none; }                       /* no gray strip under the h
 .stats-fun b { color: var(--blue); font-size: 44px; }
 .stat-ico { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--sky-soft); color: var(--ink); margin-bottom: 6px; }
 .band-sky .bento .tile { background: #fff; }
-.band-sky .bento .tile:first-child { background: var(--ink); color: #fff; }
-.band-sky .bento .tile:first-child .tile-count { color: rgb(255 255 255 / 75%); }
+.band-sky .bento .tile:first-child { background: #a6c8ea; color: var(--ink); }
+.band-sky .bento .tile:first-child .tile-count { color: var(--text-2); }
 .band-sky .bento .t1 { background: var(--sky); }
 .cta-band { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; padding-top: 56px; padding-bottom: 56px; }
 .cta-band h2 { margin: 0 0 6px; font-size: 34px; font-weight: 800; letter-spacing: -0.01em; color: #fff; }
