@@ -317,7 +317,8 @@ export default function App() {
               </div>
             </NavDrop>
           </>) : (<>
-            <button className={tab === "account" ? "active" : ""} onClick={() => navGo("account")}>Sign Up or Log In</button>
+            <button className={`nav-login${page === "account/login" ? " active" : ""}`} onClick={() => navGo("account/login")}>Log In</button>
+            <button className={page === "account" ? "active" : ""} onClick={() => navGo("account")}>Sign Up</button>
             <span className="nav-ctas">
               <button className={`outline nav-find${tab === "discover" ? " on" : ""}`} onClick={() => navGo("discover")}>Find a Role</button>
               <button className="primary nav-post" onClick={() => navGo("post")}>Post a Role</button>
