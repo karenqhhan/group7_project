@@ -175,7 +175,7 @@ const SCROLL_MEMORY = {};      // page -> window scroll, restored on Back
 const pageFromHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
 // Each history entry is stamped with how many CrewCall pages came before it, so Back knows whether there is somewhere to return to.
 const historyDepth = () => (window.history.state && window.history.state.crewcallDepth) || 0;
-let LAST_DEPTH = historyDepth(), REPLACING = false;
+let LAST_DEPTH = historyDepth(), REPLACING = false, FROM_NAV = false;   // FROM_NAV: this page was opened from the top bar
 
 // "← Back" on every page: returns to where you came from, or to Home if you opened this page directly.
 function BackRow() {
@@ -186,6 +186,7 @@ function BackRow() {
 
 export default function App() {
   const [page, setPage] = useState(pageFromHash);
+  const [, setHistTick] = useState(0);
   const [tab, pageArg] = page.split("/");
   const setTab = (t, replace) => {
     if (pageFromHash() === t) return;
@@ -200,8 +201,9 @@ export default function App() {
       SCROLL_MEMORY[current] = window.scrollY;
       current = pageFromHash();
       if (window.history.state && "crewcallDepth" in window.history.state) LAST_DEPTH = historyDepth();
-      else { if (!REPLACING) LAST_DEPTH += 1; window.history.replaceState({ ...(window.history.state || {}), crewcallDepth: LAST_DEPTH }, ""); }
-      REPLACING = false;
+      else { if (!REPLACING) LAST_DEPTH += 1; window.history.replaceState({ ...(window.history.state || {}), crewcallDepth: LAST_DEPTH, crewcallNav: FROM_NAV }, ""); }
+      REPLACING = false; FROM_NAV = false;
+      setHistTick((n) => n + 1);   // re-render once this entry is stamped, so Back shows or hides correctly
       setPage(current); setMenu(false); setBurger(false);
       const y = fromHistory ? SCROLL_MEMORY[current] || 0 : 0;
       fromHistory = false;
@@ -254,7 +256,7 @@ export default function App() {
 
   const [menu, setMenu] = useState(false);   // which dropdown is open: "postings" | "apps" | "me"
   const [burger, setBurger] = useState(false);   // the folded nav on narrow screens
-  const navGo = (t) => { setMenu(false); setBurger(false); go(t); };
+  const navGo = (t) => { setMenu(false); setBurger(false); FROM_NAV = pageFromHash() !== t; go(t); };
   useEffect(() => {
     if (!menu && !burger) return;
     const close = () => { setMenu(false); setBurger(false); };
@@ -327,7 +329,8 @@ export default function App() {
       {canSee("home") && <Landing signedIn={!!user.email} signUp={() => go("account")} go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
       <DM.Provider value={startDM}><Nav.Provider value={go}>
       <main>
-        {tab !== "home" && (onboarded || OPEN_PAGES.includes(tab)) && <BackRow />}
+        {onboarded && (tab === "posting" || tab === "person" || (tab === "messages" && dmTarget)
+          || (tab === "account" && historyDepth() > 0 && !(window.history.state || {}).crewcallNav)) && <BackRow />}
         {canSee("account") && <Profile user={user} onUser={signedIn} go={go} want={want && want.split("/")[0]} />}
         {canSee("post") && <PostRole key={presetRole} presetRole={presetRole} user={user} onUser={signedIn} goAccount={() => go("account")} />}
         {canSee("discover") && <Discover user={user} />}
