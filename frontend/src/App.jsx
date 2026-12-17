@@ -536,7 +536,7 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
         <div className="banner-pick" role="radiogroup" aria-label="Cover photo">
           {BANNERS.map((b) => (
             <button key={b} type="button" role="radio" aria-checked={p.banner === b} className={p.banner === b ? "on" : ""}
-              style={{ backgroundImage: `url(/banners/${b})` }} onClick={() => set("banner", b)} aria-label={`Cover photo ${b.split(".")[0]}`} />
+              style={{ backgroundImage: `url(/banners/thumbs/${b})` }} onClick={() => set("banner", b)} aria-label={`Cover photo ${b.split(".")[0]}`} />
           ))}
         </div>
       </div>
