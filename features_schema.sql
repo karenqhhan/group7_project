@@ -89,6 +89,7 @@ ALTER TABLE postings ADD COLUMN IF NOT EXISTS location        VARCHAR(255);
 ALTER TABLE postings ADD COLUMN IF NOT EXISTS details         TEXT;
 ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS photo TEXT;  -- small data: URL, resized in the browser
 ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS experiences TEXT;  -- JSON list of set credits (role, project, type, director, location, dates)
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS headline TEXT;  -- one line under the name, written by the person (like LinkedIn)
 -- Messages inbox: who wrote each message, and how far each person has read.
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS author_email VARCHAR(255);
 CREATE TABLE IF NOT EXISTS message_reads (
