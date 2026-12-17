@@ -703,7 +703,7 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
           </select>
         </label>
         <label className="f">Minimum Day Rate ($, 0 = Will Work Unpaid)<NumInput value={p.min_rate} onChange={(v) => set("min_rate", v)} /></label>
-        <div className="f">Days You Can Work
+        <div className="f">General Availability
           <div className="chips" style={{ marginTop: 6 }}>
             {WEEKDAYS.map((d) => {
               const days = (p.available_days || "").split(";").filter(Boolean);
@@ -713,7 +713,7 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
             })}
           </div>
         </div>
-        <label className="f">General Availability<input placeholder="e.g. weekends, free most of March" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
+        <label className="f">Availability Notes<input placeholder="e.g. weekends, free most of March" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
         <label className="f">Most Hours a Day
           <input type="number" min="1" max="24" placeholder="e.g. 12" value={p.max_daily_hours ?? ""} onChange={(e) => set("max_daily_hours", e.target.value)} /></label>
         <label className="f">Where You Can Work
@@ -1031,7 +1031,7 @@ function PublicProfile({ email, own, onEdit }) {
             <div className="row" style={{ marginTop: 14 }}>
               {own ? <button className="primary" onClick={() => onEdit("basics")}>Edit Profile</button>
                 : <button className="primary" onClick={() => startDM({ email, name, photo: prof.photo })}>Message</button>}
-              {prof.portfolio_url && <a className="ghost pill-link" href={prof.portfolio_url} target="_blank" rel="noreferrer">Watch Reel</a>}
+              {(prof.portfolio_url || prof.contact_link) && <a className="ghost pill-link" href={fullUrl(prof.portfolio_url || prof.contact_link)} target="_blank" rel="noreferrer">Portfolio</a>}
             </div>
           </div>
           {exps.length > 0 && (   // two most recent projects, newest first, level with the name
@@ -1100,11 +1100,10 @@ function PublicProfile({ email, own, onEdit }) {
           <dl className="fact-rows">
             <FactRow label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
             <FactRow label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will work unpaid"} />
-            {prof.available_days && <FactRow label="Days You Can Work" value={prof.available_days.split(";").join(", ")} />}
-            {prof.availability && <FactRow label="General Availability" value={prof.availability} />}
+            {prof.available_days && <FactRow label="General Availability" value={prof.available_days.split(";").join(", ")} />}
+            {prof.availability && <FactRow label="Availability Notes" value={prof.availability} />}
             {prof.max_daily_hours && <FactRow label="Most Hours a Day" value={`${Number(prof.max_daily_hours)} hours`} />}
             {prof.work_locations && <FactRow label="Where You Can Work" value={prof.work_locations.split(";").join(", ")} />}
-            {who.producer_verified && <FactRow label="Verified Project" value={who.production_name} ok />}
           </dl>
         </Section></div>
       </>)}
