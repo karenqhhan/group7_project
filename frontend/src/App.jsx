@@ -296,13 +296,54 @@ function EmailStep({ user, onUser }) {
   );
 }
 
-const EDIT_TABS = [["basics", "Photo & Basics"], ["about", "Bio & Roles"], ["experience", "Experience"], ["skills", "Skills & Links"]];
+// Roles grouped by department, head of department first, then down the ladder.
+const DEPARTMENTS = [
+  ["Producing", ["Producer", "UPM / Line Producer", "Production Assistant", "Sustainability Coordinator"]],
+  ["Directing", ["Assistant Director", "2nd Assistant Director", "Script Supervisor"]],
+  ["Camera", ["Director of Photography", "1st Camera Assistant", "2nd Camera Assistant", "Photo / BTS"]],
+  ["Grip & Electric", ["Gaffer", "Key Grip", "Grip"]],
+  ["Art & Looks", ["Production Designer", "Art Director", "Art Assistant", "Hair / Makeup / Wardrobe"]],
+  ["Sound & Music", ["Sound", "Music Composer"]],
+  ["Post-Production", ["Editor", "VFX / Colorist", "Animation"]],
+  ["Casting & More", ["Casting Director", "Other creative", "Open to anything"]],
+];
+const HEAD_ROLES = new Set(["Producer", "Assistant Director", "Director of Photography", "Gaffer", "Production Designer", "Sound", "Editor", "Casting Director"]);
+
+function RolePicker({ picked, onToggle }) {
+  return (
+    <>
+      <p className="stat" style={{ margin: "0 0 12px" }}>
+        {picked.length ? <>Picked {picked.length}: <b>{picked.join(", ")}</b></> : "Pick every role you'd take. Department heads are listed first in each group."}
+      </p>
+      <div className="dept-grid">
+        {DEPARTMENTS.map(([dept, roles]) => {
+          const n = roles.filter((r) => picked.includes(r)).length;
+          return (
+            <fieldset key={dept} className={`dept ${n ? "has" : ""}`}>
+              <legend>{dept}{n > 0 && <span className="dept-n">{n}</span>}</legend>
+              {roles.map((r) => (
+                <label key={r} className={`dept-role ${picked.includes(r) ? "on" : ""}`}>
+                  <input type="checkbox" checked={picked.includes(r)} onChange={() => onToggle(r)} />
+                  <span>{r}</span>{HEAD_ROLES.has(r) && <span className="dept-head">Head</span>}
+                </label>
+              ))}
+            </fieldset>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+// Same order as the profile people see: about you, roles, experience, working details.
+const EDIT_TABS = [["basics", "Photo, Name & Bio"], ["roles", "Roles"], ["experience", "Experience"], ["details", "Skills & Details"]];
 
 // Sign-up shows every section on one page; editing later splits them into tabs.
 function ProfileStep({ user, onUser, onCancel, startTab }) {
   const tabbed = !!onCancel;
   const [tab, setTab] = useState(startTab || "basics");
   const show = (t) => !tabbed || tab === t;
+  const heading = (t) => !tabbed && <h3 className="section">{t}</h3>;
   const [a, setA] = useState({ display_name: user.display_name || "", phone: user.phone || "", grad_year: user.grad_year || "" });
   const [p, setP] = useState(EMPTY_PROFILE);
   const [run, notes] = useRun();
@@ -327,10 +368,11 @@ function ProfileStep({ user, onUser, onCancel, startTab }) {
           </div>
         </>
       ) : (<>
-        <h2>Your Profile</h2>
-        <p className="hint">One profile for everyone. Producers see it when you're interested in a role, and crew see it when you post one.</p>
+        <h2>Build Your Profile</h2>
+        <p className="hint">This is what producers and crew see when they scout you, in the same order: about you, the roles you want, your experience, then working details.</p>
       </>)}
       {show("basics") && (<>
+      {heading("About You")}
       <div className="row photo-row">
         <Avatar src={p.photo} size={88} />
         <label className="ghost upload">{p.photo ? "Change Photo" : "Add a Photo"}
@@ -346,44 +388,42 @@ function ProfileStep({ user, onUser, onCancel, startTab }) {
       </div>
       {photoErr && <p className="error">{photoErr}</p>}
       {cropSrc && <PhotoCropper src={cropSrc} onCancel={() => setCropSrc(null)} onDone={(d) => { set("photo", d); setCropSrc(null); }} />}
-      {!tabbed && <h3 className="section">Basic Info</h3>}
-      <div className="grid2">
+      <div className="grid2" style={{ marginTop: 16 }}>
         <label className="f">Name<input value={a.display_name} onChange={(e) => setA({ ...a, display_name: e.target.value })} /></label>
-        <label className="f">NYU Email<input value={user.email} disabled /></label>
-        <label className="f">Phone (Optional)<input type="tel" placeholder="(212) 555-0123" value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value })} /></label>
         <label className="f">Graduation Year
           <select value={a.grad_year} onChange={(e) => setA({ ...a, grad_year: e.target.value })}>
             <option value="">Pick one</option>{GRAD_YEARS.map((y) => <option key={y}>{y}</option>)}
           </select>
         </label>
+      </div>
+      <label className="f" style={{ marginTop: 16 }}>Bio<span className="stat" style={{ fontWeight: 400 }}>The first thing on your profile. Say what you love doing on set and what you're looking for.</span>
+        <textarea placeholder="e.g. Senior producer who loves scrappy night shoots. Looking for 1st AD and UPM work this spring." value={p.bio} onChange={(e) => set("bio", e.target.value)} />
+      </label>
+      </>)}
+      {show("roles") && (<>
+      {heading("Roles You Want")}
+      <RolePicker picked={picked} onToggle={toggleRole} />
+      </>)}
+      {show("experience") && (<>
+      {heading("Set & Class Experience")}
+      <p className="stat" style={{ marginTop: 0 }}>Pick a UGFTV class as the project type and it shows under Class Projects on your profile. Everything else shows under Set Experience.</p>
+      <ExperienceEditor list={p.experiences || []} onChange={(l) => set("experiences", l)} />
+      </>)}
+      {show("details") && (<>
+      {heading("Working Details & Links")}
+      <div className="grid2">
         <label className="f">FMTV-UT 101 Production Safety & Set Protocol
           <select value={p.safety_status} onChange={(e) => set("safety_status", e.target.value)}>
             <option value="">Pick one</option>{["Completed", "In progress", "Not completed"].map((v) => <option key={v}>{v}</option>)}
           </select>
         </label>
         <label className="f">Minimum Day Rate ($, 0 = Will Work Unpaid)<input type="number" min="0" value={p.min_rate} onChange={(e) => set("min_rate", Number(e.target.value))} /></label>
-      </div>
-      </>)}
-      {show("about") && (<>
-      {!tabbed && <h3 className="section">Roles & Experience</h3>}
-      <label className="f">Bio<span className="stat" style={{ fontWeight: 400 }}>Shown at the top of your profile. Say what you love doing on set and what you're looking for.</span>
-        <textarea placeholder="e.g. Senior producer who loves scrappy night shoots. Looking for 1st AD and UPM work this spring." value={p.bio} onChange={(e) => set("bio", e.target.value)} />
-      </label>
-      <p className="f-label" style={{ marginTop: 16 }}>Roles You're Interested In</p>
-      <div className="chips">
-        {POSITIONS.map((r) => (
-          <button type="button" key={r} className={`chip ${picked.includes(r) ? "on" : ""}`} onClick={() => toggleRole(r)}>{r}</button>
-        ))}
-      </div>
-      </>)}
-      {show("experience") && <ExperienceEditor list={p.experiences || []} onChange={(l) => set("experiences", l)} />}
-      {show("skills") && (<>
-      {!tabbed && <h3 className="section">Skills & Links</h3>}
-      <div className="grid2">
-        <label className="f">Other Skills & Gear<input placeholder="e.g. Aputure lights, focus pulling, Premiere" value={p.skills} onChange={(e) => set("skills", e.target.value)} /></label>
         <label className="f">Availability and Hours<input placeholder="e.g. weekends in March, up to 12 h days" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
+        <label className="f">Other Skills & Gear<input placeholder="e.g. Aputure lights, focus pulling, Premiere" value={p.skills} onChange={(e) => set("skills", e.target.value)} /></label>
         <label className="f">Portfolio / Reel Link (Optional)<input value={p.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} /></label>
         <label className="f">Website or Social (Optional)<input placeholder="e.g. instagram.com/yourhandle" value={p.contact_link} onChange={(e) => set("contact_link", e.target.value)} /></label>
+        <label className="f">NYU Email<input value={user.email} disabled /></label>
+        <label className="f">Phone (Optional, only shared when you apply)<input type="tel" placeholder="(212) 555-0123" value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value })} /></label>
       </div>
       <label className="row check"><input type="checkbox" checked={p.has_license} onChange={(e) => set("has_license", e.target.checked)} /> I have a driver's license and can drive a production van</label>
       </>)}
@@ -599,7 +639,7 @@ function PublicProfile({ email, own, onEdit }) {
 
       {tab === "about" && (
         <div className="card">
-          <Section title="About" to="about">{prof.bio ? <p className="pp-bio">{prof.bio}</p> : empty("A short bio is the first thing producers read.", "about")}</Section>
+          <Section title="About" to="basics">{prof.bio ? <p className="pp-bio">{prof.bio}</p> : empty("A short bio is the first thing producers read.", "basics")}</Section>
           <Section title="Set Experience" to="experience">
             {setExps.length ? <ExperienceList list={setExps.slice(0, 2)} /> : empty("No set credits yet.", "experience")}
             {setExps.length > 2 && <button type="button" className="link" onClick={() => setTab("experience")}>See all {setExps.length} set credits</button>}
@@ -608,8 +648,8 @@ function PublicProfile({ email, own, onEdit }) {
             {classExps.length ? <ExperienceList list={classExps.slice(0, 2)} /> : empty("No class projects yet.", "experience")}
             {classExps.length > 2 && <button type="button" className="link" onClick={() => setTab("experience")}>See all {classExps.length} class projects</button>}
           </Section>
-          <Section title="Roles Wanted" to="about">
-            {roles.length ? <div className="chips">{roles.map((r) => <span key={r} className="chip on static">{r}</span>)}</div> : empty("No roles picked yet.", "about")}
+          <Section title="Roles Wanted" to="roles">
+            {roles.length ? <div className="chips">{roles.map((r) => <span key={r} className="chip on static">{r}</span>)}</div> : empty("No roles picked yet.", "roles")}
           </Section>
         </div>
       )}
@@ -621,10 +661,10 @@ function PublicProfile({ email, own, onEdit }) {
       )}
       {tab === "details" && (
         <div className="card">
-          <Section title="Skills & Gear" to="skills">
-            {skills.length ? <div className="chips">{skills.map((k) => <span key={k} className="chip static">{k}</span>)}</div> : empty("No skills or gear listed.", "skills")}
+          <Section title="Skills & Gear" to="details">
+            {skills.length ? <div className="chips">{skills.map((k) => <span key={k} className="chip static">{k}</span>)}</div> : empty("No skills or gear listed.", "details")}
           </Section>
-          <Section title="Working Details" to="skills">
+          <Section title="Working Details" to="details">
             <div className="facts">
               <Fact label="Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
               <Fact label="Driver's License" value={prof.has_license ? "Yes" : "No"} ok={prof.has_license} />
@@ -632,13 +672,13 @@ function PublicProfile({ email, own, onEdit }) {
               {prof.availability && <Fact label="Availability" value={prof.availability} />}
             </div>
           </Section>
-          <Section title="Links" to="skills">
+          <Section title="Links" to="details">
             {prof.portfolio_url || prof.contact_link ? (
               <div className="row">
                 {prof.portfolio_url && <a className="ghost pill-link" href={prof.portfolio_url} target="_blank" rel="noreferrer">Portfolio / Reel</a>}
                 {prof.contact_link && <a className="ghost pill-link" href={/^https?:/.test(prof.contact_link) ? prof.contact_link : `https://${prof.contact_link}`} target="_blank" rel="noreferrer">Website or Social</a>}
               </div>
-            ) : empty("No links yet.", "skills")}
+            ) : empty("No links yet.", "details")}
           </Section>
         </div>
       )}

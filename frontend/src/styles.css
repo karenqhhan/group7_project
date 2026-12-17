@@ -255,3 +255,15 @@ button.name-link { text-decoration: none; } button.name-link:hover { text-decora
 .pp-modal .card { margin-bottom: 12px; }
 .pp-modal-close { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 @media (max-width: 640px) { .pp-head { padding: 0 20px var(--s3); } .pp-tabs { padding: 0 12px; overflow-x: auto; } }
+
+/* Role picker grouped by department */
+.dept-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.dept { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 8px; margin: 0; min-width: 0; }
+.dept.has { border-color: var(--ink); }
+.dept legend { font-weight: 800; font-size: 14px; color: var(--ink); padding: 0 6px; display: flex; align-items: center; gap: 6px; }
+.dept-n { background: var(--ink); color: #fff; border-radius: var(--pill); font-size: 12px; padding: 0 8px; line-height: 1.6; }
+.dept-role { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; cursor: pointer; font-size: 15px; color: var(--text); }
+.dept-role:hover { background: var(--bg-soft); }
+.dept-role.on { background: var(--sky-soft); font-weight: 600; color: var(--ink); }
+.dept-role input { accent-color: #14213D; width: 16px; height: 16px; margin: 0; }
+.dept-head { margin-left: auto; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); }
