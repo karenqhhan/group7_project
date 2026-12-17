@@ -931,10 +931,9 @@ function siteOf(url) {
 function LinkIcon({ label, url, fallback }) {
   const icon = SITE_ICONS[siteOf(url) || fallback];
   return (
-    <a className="link-icon" href={url} target="_blank" rel="noreferrer" title={url} aria-label={`${label}: ${url}`}>
+    <a className="link-icon" href={url} target="_blank" rel="noreferrer" title={label} aria-label={label}>
       <span className="link-icon-circle"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg></span>
-      <span className="link-icon-label">{label}</span>
     </a>
   );
 }
@@ -1158,7 +1157,7 @@ function PublicProfile({ email, own, onEdit }) {
             <div className="link-icons">
               {prof.portfolio_url && <LinkIcon label="Reel" url={fullUrl(prof.portfolio_url)} fallback="reel" />}
               {prof.contact_link && <LinkIcon label="Portfolio" url={fullUrl(prof.contact_link)} fallback="web" />}
-              {prof.social && <LinkIcon label={socialText(prof.social)} url={socialUrl(prof.social)} fallback="instagram" />}
+              {prof.social && <LinkIcon label="Social" url={socialUrl(prof.social)} fallback="instagram" />}
             </div>
           ) : empty("Add", "portfolio")}
         </Section></div>}
