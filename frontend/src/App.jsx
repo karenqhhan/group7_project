@@ -459,8 +459,8 @@ function Landing({ go, pickRole, signedIn, signUp }) {
           ) : (
           <div key="crew" className="trio trio-icons">
             <div><span className="step-ico" aria-hidden="true"><HomeIcon name="me" /></span><span className="num">1</span><h3>Build Your Profile</h3><p>Add the roles you want, your availability and experience.</p></div>
-            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="find" /></span><span className="num">2</span><h3>Get Matched to Roles</h3><p>Find a Role shows the crew calls that fit you.</p></div>
-            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="track" /></span><span className="num">3</span><h3>Track Your Applications</h3><p>Apply in a click and watch it go from Sent to Booked.</p></div>
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="find" /></span><span className="num">2</span><h3>Get Matched to Roles</h3><p>Find a role shows the crew calls that fit you.</p></div>
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="track" /></span><span className="num">3</span><h3>Track Your Applications</h3><p>Apply in a click and watch it go from sent to booked.</p></div>
           </div>
           )}
         </div>
