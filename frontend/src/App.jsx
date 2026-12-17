@@ -171,7 +171,6 @@ const yes = (v) => (v ? "Yes" : "No");
 // Each page has its own address (#/discover, #/posting/12, ...) so the browser's back and forward buttons work.
 const OPEN_PAGES = ["home", "account"];
 const SCROLL_MEMORY = {};      // page -> window scroll, restored on Back
-const COLUMN_SCROLL = {};      // Find a Role column -> its own scroll, kept while you look at a role
 const pageFromHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
 
 export default function App() {
@@ -1685,56 +1684,88 @@ function roleMatches(roleText, wanted) {
   return words(w).some((x) => words(r).includes(x));
 }
 
-// Compact crew call cards for Find a Role: role, production, dates, pay, and Open.
-const keepScroll = (key) => (el) => {
-  if (!el || el.dataset.kept) return;
-  el.dataset.kept = "1";
-  el.addEventListener("scroll", () => { COLUMN_SCROLL[key] = el.scrollTop; });
-  const restore = () => { if (COLUMN_SCROLL[key]) el.scrollTop = COLUMN_SCROLL[key]; };
-  restore(); setTimeout(restore, 150); setTimeout(restore, 600);   // after the list loads
-};
+// Department of a posted role, for the colored tag on Find a Role cards.
+function roleDept(roleText) {
+  for (const [dept, roles] of DEPARTMENTS) if (roles.some((r) => roleMatches(roleText || "", r))) return dept;
+  return "Other";
+}
+const DEPT_CLASS = { "Producing": "d-prod", "Directing": "d-dir", "Camera": "d-cam", "Grip & Electric": "d-ge",
+  "Art & Looks": "d-art", "Sound & Music": "d-sound", "Post-Production": "d-post", "Other": "d-other" };
 
-function RoleCards({ list, empty }) {
+function RoleCards({ list, empty, limit }) {
   const go = useContext(Nav);
   if (!list) return <p className="stat">Loading…</p>;
-  if (!list.length) return <p className="stat">{empty}</p>;
+  if (!list.length) return <p className="find-empty">{empty}</p>;
   return (
-    <ul className="role-cards">{list.map((p) => (
-      <li key={p.id}>
-        <button type="button" className="role-card" onClick={() => go(`posting/${p.id}`)}>
-          <span className="rc-main">
-            <span className="rc-title"><b>{p.role_text}</b>{p.producer_email.startsWith("sample.") && <span className="badge">Sample</span>}</span>
-            <span className="stat">{[p.project_title, p.project_text].filter(Boolean).join(" · ")}</span>
-            <span className="rc-meta">{[p.start_date && dateRange(p.start_date, p.end_date), Number(p.pay_per_day) ? `$${Number(p.pay_per_day)}/day` : "Unpaid", p.location].filter(Boolean).join(" · ")}</span>
-          </span>
-          <span className="ghost rc-open">Open</span>
-        </button>
-      </li>
-    ))}</ul>
+    <ul className="role-grid">{list.slice(0, limit || list.length).map((p) => {
+      const dept = roleDept(p.role_text);
+      const pay = Number(p.pay_per_day);
+      return (
+        <li key={p.id}>
+          <button type="button" className={`rg-card ${DEPT_CLASS[dept]}`} onClick={() => go(`posting/${p.id}`)}>
+            <span className="rg-top">
+              <span className="rg-dept">{dept}</span>
+              {p.producer_email.startsWith("sample.") && <span className="badge">Sample</span>}
+            </span>
+            <b className="rg-role">{p.role_text}</b>
+            <span className="rg-prod">{[p.project_title, p.project_text].filter(Boolean).join(" · ")}</span>
+            <span className="rg-chips">
+              {p.start_date && <span className="rg-chip">{dateRange(p.start_date, p.end_date)}</span>}
+              <span className="rg-chip">{pay ? `$${pay}/day` : "Unpaid"}</span>
+              {p.location && <span className="rg-chip">{p.location}</span>}
+            </span>
+            <span className="rg-open">Open</span>
+          </button>
+        </li>
+      );
+    })}</ul>
   );
 }
 
+const FIND_PAGE = 9;
 function Discover({ user }) {
   const list = usePostings();
-  const [wanted, setWanted] = useState([]);
+  const [wanted, setWanted] = useState(null);
+  const [tab, setTab] = useState(() => sessionStorage.getItem("findTab") || "");
+  const [shown, setShownRaw] = useState(() => Number(sessionStorage.getItem("findShown")) || FIND_PAGE);
+  const setShown = (n) => { setShownRaw(n); sessionStorage.setItem("findShown", String(n)); };
   useEffect(() => {
     api(`/api/profile?email=${encodeURIComponent(user.email)}`)
-      .then((r) => setWanted((r.roles_wanted || "").split(", ").filter(Boolean)));
+      .then((r) => setWanted((r.roles_wanted || "").split(", ").filter(Boolean)))
+      .catch(() => setWanted([]));
   }, [user.email]);
   const open = list ? list.filter((p) => p.producer_email !== user.email).sort((a, b) => b.id - a.id) : null;
-  const picks = open ? open.filter((p) => wanted.some((w) => roleMatches(p.role_text, w))) : null;
+  const picks = open && wanted ? open.filter((p) => wanted.some((w) => roleMatches(p.role_text, w))) : null;
   const rest = open && picks ? open.filter((p) => !picks.includes(p)) : null;
+  const active = tab || (picks && !picks.length ? "rest" : "picks");
+  const pick = (t) => { setTab(t); setShown(FIND_PAGE); sessionStorage.setItem("findTab", t); };
+  const current = active === "picks" ? picks : rest;
   return (
-    <div className="find-cols">
-      <section className="card find-col">
-        <div className="find-head"><h2>Matches Your Roles</h2>{picks && <span className="badge">{picks.length}</span>}</div>
-        {!wanted.length && <p className="hint">Add roles to your profile to see matching crew calls here.</p>}
-        <div className="find-scroll" ref={keepScroll("picks")}><RoleCards list={picks} empty="Nothing matching your roles right now. Check back soon, or look through Recent Postings." /></div>
+    <div className="find-page">
+      <section className="find-hero">
+        <div className="find-hero-text">
+          <h1>Find a Role</h1>
+          <p>Crew calls from NYU student productions. Start with the ones that match the roles on your profile.</p>
+        </div>
+        <div className="find-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={active === "picks"} className={active === "picks" ? "on" : ""} onClick={() => pick("picks")}>
+            Matches Your Roles{picks && <span className="find-count">{picks.length}</span>}
+          </button>
+          <button type="button" role="tab" aria-selected={active === "rest"} className={active === "rest" ? "on" : ""} onClick={() => pick("rest")}>
+            Recent Postings{rest && <span className="find-count">{rest.length}</span>}
+          </button>
+        </div>
       </section>
-      <section className="card find-col">
-        <div className="find-head"><h2>Recent Postings</h2>{rest && <span className="badge">{rest.length}</span>}</div>
-        <div className="find-scroll" ref={keepScroll("rest")}><RoleCards list={rest} empty="No other open crew calls yet." /></div>
-      </section>
+      {active === "picks" && wanted && !wanted.length && (
+        <p className="find-empty">Add the roles you want on <a href="#/account">your profile</a> to see matching crew calls here.</p>
+      )}
+      {!(active === "picks" && wanted && !wanted.length) && (
+        <RoleCards list={current} limit={shown}
+          empty={active === "picks" ? "Nothing matching your roles right now. Check back soon, or look through Recent Postings." : "No other open crew calls yet."} />
+      )}
+      {current && current.length > shown && (
+        <div className="find-more"><button type="button" className="cta-quiet" onClick={() => setShown(shown + FIND_PAGE)}>Show More ({current.length - shown} left)</button></div>
+      )}
     </div>
   );
 }

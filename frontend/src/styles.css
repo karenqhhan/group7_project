@@ -781,3 +781,49 @@ button.cta.cta-light:hover { background: var(--sky-soft); }
 @media (max-width: 600px) { .quote-mark { width: 80px; height: 80px; font-size: 72px; padding-top: 22px; } }
 .band .section-title.roles-title { margin-top: 64px; padding-top: 48px; border-top: 1px solid rgb(34 49 82 / 12%); margin-bottom: 6px; }
 .section-sub { margin: 0 0 var(--s4); color: var(--text-2); font-size: 16px; }
+
+/* ---------- Find a Role: header, tabs, card grid ---------- */
+.find-page { display: grid; gap: var(--s4); }
+.find-hero { border-radius: var(--r2); padding: 36px 36px 0; color: var(--ink); overflow: hidden;
+  background: linear-gradient(90deg, var(--sky-soft) 0%, var(--sky-soft) 42%, rgb(231 241 250 / 40%) 70%, rgb(231 241 250 / 0%) 100%), #e7f1fa url(/banners/7.jpg) right center / cover no-repeat; }
+.find-hero h1 { margin: 0 0 8px; font-size: 40px; line-height: 1.1; font-weight: 800; letter-spacing: -0.01em; }
+.find-hero p { margin: 0; max-width: 460px; color: var(--text-2); font-size: 17px; line-height: 1.5; }
+.find-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 28px; padding-bottom: 24px; }
+.find-tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: var(--pill); border: 1px solid var(--line-2);
+  background: #fff; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.find-tabs button:hover { border-color: var(--ink); }
+.find-tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.find-count { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 7px; border-radius: var(--pill); font-size: 13px;
+  background: var(--sky-soft); color: var(--ink); }
+.find-tabs button.on .find-count { background: rgb(255 255 255 / 20%); color: #fff; }
+.find-empty { margin: 0; padding: 28px; background: #fff; border: 1px dashed var(--line-2); border-radius: var(--r2); color: var(--text-2); text-align: center; }
+.role-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+.role-grid > li { display: flex; }
+.rg-card { --dc: #4c9cd4; --dbg: #e7f1fa; position: relative; display: flex; flex-direction: column; gap: 8px; width: 100%; text-align: left;
+  padding: 20px 20px 18px 24px; background: #fff; border: 1px solid var(--line); border-radius: var(--r2); font: inherit; color: var(--ink); cursor: pointer;
+  transition: box-shadow .15s, transform .15s; overflow: hidden; }
+.rg-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--dc); }
+.rg-card:hover { box-shadow: 0 8px 24px rgb(34 49 82 / 12%); transform: translateY(-2px); }
+.rg-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rg-dept { display: inline-block; padding: 3px 10px; border-radius: var(--pill); background: var(--dbg); color: var(--ink); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.rg-role { font-size: 20px; line-height: 1.25; font-weight: 800; }
+.rg-prod { color: var(--text-2); font-size: 14px; line-height: 1.4; }
+.rg-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.rg-chip { padding: 3px 10px; border-radius: var(--pill); background: #f3f5f8; color: var(--text); font-size: 13px; font-weight: 600; }
+.rg-open { margin-top: auto; padding-top: 10px; align-self: flex-start; font-size: 14px; font-weight: 700; color: var(--ink); border-bottom: 2px solid var(--dc); }
+.d-prod { --dc: #4c9cd4; --dbg: #e3f0fa; }
+.d-dir { --dc: #6c8fd8; --dbg: #e8eefb; }
+.d-cam { --dc: #2f8fb0; --dbg: #dff0f6; }
+.d-ge { --dc: #e0a43a; --dbg: #fbf0db; }
+.d-art { --dc: #8a7fd0; --dbg: #eeecfa; }
+.d-sound { --dc: #3aa99a; --dbg: #ddf3ef; }
+.d-post { --dc: #6793a7; --dbg: #e6eef2; }
+.d-other { --dc: #9aa6b8; --dbg: #eef1f5; }
+.find-more { display: flex; justify-content: center; }
+.find-more .cta-quiet { padding: 12px 28px; font-size: 15px; }
+@media (max-width: 1000px) { .role-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .role-grid { grid-template-columns: 1fr; }
+  .find-hero { padding: 24px 20px 0; background: var(--sky-soft); }
+  .find-hero h1 { font-size: 30px; }
+}
