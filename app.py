@@ -375,21 +375,24 @@ def attach_members(conn, result):
     their email, and list every eligible member (so a producer can reach members outside the top 10 too)."""
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     cur.execute(
-        f"""SELECT e.crew_id, e.name, e.predicted_score, d.email, d.grad_year
+        f"""SELECT e.crew_id, e.name, e.predicted_score, d.email, d.grad_year, p.photo
             FROM {result["filtered_table_name"]} e JOIN crew_directory d USING (crew_id)
+            LEFT JOIN crew_profiles p ON p.email = d.email
             WHERE e.crew_id LIKE 'U%%' AND d.email IS NOT NULL
             ORDER BY e.predicted_score DESC, e.name LIMIT 25""")
     members = cur.fetchall()
     cur.close()
     emails = {m["crew_id"]: m["email"] for m in members}
+    photos = {m["crew_id"]: m["photo"] for m in members}
     top_ids = set()
     for c in result["recommended_crew"]:
         c["email"] = emails.get(c["crew_id"])   # app members open their CrewCall profile
+        c["photo"] = photos.get(c["crew_id"])   # and show their profile photo
         top_ids.add(c["crew_id"])
         if c.get("grad_year") is not None:
             c["grad_year"] = int(c["grad_year"])
     result["members_eligible"] = [
-        {"crew_id": m["crew_id"], "name": m["name"], "email": m["email"],
+        {"crew_id": m["crew_id"], "name": m["name"], "email": m["email"], "photo": m["photo"],
          "grad_year": int(m["grad_year"]) if m["grad_year"] is not None else None,
          "predicted_score": float(m["predicted_score"])}
         for m in members if m["crew_id"] not in top_ids]

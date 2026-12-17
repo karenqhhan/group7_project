@@ -789,6 +789,39 @@ def delete_posting(pid):
     return jsonify({"deleted": pid})
 
 
+@bp.route("/api/postings/<int:pid>/edit", methods=["POST"])
+def edit_posting(pid):
+    """Posters can change their own crew call; the top 10 is re-ranked from the new details."""
+    body = request.get_json(force=True) or {}
+    email = body.get("email", "").lower()
+    old = query("SELECT * FROM postings WHERE id = %s AND producer_email = %s", (pid, email), one=True)
+    if not old:
+        return jsonify({"error": "You can only edit crew calls you posted."}), 400
+    text = lambda k: (str(body.get(k) or "")).strip() or None
+    start, end = text("start_date"), text("end_date") or text("start_date")
+    if start and end and end < start:
+        return jsonify({"error": "End date is before the start date."}), 400
+    hours = float(body.get("hours_per_day") or 0)
+    if not 1 <= hours <= 24:
+        return jsonify({"error": "Add the hours per day (1 to 24)."}), 400
+    days = 1
+    if start and end:
+        from datetime import date as _d
+        days = max((_d.fromisoformat(end) - _d.fromisoformat(start)).days + 1, 1)
+    row = query("""UPDATE postings SET project_title = %s, logline = %s, director_name = %s, start_date = %s, end_date = %s,
+                          days = %s, location = %s, hours_per_day = %s, pay_per_day = %s, crew_size = %s,
+                          needs_license = %s, details = %s, other_contact = %s
+                   WHERE id = %s RETURNING *""",
+                (text("project_title") or old["project_title"], text("logline"), text("director_name"), start, end,
+                 days, text("location"), hours, float(body.get("pay_per_day") or 0), int(body.get("crew_size") or 0),
+                 bool(body.get("needs_license")) or (old["role_text"] or "").lower() == "driver", text("details"),
+                 text("other_contact"), pid), one=True)
+    row["role_text"], row["project_text"] = display_role(row["role_text"]), display_project(row["project_text"])
+    for k in ("start_date", "end_date"):
+        row[k] = row[k].isoformat() if row.get(k) else None
+    return jsonify(row)
+
+
 # ---------------- 8. Skill endorsements and reviews ----------------
 @bp.route("/api/crew/<crew_id>/reviews", methods=["GET", "POST"])
 def reviews(crew_id):

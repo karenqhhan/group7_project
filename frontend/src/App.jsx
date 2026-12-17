@@ -1680,7 +1680,7 @@ function AlsoOnCrewCall({ members, user, postingId }) {
       <p className="stat" style={{ marginTop: 0 }}>Members who fit this role but aren't in the top 10. You can message them or send a role request.</p>
       <ul className="person-list">{members.map((c) => (
         <li key={c.crew_id}>
-          <span className="person"><Avatar size={40} /><span><b>{c.name}</b>
+          <span className="person"><Avatar src={c.photo} size={40} /><span><b>{c.name}</b>
             <span className="stat">{[c.grad_year && `Class of ${c.grad_year}`, `Predicted ${Number(c.predicted_score).toFixed(2)}`].filter(Boolean).join(" · ")}</span></span></span>
           <span className="row"><MemberActions c={c} user={user} postingId={postingId} /></span>
         </li>
@@ -1705,7 +1705,7 @@ function RoleResult({ role, result, posting, user }) {
           {crew.map((c, i) => (
             <Fragment key={c.crew_id}>
             <tr>
-              <td>{i + 1}</td><td><span className="who-cell"><Avatar size={32} /><span className="who-name">{c.name}<OnCrewCall c={c} /></span></span></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
+              <td>{i + 1}</td><td><span className="who-cell"><Avatar src={c.photo} size={32} /><span className="who-name">{c.name}<OnCrewCall c={c} /></span></span></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
               <td>{yes(c.portfolio_seen)}</td><td>{yes(c.prior_set_experience)}</td>
               <td>{c.predicted_score ?? c.score}</td>
               <td><span className="row top-actions"><MemberActions c={c} user={user} postingId={posting.id} compact /></span></td>
@@ -2051,8 +2051,11 @@ function MyApplications({ user }) {
 
 // One crew call on its own page (linked from a conversation about it).
 // Your own posting on its own page: the post, its applicants, and the model's suggested crew, each in its own section.
-function ManagePosting({ posting, user }) {
+function ManagePosting({ posting: initial, user }) {
   const go = useContext(Nav);
+  const [posting, setPosting] = useState(initial);
+  const [editing, setEditing] = useState(false);
+  const [version, setVersion] = useState(0);   // bumped after an edit, so the top 10 is ranked again
   const startDM = useContext(DM);
   const [apps, setApps] = useState(null);
   const [top, setTop] = useState(null);
@@ -2062,8 +2065,9 @@ function ManagePosting({ posting, user }) {
     api(`/api/postings/${posting.id}/interest`).then(setApps);
     api(`/api/postings/${posting.id}/read`, { email: user.email }).catch(() => {});
     api(`/api/postings/${posting.id}/applicants/viewed`, { email: user.email }).catch(() => {});
+    setTop(null);
     api(`/api/postings/${posting.id}/suggested`).then(setTop).catch((x) => setTop({ error: x.message }));
-  }, [posting.id]);
+  }, [posting.id, version]);
   const pay = Number(posting.pay_per_day) ? `$${Number(posting.pay_per_day)}/day` : "Unpaid";
   async function remove() {
     try { await api(`/api/postings/${posting.id}/delete`, { email: user.email }); go("mine"); } catch (x) { setErr(x.message); }
@@ -2073,8 +2077,8 @@ function ManagePosting({ posting, user }) {
   return (
     <>
       <div className="card">
-        <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
-          <button className="ghost" onClick={() => go("mine")}>← Roles You Posted</button>
+        <div className="row" style={{ justifyContent: "flex-end", gap: 4, marginBottom: 4 }}>
+          <button type="button" className="pp-edit" aria-label="Edit this posting" title="Edit" onClick={() => setEditing(true)}><PencilIcon /></button>
           <button type="button" className="pp-edit trash-btn" aria-label="Delete this posting" title="Delete" onClick={() => setAsking(true)}><TrashIcon /></button>
         </div>
         <h2 className="pd-title">{posting.role_text}</h2>
@@ -2114,7 +2118,7 @@ function ManagePosting({ posting, user }) {
           <ol className="person-list ranked">{top.recommended_crew.map((c) => (
             <li key={c.crew_id}>
               <button type="button" className="person" onClick={() => openPerson(go, c.email || c.crew_id)}>
-                <Avatar size={40} />
+                <Avatar src={c.photo} size={40} />
                 <span><b>{c.name}</b><span className="stat">{[c.grad_year ? `Class of ${c.grad_year}` : c.school_year, c.safety_status === "Completed" && "Safety trained",
                   c.portfolio_seen ? "Has a reel" : null, c.prior_set_experience ? "Set experience" : null].filter(Boolean).join(" · ")}</span></span>
               </button>
@@ -2127,6 +2131,8 @@ function ManagePosting({ posting, user }) {
         </>)}
       </div>
 
+      {editing && <EditPostingModal posting={posting} user={user} onClose={() => setEditing(false)}
+        onSaved={(p) => { setPosting(p); setEditing(false); setVersion(version + 1); }} />}
       {asking && (
         <div className="modal-bg" onClick={() => setAsking(false)}>
           <div className="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="del-title2" onClick={(e) => e.stopPropagation()}>
@@ -2141,6 +2147,58 @@ function ManagePosting({ posting, user }) {
         </div>
       )}
     </>
+  );
+}
+
+// Edit a crew call you posted: same details as the Post a Role form; saving re-ranks the top 10.
+function EditPostingModal({ posting, user, onClose, onSaved }) {
+  const [f, setF] = useState({
+    project_title: posting.project_title || "", logline: posting.logline || "", director_name: posting.director_name || "",
+    start_date: posting.start_date || "", end_date: posting.end_date || "", location: posting.location || "",
+    hours_per_day: Number(posting.hours_per_day) || 0, pay_per_day: Number(posting.pay_per_day) || 0,
+    crew_size: Number(posting.crew_size) || 0, needs_license: !!posting.needs_license,
+    details: posting.details || "", other_contact: posting.other_contact || "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const set = (k, v) => setF({ ...f, [k]: v });
+  useEffect(() => {
+    const esc = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
+  async function save(e) {
+    e.preventDefault(); setBusy(true); setErr("");
+    try { onSaved(await api(`/api/postings/${posting.id}/edit`, { email: user.email, ...f })); }
+    catch (x) { setErr(x.message); } finally { setBusy(false); }
+  }
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <form className="modal edit-posting" role="dialog" aria-modal="true" aria-labelledby="edit-post-title" onClick={(e) => e.stopPropagation()} onSubmit={save}>
+        <div className="modal-head"><h2 id="edit-post-title">Edit {posting.role_text}</h2><button type="button" className="x-btn" aria-label="Close" onClick={onClose}>×</button></div>
+        <div className="grid2">
+          <label className="f">Project Title<input required value={f.project_title} onChange={(e) => set("project_title", e.target.value)} /></label>
+          <label className="f">Director's Name<input value={f.director_name} onChange={(e) => set("director_name", e.target.value)} /></label>
+        </div>
+        <label className="f" style={{ marginTop: 12 }}>1-Sentence Logline<input value={f.logline} onChange={(e) => set("logline", e.target.value)} /></label>
+        <div className="grid2" style={{ marginTop: 12 }}>
+          <label className="f">Start Date<input type="date" required value={f.start_date} onChange={(e) => set("start_date", e.target.value)} /></label>
+          <label className="f">End Date<input type="date" required value={f.end_date} onChange={(e) => set("end_date", e.target.value)} /></label>
+          <label className="f">Location<input placeholder="e.g. Brooklyn, NY" value={f.location} onChange={(e) => set("location", e.target.value)} /></label>
+          <label className="f">Hours Per Day<NumInput value={f.hours_per_day} onChange={(v) => set("hours_per_day", v)} /></label>
+          <label className="f">Pay ($ per day, 0 = Unpaid)<NumInput value={f.pay_per_day} onChange={(v) => set("pay_per_day", v)} /></label>
+          <label className="f">Crew Size<NumInput value={f.crew_size} onChange={(v) => set("crew_size", v)} /></label>
+        </div>
+        <label className="row check" style={{ marginTop: 12 }}><input type="checkbox" checked={f.needs_license} onChange={(e) => set("needs_license", e.target.checked)} /> Needs a driver's license</label>
+        <label className="f" style={{ marginTop: 12 }}>Contact Information<input value={f.other_contact} onChange={(e) => set("other_contact", e.target.value)} /></label>
+        <label className="f" style={{ marginTop: 12 }}>Additional Details<textarea value={f.details} onChange={(e) => set("details", e.target.value)} /></label>
+        {err && <p className="error">{err}</p>}
+        <p className="row" style={{ marginTop: 16 }}>
+          <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save and Update Top 10"}</button>
+          <button type="button" className="ghost" onClick={onClose}>Cancel</button>
+        </p>
+      </form>
+    </div>
   );
 }
 
