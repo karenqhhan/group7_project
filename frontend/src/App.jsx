@@ -376,15 +376,27 @@ function SignupNudge({ onSignUp }) {
   );
 }
 
+const HOME_ICONS = {
+  post: <><path d="M3.5 10h17v9.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V10z" /><path d="M3.3 10 2.8 6.6a1 1 0 0 1 .8-1.1l14.8-2.4a1 1 0 0 1 1.2.8l.5 3.1L3.3 10z" /><path d="m8 4.6 2.3 3.6M13 3.8l2.3 3.6" /></>,
+  find: <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /><path d="M8 10.5h5M10.5 8v5" /></>,
+  top: <><path d="M7 4h10v4a5 5 0 0 1-10 0V4z" /><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5" /><path d="M12 13v4M8.5 20h7M10 17h4" /></>,
+  crew: <><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8" /><circle cx="16.5" cy="9.5" r="2.4" /><path d="M15.5 14.4c2.4-.2 4.3 1.3 5 4.1" /></>,
+  safety: <><path d="M12 3 5 6v5.5c0 4.4 3 8.2 7 9.5 4-1.3 7-5.1 7-9.5V6l-7-3z" /><path d="m9 12 2.2 2.2L15.5 10" /></>,
+  reel: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="7.8" r="1.6" /><circle cx="12" cy="16.2" r="1.6" /><circle cx="7.8" cy="12" r="1.6" /><circle cx="16.2" cy="12" r="1.6" /></>,
+};
+const HomeIcon = ({ name }) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{HOME_ICONS[name]}</svg>
+);
+
 function Landing({ go, pickRole, signedIn, signUp }) {
   const [st, setSt] = useState(null);
   useEffect(() => { api("/api/stats").then(setSt).catch(() => setSt(null)); }, []);
   return (
     <div className="landing">
       <section className="hero">
-        <div className="hero-inner">
-          <p className="eyebrow">For NYU student productions</p>
-          <h1>Fill the Hard-to-Fill Crew Calls.</h1>
+        <div className="hero-inner hero-split">
+          <div className="hero-copy">
+          <h1>Find Your Crew.<br />Find Your Next Set.</h1>
           <p className="lede">CrewCall helps NYU film students find crew for their shoots and land roles on set, built by students, for students.</p>
           {signedIn ? (
             <div className="row">
@@ -401,34 +413,57 @@ function Landing({ go, pickRole, signedIn, signUp }) {
               <p className="hero-note">Already a member? <button className="link" onClick={signUp}>Log in</button></p>
             </>
           )}
+          </div>
+          <div className="hero-art" role="img" aria-label="Illustration of a film crew at work" />
         </div>
       </section>
       {!signedIn && <SignupNudge onSignUp={signUp} />}
 
-      <section className="index">
-        <h2 className="section-title">How It Works</h2>
-        <div className="trio">
-          <div><span className="num">1</span><h3>Post a Role</h3><p>Post a role for your production, indicating what you're looking for.</p></div>
-          <div><span className="num">2</span><h3>Find Who Fits</h3><p>We find the NYU students who meet the role's basic requirements.</p></div>
-          <div><span className="num">3</span><h3>Get the Top 10</h3><p>We score each match on likely performance and show you the top 10.</p></div>
+      <section className="band band-white">
+        <div className="band-inner">
+          <h2 className="section-title">How It Works</h2>
+          <div className="trio trio-icons">
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="post" /></span><span className="num">1</span><h3>Post a Role</h3><p>Post a role for your production, indicating what you're looking for.</p></div>
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="find" /></span><span className="num">2</span><h3>Find Who Fits</h3><p>We find the NYU students who meet the role's basic requirements.</p></div>
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="top" /></span><span className="num">3</span><h3>Get the Top 10</h3><p>We score each match on likely performance and show you the top 10.</p></div>
+          </div>
         </div>
+      </section>
 
-        <h2 className="section-title">Most-Wanted Roles in the Directory</h2>
-        <div className="stats stats-dir">
-          <div><b>{st ? st.people : "—"}</b><span>crew in the directory</span></div>
-          <div><b>{st ? st.safety_trained : "—"}</b><span>safety-trained (FMTV-UT 101)</span></div>
-          <div><b>{st ? st.with_portfolio : "—"}</b><span>with a portfolio or reel</span></div>
+      <section className="band band-sky">
+        <div className="band-inner">
+          <h2 className="section-title">Most-Wanted Roles in the Directory</h2>
+          <div className="stats stats-dir stats-fun">
+            <div><span className="stat-ico" aria-hidden="true"><HomeIcon name="crew" /></span><b>{st ? st.people : "—"}</b><span>crew in the directory</span></div>
+            <div><span className="stat-ico" aria-hidden="true"><HomeIcon name="safety" /></span><b>{st ? st.safety_trained : "—"}</b><span>safety-trained (FMTV-UT 101)</span></div>
+            <div><span className="stat-ico" aria-hidden="true"><HomeIcon name="reel" /></span><b>{st ? st.with_portfolio : "—"}</b><span>with a portfolio or reel</span></div>
+          </div>
+          <div className="bento">
+            {(st ? st.roles : []).map((r, i) => (
+              <button key={r.role} className={`tile t${i % 4}`} onClick={() => pickRole(r.role)}>
+                <span className="tile-role">{r.role}</span>
+                <span className="tile-count">{r.people} people</span>
+              </button>
+            ))}
+          </div>
         </div>
+      </section>
 
-        <div className="bento">
-          {(st ? st.roles : []).map((r, i) => (
-            <button key={r.role} className={`tile t${i % 4}`} onClick={() => pickRole(r.role)}>
-              <span className="tile-role">{r.role}</span>
-              <span className="tile-count">{r.people} people</span>
-            </button>
-          ))}
+      <section className="band band-navy">
+        <div className="band-inner cta-band">
+          <div>
+            <h2>Your next shoot starts here.</h2>
+            <p>Find a set to work on, or find the crew your film needs.</p>
+          </div>
+          <div className="row">
+            <button className="cta-quiet" onClick={() => go("discover")}>Find a Role</button>
+            <button className="cta cta-light" onClick={() => go("post")}>Post a Role</button>
+          </div>
         </div>
+      </section>
 
+      <section className="band band-white">
+        <div className="band-inner">
         <figure className="quote quote-photo">
           <img src="/alan-parker.jpg" alt="Alan Parker" width="160" height="160" />
           <div>
@@ -436,6 +471,7 @@ function Landing({ go, pickRole, signedIn, signUp }) {
             <figcaption><cite>Alan Parker, British director</cite></figcaption>
           </div>
         </figure>
+        </div>
       </section>
     </div>
   );
