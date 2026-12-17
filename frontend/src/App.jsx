@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { Fragment, createContext, useContext, useEffect, useRef, useState } from "react";
 
 // Any crew call or applicant row can start a 1:1 conversation through this.
 const DM = createContext(() => {});
@@ -18,6 +18,20 @@ async function api(path, body) {
 
 const PLACEHOLDER = "/avatar-placeholder.png";
 const Avatar = ({ src, size = 32 }) => <img className="avatar" src={src || PLACEHOLDER} alt="" width={size} height={size} />;
+
+// Number field that keeps what you type as text, so typing replaces the "0" (no "0500")
+// and the field can be cleared. Empty shows a grey "0" and counts as 0.
+const numText = (v) => (Number(v) ? String(Number(v)) : "");
+function NumInput({ value, onChange, ...rest }) {
+  const [text, setText] = useState(numText(value));
+  useEffect(() => { if (Number(text || 0) !== Number(value || 0)) setText(numText(value)); }, [value]);
+  return <input type="text" inputMode="decimal" placeholder="0" {...rest} value={text}
+    onChange={(e) => {
+      const t = e.target.value.replace(/[^\d.]/g, "").replace(/^0+(?=\d)/, "");
+      if ((t.match(/\./g) || []).length > 1) return;
+      setText(t); onChange(t === "" || t === "." ? 0 : Number(t));
+    }} />;
+}
 
 // Photo crop step: drag to reposition, slider to zoom, saved as a small 256 px square.
 const CROP = 240;
@@ -83,26 +97,46 @@ const readFile = (file) => new Promise((resolve, reject) => {
 const yes = (v) => (v ? "Yes" : "No");
 
 // ---------------------------------------------------------------- app shell
+// Each page has its own address (#/discover, #/posting/12, ...) so the browser's back and forward buttons work.
+const OPEN_PAGES = ["home", "account"];
+const pageFromHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
+
 export default function App() {
-  const [tab, setTab] = useState("home");
+  const [page, setPage] = useState(pageFromHash);
+  const [tab, pageArg] = page.split("/");
+  const setTab = (t, replace) => {
+    if (pageFromHash() === t) return;
+    if (replace) window.location.replace(`#/${t}`); else window.location.hash = `/${t}`;
+    setPage(t);
+  };
+  useEffect(() => {
+    const onHash = () => { setPage(pageFromHash()); setMenu(false); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [presetRole, setPresetRole] = useState("");
   const [email, setEmail] = useState(localStorage.getItem("email") || "");
   const [user, setUser] = useState({});
+  const [loaded, setLoaded] = useState(!email);
 
   useEffect(() => {
     if (!email) return;
-    api(`/api/me?email=${encodeURIComponent(email)}`).then(setUser).catch(() => setUser({}));
+    api(`/api/me?email=${encodeURIComponent(email)}`).then(setUser).catch(() => setUser({})).finally(() => setLoaded(true));
   }, [email]);
 
   const onboarded = !!(user.email_verified && user.display_name && user.has_crew_profile);
   const [want, setWant] = useState(null);
   // LinkedIn-style gate: the landing page is open, everything else asks you to sign up first.
   const go = (t) => {
-    if (t !== "home" && t !== "account" && !onboarded) { setWant(t); setTab("account"); } else setTab(t);
+    if (!OPEN_PAGES.includes(t.split("/")[0]) && !onboarded) { setWant(t); setTab("account"); } else setTab(t);
   };
+  useEffect(() => {   // landing on a members-only address (a link, or the back button after logging out)
+    if (loaded && !onboarded && !OPEN_PAGES.includes(tab)) { setWant(page); setTab("account", true); }
+  }, [loaded, onboarded, page]);
   useEffect(() => {
-    if (onboarded && want) { setTab(want); setWant(null); }
+    if (onboarded && want) { setTab(want, true); setWant(null); }
   }, [onboarded, want]);
+  const canSee = (t) => tab === t && (onboarded || OPEN_PAGES.includes(t));
   function logOut() {
     localStorage.removeItem("email"); setEmail(""); setUser({}); setTab("home");
   }
@@ -156,16 +190,17 @@ export default function App() {
           ) : <button className="primary" onClick={() => go("account")}>Sign Up or Log In</button>}
         </span>
       </header>
-      {tab === "home" && <Landing go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
+      {canSee("home") && <Landing go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
       <DM.Provider value={startDM}><Nav.Provider value={go}>
       <main>
-        {tab === "account" && <Profile user={user} onUser={signedIn} go={go} want={want} />}
-        {tab === "post" && <PostRole key={presetRole} presetRole={presetRole} user={user} onUser={signedIn} goAccount={() => go("account")} />}
-        {tab === "discover" && <Discover user={user} />}
-        {tab === "search" && <Search user={user} />}
-        {tab === "mine" && <MyPostings user={user} />}
-        {tab === "apps" && <MyApplications user={user} />}
-        {tab === "messages" && <Messages key={dmTarget ? dmTarget.email : "all"} user={user} target={dmTarget}
+        {canSee("account") && <Profile user={user} onUser={signedIn} go={go} want={want && want.split("/")[0]} />}
+        {canSee("post") && <PostRole key={presetRole} presetRole={presetRole} user={user} onUser={signedIn} goAccount={() => go("account")} />}
+        {canSee("discover") && <Discover user={user} />}
+        {canSee("search") && <Search user={user} />}
+        {canSee("mine") && <MyPostings user={user} />}
+        {canSee("apps") && <MyApplications user={user} />}
+        {canSee("posting") && <PostingPage key={pageArg} id={Number(pageArg)} user={user} />}
+        {canSee("messages") && <Messages key={dmTarget ? dmTarget.email : "all"} user={user} target={dmTarget}
           onRead={(l) => setUnread(l.reduce((n, c) => n + Number(c.unread), 0))} />}
       </main>
       </Nav.Provider></DM.Provider>
@@ -308,6 +343,14 @@ function ProfileStep({ user, onUser }) {
   const [photoErr, setPhotoErr] = useState("");
   const picked = p.roles_wanted ? p.roles_wanted.split(", ").filter(Boolean) : [];
   const toggleRole = (r) => set("roles_wanted", (picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r]).join(", "));
+  const typed = picked.filter((r) => !POSITIONS.includes(r));   // roles written in under "Other"
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [otherRole, setOtherRole] = useState("");
+  const addOther = () => {
+    const add = otherRole.split(",").map((x) => x.trim()).filter((x) => x && !picked.some((y) => y.toLowerCase() === x.toLowerCase()));
+    if (add.length) set("roles_wanted", [...picked, ...add].join(", "));
+    setOtherRole("");
+  };
   return (
     <div className="card">
       <h2>Your Profile</h2>
@@ -342,7 +385,7 @@ function ProfileStep({ user, onUser }) {
             <option value="">Pick one</option>{["Completed", "In progress", "Not completed"].map((v) => <option key={v}>{v}</option>)}
           </select>
         </label>
-        <label className="f">Minimum Day Rate ($, 0 = Will Work Unpaid)<input type="number" min="0" value={p.min_rate} onChange={(e) => set("min_rate", Number(e.target.value))} /></label>
+        <label className="f">Minimum Day Rate ($, 0 = Will Work Unpaid)<NumInput value={p.min_rate} onChange={(v) => set("min_rate", v)} /></label>
       </div>
       <h3 className="section">Roles & Experience</h3>
       <p className="f-label">Roles You're Interested In</p>
@@ -350,7 +393,18 @@ function ProfileStep({ user, onUser }) {
         {POSITIONS.map((r) => (
           <button type="button" key={r} className={`chip ${picked.includes(r) ? "on" : ""}`} onClick={() => toggleRole(r)}>{r}</button>
         ))}
+        {typed.map((r) => (
+          <button type="button" key={r} className="chip on" title="Click to remove" onClick={() => toggleRole(r)}>{r} ×</button>
+        ))}
+        <button type="button" className={`chip ${otherOpen ? "on" : ""}`} onClick={() => setOtherOpen(!otherOpen)}>Other (write your own)</button>
       </div>
+      {otherOpen && (
+        <div className="row" style={{ marginTop: 12 }}>
+          <input placeholder="e.g. DIT, Drone Operator" value={otherRole} onChange={(e) => setOtherRole(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOther(); } }} />
+          <button type="button" className="ghost" disabled={!otherRole.trim()} onClick={addOther}>Add Role</button>
+        </div>
+      )}
       <label className="f" style={{ marginTop: 16 }}>Bio
         <textarea placeholder="A few lines about you and what you like working on" value={p.bio} onChange={(e) => set("bio", e.target.value)} />
       </label>
@@ -570,6 +624,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
   const [positions, setPositions] = useState(presetRole ? [presetRole] : []);
   const [other, setOther] = useState("");
   const [results, setResults] = useState([]);
+  const [roleTab, setRoleTab] = useState(0);
   const [error, setError] = useState("");
   const [choices, setChoices] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -588,6 +643,8 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
     const roles = [...positions, ...other.split(",").map((x) => x.trim()).filter(Boolean)];
     if (!roles.length) { setError("Pick at least one crew position."); return; }
     if (form.end_date && form.start_date && form.end_date < form.start_date) { setError("End date is before the start date."); return; }
+    if (!(form.Daily_Hours >= 1 && form.Daily_Hours <= 24)) { setError("Hours per shoot day must be between 1 and 24."); return; }
+    if (!(form.Crew_Size >= 1)) { setError("Crew size must be at least 1."); return; }
     const Days = shootDays(form.start_date, form.end_date);
     const Description = `Shooting ${md(form.start_date)} to ${md(form.end_date)} in ${form.location}. ${form.logline} ${form.details}`.trim();
     setBusy(true);
@@ -602,7 +659,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
         out.push({ role, result: r, posting });
       }
       set("Project_Text", projectLabel);
-      setResults(out);
+      setResults(out); setRoleTab(0);
     } catch (e2) {
       setError(e2.message);
       const d = e2.data || {};
@@ -646,10 +703,10 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
           <label className="f">Production Start Date<input type="date" required value={form.start_date} onChange={(e) => set("start_date", e.target.value)} /></label>
           <label className="f">Production End Date<input type="date" required value={form.end_date} onChange={(e) => set("end_date", e.target.value)} /></label>
           <label className="f">Location<input required placeholder="City, State, Country" value={form.location} onChange={(e) => set("location", e.target.value)} /></label>
-          <label className="f">Hours Per Shoot Day<input type="number" min="1" max="24" value={form.Daily_Hours} onChange={(e) => set("Daily_Hours", Number(e.target.value))} /></label>
-          <label className="f">Crew Size<input type="number" min="1" value={form.Crew_Size} onChange={(e) => set("Crew_Size", Number(e.target.value))} /></label>
-          <label className="f">Pay Per Day ($, 0 = Unpaid)<input type="number" min="0" value={form.Pay_Per_Day} onChange={(e) => set("Pay_Per_Day", Number(e.target.value))} /></label>
-          <label className="f">Required PA / Set Hours (Optional)<input type="number" min="0" value={form.Required_Hours} onChange={(e) => set("Required_Hours", Number(e.target.value))} /></label>
+          <label className="f">Hours Per Shoot Day<NumInput required placeholder="10" value={form.Daily_Hours} onChange={(v) => set("Daily_Hours", v)} /></label>
+          <label className="f">Crew Size<NumInput required placeholder="10" value={form.Crew_Size} onChange={(v) => set("Crew_Size", v)} /></label>
+          <label className="f">Pay Per Day ($, 0 = Unpaid)<NumInput value={form.Pay_Per_Day} onChange={(v) => set("Pay_Per_Day", v)} /></label>
+          <label className="f">Required PA / Set Hours (Optional)<NumInput value={form.Required_Hours} onChange={(v) => set("Required_Hours", v)} /></label>
         </div>
         <label className="row check"><input type="checkbox" checked={form.Needs_License} onChange={(e) => set("Needs_License", e.target.checked)} /> This role needs a driver's license</label>
         {form.start_date && form.end_date && <p className="stat">{shootDays(form.start_date, form.end_date)} shoot day(s)</p>}
@@ -692,7 +749,19 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
           </p>
         </div>
       )}
-      {results.map((x) => <RoleResult key={x.posting.id} role={x.role} result={x.result} posting={x.posting} user={user} />)}
+      {results.length > 1 && (
+        <div className="role-tabs" role="tablist">
+          {results.map((x, i) => (
+            <button key={x.posting.id} type="button" role="tab" aria-selected={i === roleTab} className={i === roleTab ? "active" : ""}
+              onClick={() => setRoleTab(i)}>{x.role}</button>
+          ))}
+        </div>
+      )}
+      {results.map((x, i) => (   // every list stays mounted so Book clicks aren't lost when switching tabs
+        <div key={x.posting.id} hidden={i !== roleTab}>
+          <RoleResult role={x.role} result={x.result} posting={x.posting} user={user} />
+        </div>
+      ))}
     </>
   );
 }
@@ -712,22 +781,24 @@ function RoleResult({ role, result, posting, user }) {
         <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Safety Training</th><th>Portfolio</th><th>Set Experience</th><th>Predicted Rating</th><th></th></tr></thead>
         <tbody>
           {crew.map((c, i) => (
-            <tr key={c.crew_id}>
+            <Fragment key={c.crew_id}>
+            <tr>
               <td>{i + 1}</td><td><span className="who-cell"><Avatar size={28} />{c.name}</span></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
               <td>{yes(c.portfolio_seen)}</td><td>{yes(c.prior_set_experience)}</td>
               <td>{c.predicted_score ?? c.score}</td>
               <td className="row">
-                <button className="ghost" onClick={() => setOpenCrew(openCrew === c.crew_id ? null : c.crew_id)}>Profile</button>
+                <button className="ghost" onClick={() => setOpenCrew(openCrew === c.crew_id ? null : c.crew_id)}>{openCrew === c.crew_id ? "Close" : "Profile"}</button>
                 <button className="ghost" disabled={booked.includes(c.crew_id)} onClick={async () => {
                   await api(`/api/postings/${posting.id}/book`, { crew_id: c.crew_id });
                   setBooked([...booked, c.crew_id]);
                 }}>{booked.includes(c.crew_id) ? "Booked" : "Book"}</button>
               </td>
             </tr>
+            {openCrew === c.crew_id && <tr className="open-row"><td colSpan={8}><CrewCard crewId={c.crew_id} reviewer={user.email} /></td></tr>}
+            </Fragment>
           ))}
         </tbody>
       </table>
-      {openCrew && <CrewCard crewId={openCrew} reviewer={user.email} />}
     </div>
   );
 }
@@ -788,7 +859,8 @@ function PostingList({ list, user, empty, statusOf }) {
       <table>
         <tbody>
           {list.map((p) => (
-            <tr key={p.id}>
+            <Fragment key={p.id}>
+            <tr>
               <td><b>{p.role_text}</b>{p.producer_email.startsWith("sample.") && <> <span className="badge">Sample</span></>}
                 {p.project_title && <div className="stat">{p.project_title}</div>}</td>
               <td>{p.project_text}{p.location && <div className="stat">{p.location}</div>}</td>
@@ -799,10 +871,11 @@ function PostingList({ list, user, empty, statusOf }) {
                   {a.created_at && <div className="stat">Applied {timeShort(a.created_at)}</div>}</td>); })()}
               <td><button className="ghost" onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? "Close" : "Open"}</button></td>
             </tr>
+            {open === p.id && <tr className="open-row"><td colSpan={statusOf ? 6 : 5}><PostingDetail key={p.id} posting={p} user={user} /></td></tr>}
+            </Fragment>
           ))}
         </tbody>
       </table>
-      {open && list.some((p) => p.id === open) && <PostingDetail key={open} posting={list.find((p) => p.id === open)} user={user} />}
     </>
   );
 }
@@ -902,6 +975,21 @@ function MyApplications({ user }) {
   );
 }
 
+// One crew call on its own page (linked from a conversation about it).
+function PostingPage({ id, user }) {
+  const list = usePostings();
+  const go = useContext(Nav);
+  const posting = list && list.find((p) => p.id === id);
+  return (
+    <div className="card">
+      <p style={{ marginTop: 0 }}><button className="ghost" onClick={() => window.history.back()}>← Back</button></p>
+      {!list ? <p className="stat">Loading…</p>
+        : posting ? <PostingDetail posting={posting} user={user} />
+        : <><p className="stat">This crew call isn't open anymore.</p><button className="ghost" onClick={() => go("discover")}>Browse Open Crew Calls</button></>}
+    </div>
+  );
+}
+
 function timeShort(iso) {
   if (!iso) return "";
   const d = new Date(iso), now = new Date();
@@ -930,6 +1018,9 @@ function Messages({ user, target, onRead }) {
   }
   const context = thread && [...thread.messages].reverse().find((m) => m.posting_id && m.role_text);
   const pendingPosting = target && target.email === active && target.posting;
+  const go = useContext(Nav);
+  const postingId = (context && context.posting_id) || (pendingPosting && pendingPosting.id);
+  const ownPosting = (pendingPosting && pendingPosting.producer_email === user.email) || (context && context.producer_email === user.email);
 
   async function send() {
     setErr("");
@@ -965,9 +1056,13 @@ function Messages({ user, target, onRead }) {
               const c = context || { role_text: pendingPosting.role_text, project_title: pendingPosting.project_title, project_text: pendingPosting.project_text, start_date: pendingPosting.start_date, end_date: pendingPosting.end_date, location: pendingPosting.location };
               return (
                 <div className="dm-context">
-                  <span className="stat">About this crew call</span>
-                  <b>{c.role_text}{c.project_title && ` · ${c.project_title}`}</b>
-                  <span className="stat">{[c.project_text, c.start_date && dateRange(c.start_date, c.end_date), c.location].filter(Boolean).join(" · ")}</span>
+                  <span className="dm-context-text">
+                    <span className="stat">About this crew call</span>
+                    <b>{c.role_text}{c.project_title && ` · ${c.project_title}`}</b>
+                    <span className="stat">{[c.project_text, c.start_date && dateRange(c.start_date, c.end_date), c.location].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  {postingId && <button className="ghost" onClick={() => go(`posting/${postingId}`)}>
+                    {ownPosting ? "View Crew Call" : "View Crew Call / Apply"}</button>}
                 </div>
               );
             })()}

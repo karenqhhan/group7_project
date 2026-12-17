@@ -434,7 +434,7 @@ def dm_thread():
     email, other = request.args.get("email", "").lower(), request.args.get("with", "").lower()
     query("UPDATE dms SET read_at = NOW() WHERE recipient = %s AND sender = %s AND read_at IS NULL", (email, other))
     msgs = query("""SELECT d.id, d.sender, d.text, d.created_at, d.posting_id, p.role_text, p.project_title,
-                           p.project_text, p.start_date, p.end_date, p.location
+                           p.project_text, p.start_date, p.end_date, p.location, p.producer_email
                     FROM dms d LEFT JOIN postings p ON p.id = d.posting_id
                     WHERE (sender = %s AND recipient = %s) OR (sender = %s AND recipient = %s) ORDER BY d.id""",
                  (email, other, other, email))
