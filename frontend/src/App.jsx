@@ -700,24 +700,21 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
           </select>
         </label>
         <label className="f">Minimum Day Rate ($, 0 = Will Work Unpaid)<NumInput value={p.min_rate} onChange={(v) => set("min_rate", v)} /></label>
-        <label className="f">Availability Notes (Optional)<input placeholder="e.g. free most of March" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
-      </div>
-      <h3 className="section">When and Where You Can Work</h3>
-      <div className="grid2">
+        <div className="f">Days You Can Work
+          <div className="chips" style={{ marginTop: 6 }}>
+            {WEEKDAYS.map((d) => {
+              const days = (p.available_days || "").split(";").filter(Boolean);
+              const on = days.includes(d);
+              return <button type="button" key={d} className={`chip ${on ? "on" : ""}`}
+                onClick={() => set("available_days", WEEKDAYS.filter((x) => (x === d ? !on : days.includes(x))).join(";"))}>{d}</button>;
+            })}
+          </div>
+        </div>
+        <label className="f">General Availability<input placeholder="e.g. weekends, free most of March" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
         <label className="f">Most Hours a Day
           <input type="number" min="1" max="24" placeholder="e.g. 12" value={p.max_daily_hours ?? ""} onChange={(e) => set("max_daily_hours", e.target.value)} /></label>
         <label className="f">Where You Can Work
           <input placeholder="e.g. Manhattan, Brooklyn, or Anywhere" value={p.work_locations || ""} onChange={(e) => set("work_locations", e.target.value)} /></label>
-      </div>
-      <div className="f" style={{ marginTop: 16 }}>Days You Can Work
-        <div className="chips" style={{ marginTop: 6 }}>
-          {WEEKDAYS.map((d) => {
-            const days = (p.available_days || "").split(";").filter(Boolean);
-            const on = days.includes(d);
-            return <button type="button" key={d} className={`chip ${on ? "on" : ""}`}
-              onClick={() => set("available_days", WEEKDAYS.filter((x) => (x === d ? !on : days.includes(x))).join(";"))}>{d}</button>;
-          })}
-        </div>
       </div>
       </>)}
       {show("skills") && (<>
@@ -895,6 +892,10 @@ function ProducerStep({ user, onUser }) {
       {notes}
     </div>
   );
+}
+
+function FactRow({ label, value, ok }) {
+  return <div className="fact-row"><dt>{label}</dt><dd className={ok ? "ok" : ""}>{ok && <span className="tick">✓ </span>}{value}</dd></div>;
 }
 
 function Fact({ label, value, ok }) {
@@ -1076,15 +1077,15 @@ function PublicProfile({ email, own, onEdit }) {
           {roles.length ? <div className="chips">{roles.map((r) => <span key={r} className="chip on static">{r}</span>)}</div> : empty("Add", "roles")}
         </Section></div>}
         <div className="card"><Section title="Work Details" to="work">
-          <div className="facts">
-            <Fact label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
-            {who.producer_verified && <Fact label="Verified Project" value={who.production_name} ok />}
-            <Fact label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will Work Unpaid"} />
-            {prof.availability && <Fact label="Availability" value={prof.availability} />}
-            {prof.max_daily_hours && <Fact label="Most Hours a Day" value={`${Number(prof.max_daily_hours)} h`} />}
-            {prof.available_days && <Fact label="Days" value={prof.available_days.split(";").join(", ")} />}
-            {prof.work_locations && <Fact label="Where" value={prof.work_locations.split(";").slice(0, 3).join(", ") + (prof.work_locations.split(";").length > 3 ? " and more" : "")} />}
-          </div>
+          <dl className="fact-rows">
+            <FactRow label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
+            <FactRow label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will work unpaid"} />
+            {prof.available_days && <FactRow label="Days You Can Work" value={prof.available_days.split(";").join(", ")} />}
+            {prof.availability && <FactRow label="General Availability" value={prof.availability} />}
+            {prof.max_daily_hours && <FactRow label="Most Hours a Day" value={`${Number(prof.max_daily_hours)} hours`} />}
+            {prof.work_locations && <FactRow label="Where You Can Work" value={prof.work_locations.split(";").join(", ")} />}
+            {who.producer_verified && <FactRow label="Verified Project" value={who.production_name} ok />}
+          </dl>
         </Section></div>
       </>)}
       {tab === "skills" && (<>
