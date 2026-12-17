@@ -60,33 +60,34 @@ function NavDrop({ id, label, open, setOpen, active, right, children }) {
 }
 function NavPostings({ user, go }) {
   const [list, setList] = useState(null);
-  useEffect(() => { api("/api/postings").then((l) => setList(l.filter((p) => p.producer_email === user.email))); }, [user.email]);
+  useEffect(() => { api("/api/postings").then((l) => setList(l.filter((p) => p.producer_email === user.email).sort((a, b) => b.id - a.id))); }, [user.email]);
   return (<>
-    <p className="drop-title">My Postings</p>
+    <div className="drop-head"><p className="drop-title">My Postings</p>
+      <button className="link drop-all" onClick={() => go("mine")}>View All{list && list.length ? ` (${list.length})` : ""}</button></div>
     {!list ? <p className="stat">Loading…</p> : !list.length ? <p className="stat">You haven't posted any roles yet.</p> : (
-      <ul className="drop-list">{list.slice(0, 4).map((p) => (
+      <ul className="drop-list">{list.slice(0, 2).map((p) => (
         <li key={p.id}><button onClick={() => go(`posting/${p.id}`)}><b>{p.role_text}</b><span className="stat">{p.project_title || p.project_text}</span></button></li>
       ))}</ul>
     )}
-    <button className="link drop-all" onClick={() => go("mine")}>View All Postings</button>
   </>);
 }
 function NavApplications({ user, go }) {
   const [rows, setRows] = useState(null);
   useEffect(() => {
     Promise.all([api("/api/postings"), api(`/api/me/applications?email=${encodeURIComponent(user.email)}`)]).then(([ps, apps]) =>
-      setRows(apps.map((a) => ({ ...a, p: ps.find((p) => p.id === a.posting_id) })).filter((a) => a.p)));
+      setRows(apps.map((a) => ({ ...a, p: ps.find((p) => p.id === a.posting_id) })).filter((a) => a.p)
+        .sort((x, y) => String(y.created_at || "").localeCompare(String(x.created_at || "")))));
   }, [user.email]);
   return (<>
-    <p className="drop-title">My Applications</p>
+    <div className="drop-head"><p className="drop-title">My Applications</p>
+      <button className="link drop-all" onClick={() => go("apps")}>View All{rows && rows.length ? ` (${rows.length})` : ""}</button></div>
     {!rows ? <p className="stat">Loading…</p> : !rows.length ? <p className="stat">You haven't applied to any roles yet.</p> : (
-      <ul className="drop-list">{rows.slice(0, 4).map((a) => (
+      <ul className="drop-list">{rows.slice(0, 2).map((a) => (
         <li key={a.posting_id}><button onClick={() => go(`posting/${a.posting_id}`)}>
           <b>{a.p.role_text}</b><span className="stat">{a.p.project_title || a.p.project_text}</span>
-          <span className={`pill ${a.status === "Booked" ? "ok" : ""}`}>{a.status}</span></button></li>
+          <span className={`badge st ${STAGE_CLASS[appStage(a).label] || ""}`}>{a.requested ? requestLabel(a.status) : appStage(a).label}</span></button></li>
       ))}</ul>
     )}
-    <button className="link drop-all" onClick={() => go("apps")}>View All Applications</button>
   </>);
 }
 

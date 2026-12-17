@@ -951,3 +951,6 @@ tr.dept-row .rg-dept { margin-bottom: 4px; font-size: 11px; padding: 2px 8px; }
 .hero.hero-photo::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 52px; pointer-events: none;
   background: linear-gradient(180deg, rgb(243 242 239 / 0%) 0%, var(--page) 100%); }
 .band-warm { background: linear-gradient(180deg, var(--page) 0%, #fff 100%); }
+.drop-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.drop-head .drop-title { margin: 0; }
+.drop-head .drop-all { margin: 0; font-size: 14px; font-weight: 700; white-space: nowrap; }
