@@ -1706,14 +1706,14 @@ function RoleResult({ role, result, posting, user }) {
         {result.eligible_count} people in the directory want this role and are eligible.
         {result.safety_filter_applied && " Only crew with FMTV-UT 101 safety training are shown."}
       </p>
-      {!crew.length && <p className="stat">No one fits this role yet.{/driver/i.test(role) && " Drivers come from CrewCall members who picked Driver and have a license."}</p>}
+      {!crew.length && <p className="stat">No one fits this role yet.</p>}
       {crew.length > 0 && <div className="table-scroll"><table className="top10">
         <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Safety Training</th><th>Portfolio</th><th>Set Experience</th><th>Predicted Rating</th><th></th></tr></thead>
         <tbody>
           {crew.map((c, i) => (
             <Fragment key={c.crew_id}>
             <tr>
-              <td>{i + 1}</td><td><span className="who-cell"><Avatar src={c.photo} size={32} /><span className="who-name">{c.name}<OnCrewCall c={c} /></span></span></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
+              <td>{i + 1}</td><td><span className="who-cell"><Avatar src={c.photo} size={32} /><span className="who-name">{c.name}<OnCrewCall c={c} />{/driver/i.test(role) && c.has_license == null && <span className="who-tag">License not confirmed</span>}</span></span></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
               <td>{yes(c.portfolio_seen)}</td><td>{yes(c.prior_set_experience)}</td>
               <td>{c.predicted_score ?? c.score}</td>
               <td><span className="row top-actions"><MemberActions c={c} user={user} postingId={posting.id} compact /></span></td>

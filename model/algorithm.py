@@ -44,8 +44,9 @@ ROLE_TO_POSITIONS = {
     "Post_Audio_Music": ["pos_sound", "pos_music_composer"],
     "Production_Sound": ["pos_sound"],
     "DP": ["pos_director_of_photography"],
-    # Only people who picked Driver (the survey had no driver column, so these are app members).
-    "Driver": ["pos_driver"],
+    # The survey has no driver column, so Driver posts also take PAs (and "Open to anything").
+    # People who picked Driver rank first on ties; anyone who said they have no license is removed.
+    "Driver": ["pos_driver", "pos_production_assistant"],
     # The survey has one combined column; app profiles pick hair/makeup or costume/wardrobe.
     "Hair_Makeup": ["pos_hair_makeup_wardrobe", "pos_hair_makeup", "pos_costume_wardrobe"],
     "UPM": ["pos_upm_line_producer"],
@@ -293,9 +294,7 @@ def _keeps_row(row, post, positions):
         return False
     if start and end and _overlaps(row.get("booked_dates"), start, end):     # 4
         return False
-    if _is_driver(post) and not _flag(row.get("has_license")):                # 5: drivers must say yes
-        return False
-    if license_required(post) and not _blank(row.get("has_license")) and not _flag(row["has_license"]):
+    if license_required(post) and not _blank(row.get("has_license")) and not _flag(row["has_license"]):  # 5
         return False
     hours = _daily_hours(post)                                               # 6
     if hours is not None and not _blank(row.get("max_daily_hours")) and float(row["max_daily_hours"]) < hours:
@@ -389,10 +388,7 @@ def _materialize(conn, post, target_table):
     # Rules 5-9 use profile fields that fill in as people update their profiles.
     # A blank (NULL) field keeps the person in; only a recorded answer removes them.
     # 5. Driver's license: Driver posts, or any post marked "needs a driver's license".
-    # Driver posts need a recorded "yes"; other posts that ask for a license keep blank answers in.
-    if _is_driver(post) and "has_license" in cols:
-        where.append("d.has_license IS TRUE")
-    elif license_required(post) and "has_license" in cols:
+    if license_required(post) and "has_license" in cols:
         where.append("d.has_license IS NOT FALSE")
 
     # 6. Hours: the posted day is longer than the most hours a day they will work.
@@ -474,9 +470,13 @@ def _score_table(conn, target_table):
     conn.commit()
 
 
-def _fetch_ranked(conn, target_table, limit, seed):
-    """Ties: older student (earlier grad_year), then a shuffle seeded by the post."""
-    has_grad = "grad_year" in _columns(conn, target_table)
+def _fetch_ranked(conn, target_table, limit, seed, prefer=None):
+    """Ties: people who picked `prefer` (Driver posts: pos_driver), then older student (earlier grad_year),
+    then a shuffle seeded by the post."""
+    cols = _columns(conn, target_table)
+    has_grad = "grad_year" in cols
+    lic_col = "has_license," if "has_license" in cols else ""
+    prefer_order = "((';' || COALESCE(positions, '') || ';') LIKE %s) DESC," if prefer else ""
     grad_order = "grad_year ASC NULLS LAST," if has_grad else ""
     grad_col = "grad_year," if has_grad else ""
     cur = conn.cursor()
@@ -484,15 +484,16 @@ def _fetch_ranked(conn, target_table, limit, seed):
     eligible_count = cur.fetchone()[0]
     cur.execute(
         f"""
-        SELECT crew_id, name, year_in_school, school_year, safety_status, {grad_col}
+        SELECT crew_id, name, year_in_school, school_year, safety_status, {grad_col} {lic_col}
                portfolio_seen, prior_set_experience, predicted_score
         FROM {target_table}
         ORDER BY predicted_score DESC,
+                 {prefer_order}
                  {grad_order}
                  md5(%s || '|' || crew_id)
         LIMIT %s
         """,
-        (seed, limit),
+        ((f"%;{prefer};%",) if prefer else ()) + (seed, limit),
     )
     columns = [desc[0] for desc in cur.description]
     rows = [dict(zip(columns, row)) for row in cur.fetchall()]
@@ -537,6 +538,7 @@ def rank_post(conn, post, target_table="eligible_candidates", candidates=None, t
             ranked.append(item)
         ranked.sort(key=lambda row: (
             -row["predicted_score"],
+            0 if (_is_driver(post) and "pos_driver" in str(row.get("positions") or "").split(";")) else 1,
             _grad_order(row.get("grad_year")),
             _shuffle_key(seed, row.get("crew_id")),
         ))
@@ -545,7 +547,7 @@ def rank_post(conn, post, target_table="eligible_candidates", candidates=None, t
     else:
         build_eligible_candidates_table(conn, post, target_table)
         _score_table(conn, target_table)
-        eligible_count, top = _fetch_ranked(conn, target_table, top_n, seed)
+        eligible_count, top = _fetch_ranked(conn, target_table, top_n, seed, "pos_driver" if _is_driver(post) else None)
         for row in top:
             row["year_in_school"] = current_year_in_school(row.get("grad_year"), row["year_in_school"])
             row["school_year"] = _school_year(row["year_in_school"])

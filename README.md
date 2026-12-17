@@ -13,7 +13,7 @@ When a producer posts a role, `/api/predict` calls `rank_post()`:
    2. key roles (Producer, 1st AD, DP, Gaffer, Key Grip) on class shoots: FMTV-UT 101 completed (Tisch rule);
    3. they are still a student on the last shoot day (graduation is taken as May 31 of `grad_year`);
    4. they are not already booked on another shoot with overlapping dates;
-   5. driver's license: Driver posts only rank people who picked Driver and said they have a license; any other post the producer marks "needs a driver's license" removes people who said no;
+   5. they have a driver's license, on Driver posts or any post the producer marks "needs a driver's license" (people who said no are removed; blanks stay in). The survey has no driver column, so Driver posts also take PAs, and people who picked Driver rank first on ties;
    6. the posted hours per day are within the most they will work;
    7. every weekday of the shoot is a day they are available;
    8. the posted pay per day meets their minimum day rate (0 = will work unpaid);
