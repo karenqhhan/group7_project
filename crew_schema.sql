@@ -7,9 +7,14 @@ CREATE TABLE crew_directory (
     first_name           VARCHAR(100) NOT NULL,     -- fake name
     last_name            VARCHAR(100) NOT NULL,     -- fake name
     email                VARCHAR(255),              -- fake, @example.edu
+    grad_year            INT,                       -- expected graduation year (availability filter)
     year_in_school       VARCHAR(20),               -- Freshman..Senior, at sign-up
     safety_status        VARCHAR(30),               -- FMTV-UT 101: Completed / Incomplete / ...
     portfolio_seen       SMALLINT NOT NULL DEFAULT 0,  -- regression x (0/1)
     prior_set_experience SMALLINT NOT NULL DEFAULT 0,  -- regression x (0/1)
-    positions            TEXT NOT NULL              -- ';'-separated pos_* columns they want
+    positions            TEXT NOT NULL,             -- ';'-separated pos_* columns they want
+    -- Filled in from profiles over time. NULL = not answered yet (the filter keeps them).
+    has_license          BOOLEAN,                   -- driver's license, for Driver posts
+    max_daily_hours      NUMERIC(4, 1),             -- most hours a day they will work
+    available_days       TEXT                       -- ';'-separated weekdays, e.g. Fri;Sat;Sun
 );

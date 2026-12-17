@@ -16,14 +16,26 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _optional(r, key, cast):
+    value = (r.get(key) or "").strip()
+    return cast(value) if value else None
+
+
+def _bool(value):
+    return value.lower() in {"1", "true", "yes", "y"}
+
+
 def rows_from_csv(path):
     with open(path, newline="") as fh:
         for r in csv.DictReader(fh):
             positions = ";".join(k for k, v in r.items() if k.startswith("pos_") and v == "1")
             yield (
                 r["crew_id"], r["first_name"], r["last_name"], r["email"],
+                int(r["grad_year"]) if r.get("grad_year") else None,
                 r["year_in_school"], r["safety_status"],
                 int(r["portfolio_seen"]), int(r["prior_set_experience"]), positions,
+                _optional(r, "has_license", _bool), _optional(r, "max_daily_hours", float),
+                _optional(r, "available_days", str),
             )
 
 
@@ -40,9 +52,10 @@ def main():
         with open("crew_schema.sql") as f:
             cur.execute(f.read())
         cur.executemany(
-            "INSERT INTO crew_directory (crew_id, first_name, last_name, email, year_in_school,"
-            " safety_status, portfolio_seen, prior_set_experience, positions)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "INSERT INTO crew_directory (crew_id, first_name, last_name, email, grad_year, year_in_school,"
+            " safety_status, portfolio_seen, prior_set_experience, positions,"
+            " has_license, max_daily_hours, available_days)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             rows,
         )
         conn.commit()

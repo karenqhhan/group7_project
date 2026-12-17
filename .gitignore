@@ -9,3 +9,6 @@ frontend/dist/
 # Personal data: never commit the crew directory CSV
 *crew*.csv
 private_data/
+
+# macOS
+.DS_Store

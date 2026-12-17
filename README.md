@@ -2,16 +2,39 @@
 
 TECH-UB 24 · Group 7: Karen, Nicholas, Avirul, Adriana
 
-A deployed 3-tier skeleton: **Browser (React app in `frontend/`) → Flask (app.py) → Postgres on Railway**, built on our own dataset, `survey_data.csv` (student-film producers rating the crew they hired and where they found them). The content is placeholder: it proves the plumbing works so the real analyses and UI can be plugged in later.
+CrewCall helps student producers fill crew roles. **Browser (React app in `frontend/`) → Flask (`app.py`) → Postgres on Railway.**
+
+## How a role gets its top 10 (`model/algorithm.py`)
+
+When a producer posts a role, `/api/predict` calls `rank_post()`:
+
+1. **Filter (feasibility).** From `crew_directory`, keep only people who can actually take the job:
+   - they listed the posted position;
+   - key roles (Producer, 1st AD, DP, Gaffer, Key Grip) on class shoots: FMTV-UT 101 completed (Tisch rule);
+   - they have not graduated before the shoot starts (graduation is taken as May 31 of `grad_year`);
+   - Driver posts: no recorded "no" on driver's license;
+   - the posted hours per day are within the most they will work (`max_daily_hours`);
+   - every weekday of the shoot is one they are available (`available_days`).
+
+   The last three use profile fields that are blank until people fill them in. A blank field keeps the person in, so these rules start filtering as profiles are updated.
+
+   The people who pass are written to the Postgres table `eligible_candidates`.
+2. **Score.** Every eligible person gets a predicted performance rating from the fitted regression:
+
+   `predicted_score = 7.5095 + 1.5415 × portfolio_seen + 0.8298 × prior_set_experience`
+
+   The coefficients come from `fit_regression.py` in [group7_v2_model](https://github.com/ae3033-ship-it/group7_v2_model) (OLS on 29 rated survey hires).
+3. **Rank.** Sort by score and return the top 10 with the eligible count. Ties go to set experience, then the older student (earlier grad year), then a shuffle seeded by the post: the same post always gets the same list, and different posts break ties differently.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `survey_data.csv` | Our raw dataset: one row per crew position hired on a production |
-| `schema.sql` | Normalized schema: `productions`, `crew_roles`, `sourcing_channels`, `hires`, and bridge table `hire_channels` (the 11 multi-valued 0/1 sourcing-channel columns) |
-| `deploy_db.py` | psycopg2 + python-dotenv loader: connects to `DATABASE_URL`, runs `schema.sql`, parses the CSV, populates the tables, prints row counts |
-| `app.py` | Flask backend (reads `DATABASE_URL` via python-dotenv) |
+| `app.py` | Flask backend: API routes, role and project matching, serves the built frontend |
+| `model/algorithm.py` | The recommender: feasibility filter, regression score, top 10 |
+| `features.py`, `features_schema.sql` | App features: accounts, profiles, postings, applications, messages, reviews |
+| `crew_schema.sql`, `load_crew.py` | Table `crew_directory` and its one-time loader (the CSV is personal data and is not committed) |
+| `schema.sql`, `deploy_db.py`, `database/database/*.csv` | Producer-survey tables and their loader |
 | `frontend/` | React + Vite frontend (`src/App.jsx`). In development Vite proxies `/api` to Flask; in production Flask serves the built `frontend/dist` |
 | `requirements.txt` | flask, psycopg2-binary, python-dotenv, gunicorn |
 | `Dockerfile` | Two-stage build: Node builds the React app, then python:3.10-slim installs requirements, copies in `frontend/dist` and runs gunicorn on `0.0.0.0:$PORT` |
@@ -19,14 +42,17 @@ A deployed 3-tier skeleton: **Browser (React app in `frontend/`) → Flask (app.
 
 ## Endpoints
 
-| Route | What it does | Layer |
-|---|---|---|
-| `GET /` | Serves the built React app (`frontend/dist/index.html`) | frontend |
-| `GET /api/productions` | Production names (and details) from Postgres as JSON | backend → database |
-| `GET /api/role-stats` | Per crew role: avg ease of finding, performance, % rehired, % flaked | model in SQL |
-| `POST /api/predict` | Takes a posted role and project type. Eligible crew are filtered for that role (safety training required on class shoots for key positions) and the top 10 are ranked by the fitted performance regression | user input → model → database |
-| `GET /api/options` | Role and project-type values the form offers | backend |
-| `GET /health` | Confirms CrewCall can reach the database | ops |
+| Route | What it does |
+|---|---|
+| `GET /` | Serves the built React app (`frontend/dist/index.html`) |
+| `POST /api/predict` | Posted role → feasibility filter → regression score → top 10 (`model/algorithm.py`) |
+| `GET /api/options` | Role and project-type values the post form suggests |
+| `GET /api/stats` | Landing-page numbers from `crew_directory` |
+| `GET /api/crew/<crew_id>` | One directory profile |
+| `GET /api/data` | Connection check: three rows from the survey tables |
+| `/api/verify/*`, `/api/account`, `/api/me`, `/api/profile`, `/api/producer/verify` | Accounts, NYU email and producer verification, profiles (`features.py`) |
+| `/api/postings/*`, `/api/me/applications`, `/api/me/interests` | Crew calls, applications, booking, cancellation |
+| `/api/dms/*`, `/api/inbox`, `/api/crew/<crew_id>/reviews` | Messages and reviews |
 
 ## Step 0 — Workspace setup & Git protection
 
@@ -100,7 +126,6 @@ git push
 
 - [x] Local security: `.env` was never committed to GitHub
 - [x] Live database connection: CrewCall loads records directly from Railway Postgres
-- [x] Interactive UI: **Shuffle Names** reorders the list in the browser via JavaScript
 - [x] Deployed public URL: https://team-app-repo-production.up.railway.app
 - [x] Team repo: https://github.com/karenqhhan/group7_project
 
@@ -114,7 +139,7 @@ Put `ugftv_crew_railway.csv` in this folder, then:
 python load_crew.py ugftv_crew_railway.csv   # creates crew_directory, loads 864 people
 ```
 
-The fitted models live in `model/` (copied from the group7_v2_model repo; no fitting code).
+The recommender lives in `model/algorithm.py` (see the top of this file). The regression is fitted in the group7_v2_model repo; this repo only uses its coefficients.
 
 ## MVP features (v2 demo app)
 

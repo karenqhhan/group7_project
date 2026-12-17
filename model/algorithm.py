@@ -1,14 +1,27 @@
 """Two-stage crew ranker: filter crew_directory, then score with the fitted OLS model.
 
-Stage 1 writes the feasible students into a second Postgres table, eligible_candidates.
+Stage 1 keeps only students who can do the job and writes them into a second Postgres
+table, eligible_candidates. The feasibility rules:
+  1. they listed the posted position
+  2. FMTV-UT 101 completed, for key roles on class shoots (Tisch rule)
+  3. not graduated before the shoot starts (graduation = May 31 of grad_year)
+  4. Driver posts: no recorded "no" on driver's license
+  5. the posted hours per day are within their max_daily_hours
+  6. every weekday of the shoot is in their available_days
+Rules 4-6 use profile fields that are blank until people fill them in; blank keeps them in.
 Stage 2 reads that table and keeps the top 10 by
 
     predicted_score = round(7.5095 + 1.5415 * portfolio_seen + 0.8298 * prior_set_experience, 2)
 
+Ties are broken by set experience, then the older student (earlier grad_year), then a
+shuffle seeded by the post, so each post's list is stable but ties vary across posts.
+
 No pandas and no scikit-learn. Pass conn=None to filter an in-memory directory instead.
 """
 
+import hashlib
 import re
+from datetime import date
 
 # Fitted in fit_regression.py (statsmodels OLS, Model A, 29 survey hires).
 INTERCEPT = 7.5095
@@ -34,7 +47,7 @@ ROLE_TO_POSITIONS = {
     "UPM": ["pos_upm_line_producer"],
 }
 
-# Key department roles that require FMTV-UT 101 even on a non-class shoot.
+# Tisch rule: on class shoots, these key roles require FMTV-UT 101 marked "Completed".
 SAFETY_REQUIRED_POSITIONS = {
     "pos_producer",
     "pos_assistant_director",
@@ -42,6 +55,11 @@ SAFETY_REQUIRED_POSITIONS = {
     "pos_gaffer",
     "pos_key_grip",
 }
+
+# NYU commencement is in May: a student is not available for shoots after May 31 of grad_year.
+GRADUATION_MONTH, GRADUATION_DAY = 5, 31
+
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 YEAR_ORDER = {"Senior": 4, "Junior": 3, "Sophomore": 2, "Freshman": 1}
 _TABLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -100,22 +118,75 @@ def is_class_shoot(post):
 
 def safety_required(post):
     positions = positions_for(post)
-    return is_class_shoot(post) or any(pos in SAFETY_REQUIRED_POSITIONS for pos in positions)
+    return is_class_shoot(post) and any(pos in SAFETY_REQUIRED_POSITIONS for pos in positions)
 
 
-def _shoot_year(post):
-    for key in ("Grad_Year", "grad_year"):
+def _shoot_start(post):
+    """First shoot day as a date, or None if the post has no usable start_date."""
+    for key in ("start_date", "end_date"):
         try:
-            year = int(post.get(key))
-        except (TypeError, ValueError):
+            return date.fromisoformat(str(post.get(key) or "")[:10])
+        except ValueError:
             continue
-        if 2000 <= year <= 2100:
-            return year
-    for key in ("end_date", "start_date"):
-        text = str(post.get(key) or "")
-        if len(text) >= 4 and text[:4].isdigit():
-            return int(text[:4])
     return None
+
+
+def _graduated_by(grad_year, shoot_start):
+    """True if the student has graduated before the shoot starts (graduation = May 31)."""
+    if shoot_start is None or grad_year in (None, ""):
+        return False
+    try:
+        return shoot_start > date(int(grad_year), GRADUATION_MONTH, GRADUATION_DAY)
+    except (TypeError, ValueError):
+        return False
+
+
+def _shoot_end(post):
+    try:
+        return date.fromisoformat(str(post.get("end_date") or "")[:10])
+    except ValueError:
+        return _shoot_start(post)
+
+
+def shoot_weekdays(post):
+    """Weekdays the shoot covers, e.g. {"Sat", "Sun"}. Empty if the post has no dates."""
+    start, end = _shoot_start(post), _shoot_end(post)
+    if start is None or end is None or end < start:
+        return set()
+    days, day = set(), start
+    while day <= end and len(days) < 7:
+        days.add(WEEKDAYS[day.weekday()])
+        day = date.fromordinal(day.toordinal() + 1)
+    return days
+
+
+def _daily_hours(post):
+    try:
+        return float(post.get("Daily_Hours"))
+    except (TypeError, ValueError):
+        return None
+
+
+def _is_driver(post):
+    return str(post.get("Role_Hired") or post.get("Role_Text") or "").strip().lower() == "driver"
+
+
+def shuffle_seed(post):
+    """Same post -> same seed, so a post's list is stable; different posts reshuffle ties."""
+    keys = ("Role_Hired", "Position", "Project_Text", "start_date", "end_date")
+    return "|".join(str(post.get(k) or "") for k in keys)
+
+
+def _shuffle_key(seed, crew_id):
+    return hashlib.md5(f"{seed}|{crew_id}".encode()).hexdigest()
+
+
+def _grad_order(grad_year):
+    """Earlier graduation (older student) first; unknown grad year last."""
+    try:
+        return int(grad_year)
+    except (TypeError, ValueError):
+        return 9999
 
 
 def _school_year(year_in_school):
@@ -130,36 +201,29 @@ def _opted_in(row, positions):
     return False
 
 
-def _keeps_row(row, post, positions, needs_safety, shoot_year, license_tracked):
+def _keeps_row(row, post, positions):
+    """The feasibility rules. A blank profile field (None) never removes anyone."""
     if not positions or not _opted_in(row, positions):
         return False
-    if needs_safety and row.get("safety_status") != "Completed":
+    if safety_required(post) and row.get("safety_status") != "Completed":
         return False
-    role = str(post.get("Role_Hired") or post.get("Role_Text") or "")
-    if role.lower() == "driver" and license_tracked:
-        licensed = row.get("has_license")
-        if licensed is not None and not _flag(licensed):
+    if _graduated_by(row.get("grad_year"), _shoot_start(post)):
+        return False
+    if _is_driver(post) and row.get("has_license") not in (None, "") and not _flag(row["has_license"]):
+        return False
+    hours, max_hours = _daily_hours(post), row.get("max_daily_hours")
+    if hours is not None and max_hours not in (None, "") and float(max_hours) < hours:
+        return False
+    available = row.get("available_days")
+    if available:
+        if not shoot_weekdays(post) <= set(filter(None, str(available).split(";"))):
             return False
-    grad_year = row.get("grad_year")
-    if shoot_year is not None and grad_year not in (None, ""):
-        try:
-            if int(grad_year) < shoot_year:
-                return False
-        except (TypeError, ValueError):
-            pass
     return True
 
 
 def _filter_rows(rows, post):
     positions = positions_for(post)
-    needs_safety = safety_required(post)
-    shoot_year = _shoot_year(post)
-    license_tracked = any("has_license" in row for row in rows)
-    kept = []
-    for row in rows:
-        if _keeps_row(row, post, positions, needs_safety, shoot_year, license_tracked):
-            kept.append(dict(row))
-    return kept
+    return [dict(row) for row in rows if _keeps_row(row, post, positions)]
 
 
 def _columns(conn, table):
@@ -179,56 +243,51 @@ def _columns(conn, table):
 
 def _materialize(conn, post, target_table):
     """DROP and recreate target_table from crew_directory."""
-    directory_cols = _columns(conn, "crew_directory")
-    profile_cols = _columns(conn, "crew_profiles")
-    user_cols = _columns(conn, "app_users")
+    cols = _columns(conn, "crew_directory")
     positions = positions_for(post)
     if not positions:
         raise ValueError("post has no Role_Hired / Position to filter on")
-    needs_safety = safety_required(post)
-    shoot_year = _shoot_year(post)
-    role = str(post.get("Role_Hired") or post.get("Role_Text") or "")
-    is_driver = role.lower() == "driver"
-    license_on_directory = "has_license" in directory_cols
-    license_on_profile = "has_license" in profile_cols
-    grad_on_user = "grad_year" in user_cols
-
-    join_profile = license_on_profile or "availability" in profile_cols
-    join_user = grad_on_user
-    select_extra = []
+    shoot_start = _shoot_start(post)
+    hours = _daily_hours(post)
+    weekdays = sorted(shoot_weekdays(post))
+    select_extra = [c for c in ("grad_year", "has_license", "max_daily_hours", "available_days") if c in cols]
+    select_extra = [f"d.{c}" for c in select_extra]
     joins = []
     where = []
     params = []
 
+    # 1. They listed the posted position.
     role_clauses = []
     for pos in positions:
         role_clauses.append("(';' || COALESCE(d.positions, '') || ';') LIKE %s")
         params.append(f"%;{pos};%")
     where.append("(" + " OR ".join(role_clauses) + ")")
 
-    if needs_safety:
+    # 2. Safety training: key roles on class shoots (Tisch rule).
+    if safety_required(post):
         where.append("d.safety_status = 'Completed'")
 
-    if is_driver and license_on_directory:
-        where.append("d.has_license IS TRUE")
-    elif is_driver and license_on_profile:
-        # Unknown license (no matching profile) stays in. A recorded "no" does not.
-        where.append("(p.email IS NULL OR p.has_license IS TRUE)")
+    # 3. Not graduated before the shoot starts (graduation = May 31 of grad_year).
+    if shoot_start is not None and "grad_year" in cols:
+        where.append("(d.grad_year IS NULL OR make_date(d.grad_year, %s, %s) >= %s)")
+        params.extend([GRADUATION_MONTH, GRADUATION_DAY, shoot_start])
 
-    if shoot_year is not None and grad_on_user:
-        where.append("(u.grad_year IS NULL OR u.grad_year >= %s)")
-        params.append(shoot_year)
+    # The rules below use profile fields that fill in as people update their profiles.
+    # A blank (NULL) field keeps the person in; only a recorded answer removes them.
+    # 4. Driver posts: a recorded "no" on driver's license.
+    if _is_driver(post) and "has_license" in cols:
+        where.append("d.has_license IS NOT FALSE")
 
-    if join_profile:
-        joins.append("LEFT JOIN crew_profiles p ON p.email = d.email")
-        if "has_license" in profile_cols:
-            select_extra.append("p.has_license")
-        if "availability" in profile_cols:
-            select_extra.append("p.availability")
-    if join_user:
-        joins.append("LEFT JOIN app_users u ON u.email = d.email")
-        if grad_on_user:
-            select_extra.append("u.grad_year")
+    # 5. Hours: the posted day is longer than the most hours a day they will work.
+    if hours is not None and "max_daily_hours" in cols:
+        where.append("(d.max_daily_hours IS NULL OR d.max_daily_hours >= %s)")
+        params.append(hours)
+
+    # 6. Days: the shoot falls on a weekday they are not available.
+    if weekdays and "available_days" in cols:
+        for day in weekdays:
+            where.append("(d.available_days IS NULL OR (';' || d.available_days || ';') LIKE %s)")
+            params.append(f"%;{day};%")
 
     extra_sql = (", " + ", ".join(select_extra)) if select_extra else ""
     # target_table is restricted to a plain identifier above, so it is safe to interpolate.
@@ -284,7 +343,9 @@ def _score_table(conn, target_table):
     conn.commit()
 
 
-def _fetch_ranked(conn, target_table, limit):
+def _fetch_ranked(conn, target_table, limit, seed):
+    """Ties: set experience, then older (earlier grad_year), then a shuffle seeded by the post."""
+    grad_order = "grad_year ASC NULLS LAST," if "grad_year" in _columns(conn, target_table) else ""
     cur = conn.cursor()
     cur.execute(f"SELECT COUNT(*) FROM {target_table}")
     eligible_count = cur.fetchone()[0]
@@ -293,10 +354,13 @@ def _fetch_ranked(conn, target_table, limit):
         SELECT crew_id, name, year_in_school, school_year, safety_status,
                portfolio_seen, prior_set_experience, predicted_score
         FROM {target_table}
-        ORDER BY predicted_score DESC, prior_set_experience DESC, school_year DESC, crew_id ASC
+        ORDER BY predicted_score DESC,
+                 prior_set_experience DESC,
+                 {grad_order}
+                 md5(%s || '|' || crew_id)
         LIMIT %s
         """,
-        (limit,),
+        (seed, limit),
     )
     columns = [desc[0] for desc in cur.description]
     rows = [dict(zip(columns, row)) for row in cur.fetchall()]
@@ -325,6 +389,7 @@ def rank_post(conn, post, target_table="eligible_candidates", candidates=None, t
     """Stage 1 then Stage 2. Top 10 by predicted_score, with eligible_count."""
     target_table = _table(target_table)
     needs_safety = safety_required(post)
+    seed = shuffle_seed(post)
     if conn is None:
         pool = build_eligible_candidates_table(conn, post, target_table, candidates=candidates)
         ranked = []
@@ -340,15 +405,15 @@ def rank_post(conn, post, target_table="eligible_candidates", candidates=None, t
         ranked.sort(key=lambda row: (
             -row["predicted_score"],
             -_flag(row.get("prior_set_experience")),
-            -row["school_year"],
-            str(row.get("crew_id")),
+            _grad_order(row.get("grad_year")),
+            _shuffle_key(seed, row.get("crew_id")),
         ))
         top = ranked[:top_n]
         eligible_count = len(ranked)
     else:
         build_eligible_candidates_table(conn, post, target_table)
         _score_table(conn, target_table)
-        eligible_count, top = _fetch_ranked(conn, target_table, top_n)
+        eligible_count, top = _fetch_ranked(conn, target_table, top_n, seed)
         for row in top:
             row["predicted_score"] = float(row["predicted_score"])
             row["score"] = row["predicted_score"]

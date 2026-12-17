@@ -335,7 +335,6 @@ def predict():
         "Daily_Hours": role["Daily_Hours"],
         "Total_Hours": body.get("Total_Hours"),
         "Crew_Size": role["Crew_Size"],
-        "Grad_Year": body.get("Grad_Year"),
         "start_date": body.get("start_date"),
         "end_date": body.get("end_date"),
     }
