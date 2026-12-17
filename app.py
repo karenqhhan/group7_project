@@ -3,6 +3,7 @@ import re
 import sys
 
 import psycopg2
+import psycopg2.extras
 from flask import Flask, request, jsonify, send_from_directory
 from dotenv import load_dotenv
 
@@ -357,6 +358,45 @@ def predict():
     result["matched_role"] = {"Role_Hired": role_hired, "Position": position,
                               "Project_Type": role["Project_Type"], "Project_Label": project_display(project_label)}
     return jsonify(result)
+
+
+@app.route("/api/postings/<int:pid>/suggested")
+def suggested_crew(pid):
+    """The model's top 10 for a posting that's already up (shown on the poster's posting page)."""
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute("SELECT * FROM postings WHERE id = %s", (pid,))
+        p = cur.fetchone()
+        if not p:
+            return jsonify({"error": "No such posting"}), 404
+        role_hired, position = resolve_role(p["role_text"])
+        _, project_type = resolve_project(p.get("project_text") or "")
+        post = {"Role_Hired": role_hired, "Role_Text": p["role_text"] or "", "Position": position,
+                "Project_Type": project_type if isinstance(project_type, str) else None,
+                "Project_Text": p.get("project_text") or "", "Shoot_Days": p.get("days"),
+                "Daily_Hours": p.get("hours_per_day"), "Pay_Per_Day": p.get("pay_per_day"),
+                "location": p.get("location"), "Needs_License": p.get("needs_license"), "Crew_Size": p.get("crew_size"),
+                "start_date": p["start_date"].isoformat() if p.get("start_date") else None,
+                "end_date": p["end_date"].isoformat() if p.get("end_date") else None}
+        if role_hired not in ROLE_TO_POSITIONS:
+            return jsonify({"eligible_count": 0, "recommended_crew": []})
+        result = rank_post(conn, post)
+        ids = [c["crew_id"] for c in result["recommended_crew"]]
+        cur.execute("SELECT crew_id, email FROM crew_directory WHERE crew_id = ANY(%s) AND crew_id LIKE %s AND email IS NOT NULL", (ids, "U%"))
+        emails = {r["crew_id"]: r["email"] for r in cur.fetchall()}
+        for c in result["recommended_crew"]:
+            c["email"] = emails.get(c["crew_id"])   # app members open their CrewCall profile
+            if c.get("grad_year") is not None:
+                c["grad_year"] = int(c["grad_year"])
+        conn.commit()
+        return jsonify({"eligible_count": result["eligible_count"], "recommended_crew": result["recommended_crew"],
+                        "safety_filter_applied": result["safety_filter_applied"]})
+    except psycopg2.Error as exc:
+        conn.rollback()
+        return jsonify({"error": str(exc).strip()}), 500
+    finally:
+        conn.close()
 
 
 # Postings typed before role/project matching existed ("dp", "[Senior]") are shown with clean names.

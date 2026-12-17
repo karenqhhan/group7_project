@@ -506,3 +506,18 @@ button.link.contact-link:hover { text-decoration: underline; }
 .trash-btn:hover { color: var(--bad); background: #fdecee; }
 .confirm-modal { max-width: 440px; }
 button.primary.danger-fill { background: var(--bad); border-color: var(--bad); }
+
+/* Your posting's page */
+.app-count { font-size: 15px; margin: 6px 0 12px; }
+.app-count b { font-size: 28px; color: var(--ink); margin-right: 4px; }
+.person-list { list-style: none; margin: 0; padding: 0; }
+.person-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.person-list li:first-child { border-top: none; }
+.person-list .person { flex: 1; min-width: 220px; display: flex; align-items: center; gap: 12px; background: none; border: none; padding: 0;
+  font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.person-list .person > span { display: flex; flex-direction: column; }
+.person-list .person:hover b { text-decoration: underline; }
+.person-list .note { font-style: italic; }
+.person-list.ranked { counter-reset: rank; }
+.person-list.ranked li::before { counter-increment: rank; content: counter(rank); width: 22px; font-weight: 700; color: var(--text-3); }
+.crew-card-wrap { flex-basis: 100%; }
