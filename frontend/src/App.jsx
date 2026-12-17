@@ -173,13 +173,23 @@ const yes = (v) => (v ? "Yes" : "No");
 const OPEN_PAGES = ["home", "account"];
 const SCROLL_MEMORY = {};      // page -> window scroll, restored on Back
 const pageFromHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
+// Each history entry is stamped with how many CrewCall pages came before it, so Back knows whether there is somewhere to return to.
+const historyDepth = () => (window.history.state && window.history.state.crewcallDepth) || 0;
+let LAST_DEPTH = historyDepth(), REPLACING = false;
+
+// "← Back" on every page: returns to where you came from, or to Home if you opened this page directly.
+function BackRow() {
+  const go = useContext(Nav);
+  const back = () => { if (historyDepth() > 0) window.history.back(); else go("home"); };
+  return <p className="back-row"><button type="button" className="ghost" onClick={back}>← Back</button></p>;
+}
 
 export default function App() {
   const [page, setPage] = useState(pageFromHash);
   const [tab, pageArg] = page.split("/");
   const setTab = (t, replace) => {
     if (pageFromHash() === t) return;
-    if (replace) window.location.replace(`#/${t}`); else window.location.hash = `/${t}`;
+    if (replace) { REPLACING = true; window.location.replace(`#/${t}`); } else window.location.hash = `/${t}`;
     setPage(t);
   };
   useEffect(() => {
@@ -189,6 +199,9 @@ export default function App() {
     const onHash = () => {
       SCROLL_MEMORY[current] = window.scrollY;
       current = pageFromHash();
+      if (window.history.state && "crewcallDepth" in window.history.state) LAST_DEPTH = historyDepth();
+      else { if (!REPLACING) LAST_DEPTH += 1; window.history.replaceState({ ...(window.history.state || {}), crewcallDepth: LAST_DEPTH }, ""); }
+      REPLACING = false;
       setPage(current); setMenu(false); setBurger(false);
       const y = fromHistory ? SCROLL_MEMORY[current] || 0 : 0;
       fromHistory = false;
@@ -314,6 +327,7 @@ export default function App() {
       {canSee("home") && <Landing signedIn={!!user.email} signUp={() => go("account")} go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
       <DM.Provider value={startDM}><Nav.Provider value={go}>
       <main>
+        {tab !== "home" && (onboarded || OPEN_PAGES.includes(tab)) && <BackRow />}
         {canSee("account") && <Profile user={user} onUser={signedIn} go={go} want={want && want.split("/")[0]} />}
         {canSee("post") && <PostRole key={presetRole} presetRole={presetRole} user={user} onUser={signedIn} goAccount={() => go("account")} />}
         {canSee("discover") && <Discover user={user} />}
@@ -1329,7 +1343,7 @@ function PersonPage({ id, user }) {
   const [crew, setCrew] = useState(null);
   const isEmail = id.includes("@");
   useEffect(() => { if (!isEmail) api(`/api/crew/${encodeURIComponent(id)}`).then(setCrew).catch(() => setCrew({ error: true })); }, [id]);
-  const back = <p className="back-row"><button className="ghost" onClick={() => window.history.back()}>← Back</button></p>;
+  const back = null;   // the app shell shows ← Back on every page
   if (isEmail) return <>{back}<PublicProfile email={id} own={id === user.email} /></>;
   if (!crew) return <>{back}<div className="card"><p className="stat">Loading profile…</p></div></>;
   if (crew.error) return <>{back}<div className="card"><p className="stat">We couldn't find this person.</p></div></>;
@@ -2048,7 +2062,6 @@ function PostingPage({ id, user }) {
   if (posting && user.email && posting.producer_email === user.email) return <ManagePosting posting={posting} user={user} />;
   return (
     <div className="card">
-      <p style={{ marginTop: 0 }}><button className="ghost" onClick={() => window.history.back()}>← Back</button></p>
       {!list ? <p className="stat">Loading…</p>
         : posting ? <PostingDetail posting={posting} user={user} />
         : <><p className="stat">This crew call isn't open anymore.</p><button className="ghost" onClick={() => go("discover")}>Browse Open Crew Calls</button></>}
@@ -2102,7 +2115,6 @@ function Messages({ user, target, onRead }) {
 
   return (
     <>
-    {target && <p className="back-row"><button className="ghost" onClick={() => window.history.back()}>← Back</button></p>}
     <PageHeader title="Messaging" icon="messages" photo="/photos/neon.jpg" left="50%" pos="center" sub="Talk with productions and crew about a role." />
     <div className="card dm">
       <aside className="dm-list">
