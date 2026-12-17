@@ -327,8 +327,8 @@ def profile():
         return jsonify({"error": "Photo must be an image under about 300 KB."}), 400
     query("""INSERT INTO crew_profiles (email, display_name, roles_wanted, skills, has_license, portfolio_url,
                                         min_rate, availability, safety_completed, past_experience,
-                                        bio, safety_status, contact_link, photo, experiences, headline, banner, gear)
-             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                        bio, safety_status, contact_link, photo, experiences, headline, banner, gear, social)
+             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
              ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name,
                roles_wanted = EXCLUDED.roles_wanted, skills = EXCLUDED.skills,
                has_license = EXCLUDED.has_license, portfolio_url = EXCLUDED.portfolio_url,
@@ -336,7 +336,7 @@ def profile():
                safety_completed = EXCLUDED.safety_completed, past_experience = EXCLUDED.past_experience,
                bio = EXCLUDED.bio, safety_status = EXCLUDED.safety_status, contact_link = EXCLUDED.contact_link,
                photo = EXCLUDED.photo, experiences = EXCLUDED.experiences, headline = EXCLUDED.headline,
-               banner = COALESCE(EXCLUDED.banner, crew_profiles.banner), gear = EXCLUDED.gear""",
+               banner = COALESCE(EXCLUDED.banner, crew_profiles.banner), gear = EXCLUDED.gear, social = EXCLUDED.social""",
           (email, body.get("display_name") or public_user(email).get("display_name") or "",
            body.get("roles_wanted", ""), body.get("skills", ""),
            bool(body.get("has_license")), body.get("portfolio_url", ""),
@@ -344,7 +344,8 @@ def profile():
            body.get("safety_status") == "Completed", summary,
            body.get("bio", ""), body.get("safety_status", "Not completed"), body.get("contact_link", ""),
            photo, json.dumps(exps), str(body.get("headline") or "").strip()[:220],
-           body.get("banner") if body.get("banner") in BANNERS else None, body.get("gear", "")))
+           body.get("banner") if body.get("banner") in BANNERS else None, body.get("gear", ""),
+           str(body.get("social") or "").strip()[:200]))
     try:
         max_hours = float(body.get("max_daily_hours")) if str(body.get("max_daily_hours") or "").strip() else None
     except (TypeError, ValueError):

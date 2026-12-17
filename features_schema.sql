@@ -150,3 +150,4 @@ CREATE TABLE IF NOT EXISTS skill_endorsements (
     created_at     TIMESTAMP NOT NULL DEFAULT NOW(),
     PRIMARY KEY (about_email, skill, endorser_email)
 );
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS social TEXT;
