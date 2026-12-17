@@ -350,3 +350,12 @@ button.link.contact-link:hover { text-decoration: underline; }
 .other-dept { display: flex; flex-direction: column; gap: 8px; }
 .other-dept input { width: 100%; margin-top: 4px; }
 .other-dept .stat { font-size: 13px; }
+
+/* Work Details: one full-width row per fact */
+.fact-rows { margin: 8px 0 0; }
+.fact-row { display: flex; justify-content: space-between; gap: 24px; padding: 14px 0; border-top: 1px solid var(--line); }
+.fact-row:first-child { border-top: none; padding-top: 6px; }
+.fact-row dt { color: var(--text-2); font-size: 15px; }
+.fact-row dd { margin: 0; font-weight: 600; color: var(--ink); text-align: right; }
+.fact-row dd.ok, .fact-row .tick { color: #1f7a45; }
+@media (max-width: 640px) { .fact-row { flex-direction: column; gap: 2px; } .fact-row dd { text-align: left; } }

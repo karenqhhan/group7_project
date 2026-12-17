@@ -499,7 +499,7 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
           </select>
         </label>
         <label className="f">Minimum Day Rate ($, 0 = Will Work Unpaid)<input type="number" min="0" value={p.min_rate} onChange={(e) => set("min_rate", Number(e.target.value))} /></label>
-        <label className="f">Availability and Hours<input placeholder="e.g. weekends in March, up to 12 h days" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
+        <label className="f">General Availability<input placeholder="e.g. weekends, free most of March" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
       </div>
       </>)}
       {show("skills") && (<>
@@ -677,6 +677,10 @@ function ProducerStep({ user, onUser }) {
       {notes}
     </div>
   );
+}
+
+function FactRow({ label, value, ok }) {
+  return <div className="fact-row"><dt>{label}</dt><dd className={ok ? "ok" : ""}>{ok && <span className="tick">✓ </span>}{value}</dd></div>;
 }
 
 function Fact({ label, value, ok }) {
@@ -862,12 +866,12 @@ function PublicProfile({ email, own, onEdit }) {
           {roles.length ? <div className="chips">{roles.map((r) => <span key={r} className="chip on static">{r}</span>)}</div> : empty("Add", "roles")}
         </Section></div>}
         <div className="card"><Section title="Work Details" to="work">
-          <div className="facts">
-            <Fact label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
-            {who.producer_verified && <Fact label="Verified Project" value={who.production_name} ok />}
-            <Fact label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will Work Unpaid"} />
-            {prof.availability && <Fact label="Availability and Hours" value={prof.availability} />}
-          </div>
+          <dl className="fact-rows">
+            <FactRow label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
+            <FactRow label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will work unpaid"} />
+            {prof.availability && <FactRow label="General Availability" value={prof.availability} />}
+            {who.producer_verified && <FactRow label="Verified Project" value={who.production_name} ok />}
+          </dl>
         </Section></div>
       </>)}
       {tab === "skills" && (<>
