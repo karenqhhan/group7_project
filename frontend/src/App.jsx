@@ -1693,7 +1693,7 @@ function roleMatches(roleText, wanted) {
 // Light page header shared by every signed-in page: title, one line, a campus photo fading in on the right.
 function PageHeader({ title, sub, photo, icon, children }) {
   return (
-    <section className="page-hero" style={{ "--hero-photo": `url(/banners/${photo})` }}>
+    <section className={`page-hero${photo.includes("/") ? " page-hero-fit" : ""}`} style={{ "--hero-photo": `url(${photo.includes("/") ? photo : `/banners/${photo}`})` }}>
       <div className="page-hero-text">
         <h1>{icon && <span className="page-hero-ico" aria-hidden="true"><NavIcon name={icon} /></span>}{title}</h1>
         {sub && <p>{sub}</p>}
@@ -1872,7 +1872,7 @@ function Notifications({ user, onSeen }) {
   }, [user.email]);
   return (
     <div className="page">
-    <PageHeader title="Notifications" icon="notifications" photo="14.jpg" sub="Applications, role requests and bookings, newest first." />
+    <PageHeader title="Notifications" icon="notifications" photo="/photos/studio.jpg" sub="Applications, role requests and bookings, newest first." />
     <div className="card">
       {!list ? <p className="stat">Loading…</p> : !list.length ? <EmptyState icon="notifications" title="Nothing new yet"
         text="When someone applies to your roles or a production answers you, it shows up here." action="Find a Role" onAction={() => go("discover")} /> : (
@@ -1907,7 +1907,7 @@ function MyPostings({ user }) {
   }
   return (
     <div className="page">
-      <PageHeader title="Roles You Posted" icon="post" photo="3.jpg" sub="Your productions and their open roles. Open a role to see applicants and suggested crew." />
+      <PageHeader title="Roles You Posted" icon="post" photo="/photos/slate.jpg" sub="Your productions and their open roles. Open a role to see applicants and suggested crew." />
       {!list ? <p className="stat">Loading…</p> : !groups.length ? <div className="card"><EmptyState icon="post" title="No roles posted yet"
         text="Post a role for your production and we'll suggest the top 10 crew for it." action="Post a Role" onAction={() => go("post")} /></div>
         : groups.map((g) => (
@@ -1933,7 +1933,7 @@ function MyApplications({ user }) {
   const mine = list && apps ? apps.map((a) => list.find((p) => p.id === a.posting_id)).filter(Boolean) : null;
   return (
     <div className="page">
-      <PageHeader title="My Applications" icon="apps" photo="11.jpg" sub="Every role you applied to, and where each one stands." />
+      <PageHeader title="My Applications" icon="apps" photo="/photos/operator.jpg" sub="Every role you applied to, and where each one stands." />
       {mine && mine.length > 0 && (
         <div className="stage-key">{["Sent", "Viewed", "Role Request", "Booked"].map((k) => (
           <span key={k} className={`badge st ${STAGE_CLASS[k]}`}>{k} <b>{(apps || []).filter((a) => appStage(a).label === k).length}</b></span>))}</div>
@@ -2101,7 +2101,7 @@ function Messages({ user, target, onRead }) {
   return (
     <>
     {target && <p className="back-row"><button className="ghost" onClick={() => window.history.back()}>← Back</button></p>}
-    <PageHeader title="Messaging" icon="messages" photo="16.jpg" sub="Talk with productions and crew about a role." />
+    <PageHeader title="Messaging" icon="messages" photo="5.jpg" sub="Talk with productions and crew about a role." />
     <div className="card dm">
       <aside className="dm-list">
         {convos && !list.length && <EmptyState icon="messages" title="No messages yet" text="Message a production from any role, or a person from their profile." />}
