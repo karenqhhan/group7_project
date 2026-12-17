@@ -673,9 +673,6 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
       <label className="f" style={{ marginTop: 16 }}>Headline
         <input maxLength={220} placeholder="e.g. Producer & Script Supervisor · NYU Tisch '26" value={p.headline || ""} onChange={(e) => set("headline", e.target.value)} />
       </label>
-      <label className="f" style={{ marginTop: 16 }}>Bio
-        <textarea placeholder="e.g. Senior producer who loves scrappy night shoots. Looking for 1st AD and UPM work this spring." value={p.bio} onChange={(e) => set("bio", e.target.value)} />
-      </label>
       <div className="grid2" style={{ marginTop: 16 }}>
         <label className="f">NYU Email<input value={user.email} disabled /></label>
         <label className="f">Phone (Optional)<input type="tel" placeholder="(212) 555-0123" value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value })} /></label>
@@ -1009,7 +1006,6 @@ function PublicProfile({ email, own, onEdit }) {
   // Remember the open tab, so saving a section (which reloads the profile) keeps you where you were.
   const [tab, setTabState] = useState(() => (["about", "experience", "skills"].includes(PROFILE_TAB[email]) ? PROFILE_TAB[email] : "about"));
   const setTab = (t) => { PROFILE_TAB[email] = t; setTabState(t); };
-  const [bioOpen, setBioOpen] = useState(false);
   const [recs, setRecs] = useState([]);
   const [writing, setWriting] = useState(false);
   const [contact, setContact] = useState(false);
@@ -1045,8 +1041,6 @@ function PublicProfile({ email, own, onEdit }) {
   // Empty sections: you see a quiet "Add"; everyone else doesn't see the section at all.
   const empty = (label, to, start) => own && <button type="button" className="add-link" onClick={() => onEdit(to, start)}>{label}</button>;
   const credits = (list) => <ExperienceList list={list} />;
-  const bio = (prof.bio || "").trim();
-  const longBio = bio.length > 280 || bio.split("\n").length > 3;
 
   return (
     <>
@@ -1082,12 +1076,6 @@ function PublicProfile({ email, own, onEdit }) {
       </div>
 
       {tab === "about" && (<>
-        {bio && <div className="card">   {/* About gets its own card, like LinkedIn */}
-          <Section title="About" to="basics">
-            <p className={`pp-bio${longBio && !bioOpen ? " clamped" : ""}`}>{bio}</p>
-            {longBio && <button type="button" className="link more-link" onClick={() => setBioOpen(!bioOpen)}>{bioOpen ? "less" : "more"}</button>}
-          </Section>
-        </div>}
         {(own || roles.length > 0) && <div className="card"><Section title="Interested Roles" to="roles">
           {roles.length ? <div className="chips">{roles.map((r) => <span key={r} className="chip on static">{r}</span>)}</div> : empty("Add", "roles")}
         </Section></div>}
