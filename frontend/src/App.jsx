@@ -1695,7 +1695,7 @@ function PageHeader({ title, sub, photo, icon, children }) {
   return (
     <section className={`page-hero${photo.includes("/") ? " page-hero-fit" : ""}`} style={{ "--hero-photo": `url(${photo.includes("/") ? photo : `/banners/${photo}`})` }}>
       <div className="page-hero-text">
-        <h1>{icon && <span className="page-hero-ico" aria-hidden="true"><NavIcon name={icon} /></span>}{title}</h1>
+        <h1>{title}</h1>
         {sub && <p>{sub}</p>}
       </div>
       {children}
@@ -2101,7 +2101,7 @@ function Messages({ user, target, onRead }) {
   return (
     <>
     {target && <p className="back-row"><button className="ghost" onClick={() => window.history.back()}>← Back</button></p>}
-    <PageHeader title="Messaging" icon="messages" photo="5.jpg" sub="Talk with productions and crew about a role." />
+    <PageHeader title="Messaging" icon="messages" photo="7.jpg" sub="Talk with productions and crew about a role." />
     <div className="card dm">
       <aside className="dm-list">
         {convos && !list.length && <EmptyState icon="messages" title="No messages yet" text="Message a production from any role, or a person from their profile." />}
