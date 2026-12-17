@@ -1239,7 +1239,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
   const [options, setOptions] = useState({ project_suggestions: [] });
   const [form, setForm] = useState({
     project_title: "", logline: "", director_name: "", production_role: user.production_role || "Producer",
-    Project_Text: user.course || "", other_contact: user.phone || "",
+    Project_Text: "", other_contact: user.phone || "",
     start_date: "", end_date: "", location: "", details: "",
     Daily_Hours: 0, Crew_Size: 0, Pay_Per_Day: 0, Required_Hours: 0, Needs_License: false,
   });
@@ -1253,9 +1253,8 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
 
   useEffect(() => { api("/api/options").then(setOptions); }, []);
   useEffect(() => {   // fill in from the production details once they're verified
-    setForm((f) => ({ ...f, Project_Text: f.Project_Text || user.course || "",
-                      production_role: user.production_role || f.production_role }));
-  }, [user.course, user.production_role]);
+    setForm((f) => ({ ...f, production_role: user.production_role || f.production_role }));
+  }, [user.production_role]);
   const set = (k, v) => setForm({ ...form, [k]: v });
   const toggle = (r) => setPositions(positions.includes(r) ? positions.filter((x) => x !== r) : [...positions, r]);
 
@@ -1315,7 +1314,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
         <div className="grid3" style={{ marginTop: 12 }}>
           <label className="f"><span>Your Production Role<span className="req">*</span></span><input required placeholder="e.g. Producer, Director" value={form.production_role} onChange={(e) => set("production_role", e.target.value)} /></label>
           <label className="f"><span>Project Type<span className="req">*</span></span>
-            <input list="projects" required value={form.Project_Text} onChange={(e) => set("Project_Text", e.target.value)} placeholder="e.g. Sight & Sound: Filmmaking" />
+            <input list="projects" required autoComplete="off" value={form.Project_Text} onChange={(e) => set("Project_Text", e.target.value)} placeholder="e.g. Sight & Sound: Filmmaking" />
             <datalist id="projects">{options.project_suggestions.map((p) => <option key={p} value={p} />)}</datalist>
           </label>
           <label className="f">Contact Information<input placeholder="Mobile, WhatsApp" value={form.other_contact} onChange={(e) => set("other_contact", e.target.value)} /></label>
