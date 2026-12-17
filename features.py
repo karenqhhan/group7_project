@@ -356,7 +356,7 @@ def applicant_status(pid):
     if not p or p["producer_email"] != body.get("email", "").lower():
         return jsonify({"error": "Only the poster can update applicants."}), 403
     status = body.get("status") if body.get("status") in ("Applied", "Booked") else "Applied"
-    query("UPDATE interests SET status = %s WHERE posting_id = %s AND email = %s",
+    query("UPDATE interests SET status = %s, status_at = NOW() WHERE posting_id = %s AND email = %s",
           (status, pid, body.get("applicant", "").lower()))
     return applicants(pid)
 
@@ -481,6 +481,42 @@ def mark_read(pid):
              VALUES (%s, %s, COALESCE((SELECT MAX(id) FROM messages WHERE posting_id = %s), 0))
              ON CONFLICT (email, posting_id) DO UPDATE SET last_read_id = EXCLUDED.last_read_id""", (email, pid, pid))
     return jsonify({"ok": True})
+
+
+@bp.route("/api/notifications")
+def notifications():
+    """First version: new applicants on your crew calls, bookings on your applications,
+    and new crew calls (last 14 days) for roles on your profile. Newest first."""
+    email = request.args.get("email", "").lower()
+    out = []
+    for r in query("""SELECT i.posting_id, i.created_at AS at, u.display_name, p.role_text, p.project_title
+                      FROM interests i JOIN postings p ON p.id = i.posting_id
+                      LEFT JOIN app_users u ON u.email = i.email
+                      WHERE p.producer_email = %s AND i.email <> %s
+                      ORDER BY i.created_at DESC LIMIT 30""", (email, email)):
+        out.append({"kind": "applicant", "posting_id": r["posting_id"], "at": r["at"],
+                    "text": f"{r['display_name'] or 'Someone'} applied for {display_role(r['role_text'])}"
+                            + (f" on {r['project_title']}" if r["project_title"] else "")})
+    for r in query("""SELECT i.posting_id, COALESCE(i.status_at, i.created_at) AS at, p.role_text, p.project_title
+                      FROM interests i JOIN postings p ON p.id = i.posting_id
+                      WHERE i.email = %s AND i.status = 'Booked'""", (email,)):
+        out.append({"kind": "booked", "posting_id": r["posting_id"], "at": r["at"],
+                    "text": f"You're booked as {display_role(r['role_text'])}"
+                            + (f" on {r['project_title']}" if r["project_title"] else "")})
+    prof = query("SELECT roles_wanted FROM crew_profiles WHERE email = %s", (email,), one=True) or {}
+    wanted = [w.strip().lower() for w in (prof.get("roles_wanted") or "").split(",") if w.strip()]
+    if wanted:
+        for r in query("""SELECT id, created_at AS at, role_text, project_title FROM postings
+                          WHERE producer_email <> %s AND created_at > NOW() - INTERVAL '14 days'
+                          ORDER BY created_at DESC LIMIT 50""", (email,)):
+            role = display_role(r["role_text"]) or ""
+            if any(w in role.lower() or role.lower() in w for w in wanted if role):
+                out.append({"kind": "match", "posting_id": r["id"], "at": r["at"],
+                            "text": f"New crew call for {role}" + (f" on {r['project_title']}" if r["project_title"] else "")})
+    out.sort(key=lambda n: n["at"], reverse=True)
+    for n in out:
+        n["at"] = n["at"].isoformat()
+    return jsonify(out[:40])
 
 
 @bp.route("/api/inbox")

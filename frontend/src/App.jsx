@@ -31,6 +31,67 @@ const Logo = () => (
   </span>
 );
 
+// Top-bar icons (24px line icons, LinkedIn-style: icon over a short label)
+const NavIcon = ({ name }) => {
+  const d = {
+    discover: <><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8 4.8-2.2z" /></>,
+    post: <><rect x="3.5" y="3.5" width="17" height="17" rx="3" /><path d="M12 8v8M8 12h8" /></>,
+    apps: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 12.5h18" /></>,
+    messages: <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H9l-5 4V5.5z" />,
+    notifications: <><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>,
+    search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></>,
+  }[name];
+  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
+};
+const seenKey = (email) => `notifSeen:${email}`;
+
+// Backstage-style dropdown in the top bar
+function NavDrop({ id, label, open, setOpen, active, right, children }) {
+  const isOpen = open === id;
+  return (
+    <div className={`navdrop${isOpen ? " open" : ""}`}>
+      <button type="button" className={active ? "active" : ""} aria-expanded={isOpen}
+        onClick={(e) => { e.stopPropagation(); setOpen(isOpen ? false : id); }}>
+        {label} <span className="caret">▾</span>
+      </button>
+      {isOpen && <div className={`drop${right ? " right" : ""}`} onClick={(e) => e.stopPropagation()}>{children}</div>}
+    </div>
+  );
+}
+function NavPostings({ user, go }) {
+  const [list, setList] = useState(null);
+  useEffect(() => { api("/api/postings").then((l) => setList(l.filter((p) => p.producer_email === user.email))); }, [user.email]);
+  return (<>
+    <p className="drop-title">My Postings</p>
+    {!list ? <p className="stat">Loading…</p> : !list.length ? <p className="stat">You haven't posted any roles yet.</p> : (
+      <ul className="drop-list">{list.slice(0, 4).map((p) => (
+        <li key={p.id}><button onClick={() => go(`posting/${p.id}`)}><b>{p.role_text}</b><span className="stat">{p.project_title || p.project_text}</span></button></li>
+      ))}</ul>
+    )}
+    <button className="primary drop-cta" onClick={() => go("post")}>Post a Role</button>
+    <button className="link drop-all" onClick={() => go("mine")}>View All Postings</button>
+  </>);
+}
+function NavApplications({ user, go }) {
+  const [rows, setRows] = useState(null);
+  useEffect(() => {
+    Promise.all([api("/api/postings"), api(`/api/me/applications?email=${encodeURIComponent(user.email)}`)]).then(([ps, apps]) =>
+      setRows(apps.map((a) => ({ ...a, p: ps.find((p) => p.id === a.posting_id) })).filter((a) => a.p)));
+  }, [user.email]);
+  return (<>
+    <p className="drop-title">My Applications</p>
+    {!rows ? <p className="stat">Loading…</p> : !rows.length ? <p className="stat">You haven't applied to any roles yet.</p> : (
+      <ul className="drop-list">{rows.slice(0, 4).map((a) => (
+        <li key={a.posting_id}><button onClick={() => go(`posting/${a.posting_id}`)}>
+          <b>{a.p.role_text}</b><span className="stat">{a.p.project_title || a.p.project_text}</span>
+          <span className={`pill ${a.status === "Booked" ? "ok" : ""}`}>{a.status}</span></button></li>
+      ))}</ul>
+    )}
+    <button className="primary drop-cta" onClick={() => go("discover")}>Find Roles</button>
+    <button className="link drop-all" onClick={() => go("apps")}>View All Applications</button>
+  </>);
+}
+
 // Number field that keeps what you type as text, so typing replaces the "0" (no "0500")
 // and the field can be cleared. Empty shows a grey "0" and counts as 0.
 const numText = (v) => (Number(v) ? String(Number(v)) : "");
@@ -122,7 +183,7 @@ export default function App() {
     setPage(t);
   };
   useEffect(() => {
-    const onHash = () => { setPage(pageFromHash()); setMenu(false); window.scrollTo(0, 0); };
+    const onHash = () => { setPage(pageFromHash()); setMenu(false); setBurger(false); window.scrollTo(0, 0); };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -167,48 +228,71 @@ export default function App() {
     if (!(u.display_name && u.has_crew_profile)) setTab("account");
   }
 
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState(false);   // which dropdown is open: "postings" | "apps" | "me"
+  const [burger, setBurger] = useState(false);   // the folded nav on narrow screens
+  const navGo = (t) => { setMenu(false); setBurger(false); go(t); };
+  useEffect(() => {
+    if (!menu && !burger) return;
+    const close = () => { setMenu(false); setBurger(false); };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, [menu, burger]);
   const [unread, setUnread] = useState(0);
   useEffect(() => {   // unread count for the menu; refreshed when you change tabs
     if (!onboarded) return;
     api(`/api/dms?email=${encodeURIComponent(user.email)}`).then((l) => setUnread(l.reduce((n, c) => n + Number(c.unread), 0)));
   }, [onboarded, user.email, tab]);
+  const [notifNew, setNotifNew] = useState(0);
+  useEffect(() => {   // notifications newer than the last time you opened the Notifications page
+    if (!onboarded) return;
+    if (tab === "notifications") { setNotifNew(0); return; }
+    api(`/api/notifications?email=${encodeURIComponent(user.email)}`).then((l) => {
+      const seen = localStorage.getItem(seenKey(user.email)) || "";   // read after the fetch, so a visit in between counts
+      setNotifNew(l.filter((n) => n.at > seen).length);
+    });
+  }, [onboarded, user.email, tab]);
   const [dmTarget, setDmTarget] = useState(null);
   const startDM = (t) => { setDmTarget(t); go("messages"); };
-  const tabs = [
-    ["home", "Home"],
-    ["discover", "Discover"],
-    ["search", "Search"],
-    ["post", "Post a Role"],
-  ];
+  const [q, setQ] = useState("");
+  const runSearch = (e) => { e.preventDefault(); go(q.trim() ? `search/${encodeURIComponent(q.trim())}` : "search"); };
 
   return (
     <>
       <header>
         <button type="button" className="brand" onClick={() => go("home")} aria-label="CrewCall home"><Logo /></button>
-        <nav>
-          {tabs.map(([id, label]) => (
-            <button key={id} className={tab === id ? "active" : ""} onClick={() => go(id)}>{label}</button>
-          ))}
+        <form className="searchbar" role="search" onSubmit={runSearch}>
+          <NavIcon name="search" />
+          <input type="search" placeholder="Search crew calls" aria-label="Search crew calls" value={q} onChange={(e) => setQ(e.target.value)} />
+        </form>
+        <button type="button" className="burger" aria-label="Menu" aria-expanded={burger} onClick={(e) => { e.stopPropagation(); setBurger(!burger); setMenu(false); }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          {unread + notifNew > 0 && <span className="badge-num">{unread + notifNew > 9 ? "9+" : unread + notifNew}</span>}
+        </button>
+        <nav className={`topnav${burger ? " open" : ""}`} onClick={(e) => e.stopPropagation()}>
+          <button className={tab === "discover" ? "active" : ""} onClick={() => navGo("discover")}>Discover</button>
+          {user.email ? (<>
+            <NavDrop id="postings" label="Postings" open={menu} setOpen={setMenu} active={tab === "mine" || tab === "post"}>
+              <NavPostings user={user} go={(t) => { navGo(t); }} />
+            </NavDrop>
+            <NavDrop id="apps" label="Applications" open={menu} setOpen={setMenu} active={tab === "apps"}>
+              <NavApplications user={user} go={(t) => { navGo(t); }} />
+            </NavDrop>
+            <button className={tab === "messages" ? "active" : ""} onClick={() => { setDmTarget(null); navGo("messages"); }}>
+              Messaging{unread > 0 && <span className="count">{unread}</span>}</button>
+            <button className={tab === "notifications" ? "active" : ""} onClick={() => navGo("notifications")}>
+              Notifications{notifNew > 0 && <span className="count">{notifNew}</span>}</button>
+            <button className="primary nav-post" onClick={() => navGo("post")}>Post a Role</button>
+            <NavDrop id="me" label={<><Avatar src={user.photo} size={26} /><span className="me-name">Me</span></>} open={menu} setOpen={setMenu} active={tab === "account"} right>
+              <div className="drop-links">
+                <button onClick={() => { navGo("account"); }}>My Profile</button>
+                <button onClick={() => { setMenu(false); setBurger(false); logOut(); }}>Log Out</button>
+              </div>
+            </NavDrop>
+          </>) : (<>
+            <button className={tab === "post" ? "active" : ""} onClick={() => navGo("post")}>Post a Role</button>
+            <button className="primary signup-btn" onClick={() => navGo("account")}>Sign Up or Log In</button>
+          </>)}
         </nav>
-        <span className="who">
-          {user.email ? (
-            <div className="menu-wrap">
-              <button className="me" onClick={() => setMenu(!menu)}>
-                <Avatar src={user.photo} size={30} />{user.display_name || user.email}{unread > 0 && <span className="dot" />} <span className="caret">▾</span>
-              </button>
-              {menu && (
-                <div className="menu" onClick={() => setMenu(false)}>
-                  <button onClick={() => go("account")}>My Profile</button>
-                  <button onClick={() => go("apps")}>My Applications</button>
-                  <button onClick={() => go("mine")}>My Postings</button>
-                  <button onClick={() => { setDmTarget(null); go("messages"); }}>Messages{unread > 0 && <span className="count">{unread}</span>}</button>
-                  <button onClick={logOut}>Log Out</button>
-                </div>
-              )}
-            </div>
-          ) : <button className="primary" onClick={() => go("account")}>Sign Up or Log In</button>}
-        </span>
       </header>
       {signupFor && <SignupModal want={signupFor} onUser={verifiedFromPopup} onClose={() => { setSignupFor(null); setWant(null); }} />}
       {canSee("home") && <Landing signedIn={!!user.email} signUp={() => go("account")} go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
@@ -217,7 +301,8 @@ export default function App() {
         {canSee("account") && <Profile user={user} onUser={signedIn} go={go} want={want && want.split("/")[0]} />}
         {canSee("post") && <PostRole key={presetRole} presetRole={presetRole} user={user} onUser={signedIn} goAccount={() => go("account")} />}
         {canSee("discover") && <Discover user={user} />}
-        {canSee("search") && <Search user={user} />}
+        {canSee("search") && <Search key={pageArg || ""} user={user} initial={pageArg ? decodeURIComponent(pageArg) : ""} />}
+        {canSee("notifications") && <Notifications user={user} onSeen={() => setNotifNew(0)} />}
         {canSee("mine") && <MyPostings user={user} />}
         {canSee("apps") && <MyApplications user={user} />}
         {canSee("posting") && <PostingPage key={pageArg} id={Number(pageArg)} user={user} />}
@@ -742,10 +827,6 @@ function ProfileSummary({ user, onEdit, go }) {
   return (
     <>
       <PublicProfile email={user.email} own onEdit={onEdit} />
-      <div className="choice-row">
-        <button type="button" className="choice" onClick={() => go("post")}><b>Post a Role</b><span>Find Crew for Your Production</span></button>
-        <button type="button" className="choice" onClick={() => go("discover")}><b>Discover Roles</b><span>See open crew calls and apply</span></button>
-      </div>
     </>
   );
 }
@@ -1221,13 +1302,15 @@ function Discover({ user }) {
   );
 }
 
-function Search({ user }) {
+function Search({ user, initial = "" }) {
   const list = usePostings();
   const [projects, setProjects] = useState([]);
-  const [f, setF] = useState({ role: "", project: "", from: "", location: "", paid: false });
+  const [f, setF] = useState({ q: initial, role: "", project: "", from: "", location: "", paid: false });
+  const kw = f.q.trim().toLowerCase();
   useEffect(() => { api("/api/options").then((o) => setProjects(o.project_suggestions)); }, []);
   const set = (k, v) => setF({ ...f, [k]: v });
   const hits = list && list.filter((p) =>
+    (!kw || [p.role_text, p.project_title, p.project_text, p.location, p.director_name].some((t) => (t || "").toLowerCase().includes(kw)) || roleMatches(p.role_text, kw)) &&
     (!f.role || roleMatches(p.role_text, f.role)) &&
     (!f.project || (p.project_text || "").toLowerCase().includes(f.project.toLowerCase())) &&
     (!f.from || !p.start_date || p.start_date >= f.from) &&
@@ -1236,6 +1319,7 @@ function Search({ user }) {
   return (
     <div className="card">
       <h2>Search Crew Calls</h2>
+      <label className="f" style={{ marginTop: 12 }}>Keyword<input placeholder="Role, project, director or place" value={f.q} onChange={(e) => set("q", e.target.value)} /></label>
       <div className="grid3" style={{ marginTop: 12 }}>
         <label className="f">Role<input placeholder="e.g. Gaffer" value={f.role} onChange={(e) => set("role", e.target.value)} /></label>
         <label className="f">Class or Project Type<input list="search-projects" value={f.project} onChange={(e) => set("project", e.target.value)} />
@@ -1246,6 +1330,38 @@ function Search({ user }) {
       <label className="row check"><input type="checkbox" checked={f.paid} onChange={(e) => set("paid", e.target.checked)} /> Paid roles only</label>
       <p className="stat" style={{ marginTop: 16 }}>{hits ? `${hits.length} crew call${hits.length === 1 ? "" : "s"}` : ""}</p>
       <PostingList list={hits} user={user} empty="No crew calls match. Try fewer filters." />
+    </div>
+  );
+}
+
+const NOTIF_ICON = { applicant: "apps", booked: "post", match: "discover" };
+function Notifications({ user, onSeen }) {
+  const go = useContext(Nav);
+  const [list, setList] = useState(null);
+  const [seen] = useState(() => localStorage.getItem(seenKey(user.email)) || "");
+  useEffect(() => {
+    api(`/api/notifications?email=${encodeURIComponent(user.email)}`).then((l) => {
+      setList(l);
+      if (l.length) localStorage.setItem(seenKey(user.email), l[0].at);
+      onSeen();
+    });
+  }, [user.email]);
+  return (
+    <div className="card">
+      <h2>Notifications</h2>
+      {!list ? <p className="stat">Loading…</p> : !list.length ? <p className="stat">Nothing new yet.</p> : (
+        <ul className="notif-list">
+          {list.map((n, i) => (
+            <li key={i}>
+              <button type="button" className={n.at > seen ? "new" : ""} onClick={() => go(`posting/${n.posting_id}`)}>
+                <span className="pp-ico"><NavIcon name={NOTIF_ICON[n.kind] || "notifications"} /></span>
+                <span className="notif-text">{n.text}</span>
+                <span className="stat">{timeShort(n.at)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
