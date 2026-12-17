@@ -365,11 +365,16 @@ features.display_project = lambda text: display_project(text)
 
 def role_tokens(text):
     """Typed role -> the crew_directory position tokens a post for that role filters on."""
+    key = (text or "").strip().lower()
+    if key == "open to anything":
+        return ["pos_open_to_anything"]
+    if key == "other creative":
+        return ["pos_other_creative"]
     role_hired, position = resolve_role(text)
     if not role_hired:
         return []
-    from algorithm import positions_for  # noqa: E402
-    return positions_for({"Role_Hired": role_hired, "Position": position})
+    from algorithm import _named_positions  # noqa: E402  (just the role's own positions)
+    return _named_positions({"Role_Hired": role_hired, "Position": position})
 
 
 features.role_tokens = role_tokens
