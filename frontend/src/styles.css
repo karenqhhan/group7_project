@@ -325,3 +325,24 @@ button.add-link:hover { color: var(--ink); }
 .cc-history li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; }
 .cc-history a { display: flex; flex-direction: column; color: inherit; text-decoration: none; }
 .cc-history a:hover b { text-decoration: underline; }
+
+/* Link card on a credit (LinkedIn-style) */
+.link-card { display: flex; align-items: center; gap: 12px; margin-top: 10px; max-width: 440px; border: 1px solid var(--line); border-radius: 10px;
+  overflow: hidden; color: inherit; text-decoration: none; background: var(--card, #fff); }
+.link-card:hover { box-shadow: 0 2px 8px rgb(0 0 0 / 8%); }
+.link-card img { width: 120px; height: 68px; object-fit: cover; flex: none; background: var(--bg-soft); }
+.link-card-text { display: flex; flex-direction: column; min-width: 0; padding: 10px 12px; }
+.link-card-text b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-card:has(img) .link-card-text { padding-left: 0; }
+
+/* Contact info, under the headline */
+.pp-contact { margin: 6px 0 0; }
+button.link.contact-link { font-size: 14px; font-weight: 700; color: var(--blue); text-decoration: none; }
+button.link.contact-link:hover { text-decoration: underline; }
+.contact-modal { max-width: 460px; }
+.contact-h { margin: 4px 0 12px; font-size: 18px; }
+.contact-list { margin: 0; display: grid; gap: 4px; }
+.contact-list dt { font-weight: 700; margin-top: 10px; }
+.contact-list dd { margin: 0; }
+.contact-list a { color: var(--blue); text-decoration: none; }
+.contact-list a:hover { text-decoration: underline; }

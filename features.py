@@ -559,6 +559,76 @@ def crewcall_history():
     return jsonify(rows)
 
 
+_PREVIEWS = {}
+
+
+def _public_host(host):
+    """Only fetch pages on public internet addresses (never the server's own network)."""
+    import ipaddress, socket
+    try:
+        for info in socket.getaddrinfo(host, None):
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        return True
+    except (socket.gaierror, ValueError):
+        return False
+
+
+@bp.route("/api/link-preview")
+def link_preview():
+    """Title, image and site name for a link on a credit (from the page's Open Graph tags), like LinkedIn's link cards."""
+    import html as htmllib
+    from urllib.parse import urlparse, urljoin
+    from urllib.request import Request, build_opener, HTTPRedirectHandler
+    url = request.args.get("url", "").strip()[:500]
+    if not re.match(r"https?://", url):
+        url = "https://" + url
+    parts = urlparse(url)
+    if not parts.hostname:
+        return jsonify({}), 400
+    if url in _PREVIEWS:
+        return jsonify(_PREVIEWS[url])
+    out = {"url": url, "site": parts.hostname.removeprefix("www."), "title": "", "image": ""}
+    yt = re.search(r"(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/shorts/)([\w-]{6,})", url)
+    if yt:
+        out["image"] = f"https://img.youtube.com/vi/{yt.group(1)}/hqdefault.jpg"
+
+    class Guard(HTTPRedirectHandler):   # check every redirect target too
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            h = urlparse(newurl).hostname
+            return super().redirect_request(req, fp, code, msg, headers, newurl) if h and _public_host(h) else None
+    try:
+        if not _public_host(parts.hostname):
+            raise ValueError("private host")
+        req = Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; CrewCallPreview/1.0)", "Accept": "text/html"})
+        with build_opener(Guard).open(req, timeout=5) as r:
+            if "html" in (r.headers.get("Content-Type") or ""):
+                page = r.read(400_000).decode(r.headers.get_content_charset() or "utf-8", "replace")
+
+                def meta(*names):
+                    for n in names:
+                        m = (re.search(r'<meta[^>]+(?:property|name)=["\']%s["\'][^>]*content=["\']([^"\']*)' % re.escape(n), page, re.I)
+                             or re.search(r'<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:property|name)=["\']%s["\']' % re.escape(n), page, re.I))
+                        if m and m.group(1).strip():
+                            return htmllib.unescape(m.group(1).strip())
+                    return ""
+                title = meta("og:title", "twitter:title")
+                if not title:
+                    m = re.search(r"<title[^>]*>(.*?)</title>", page, re.I | re.S)
+                    title = htmllib.unescape(m.group(1).strip()) if m else ""
+                out["title"] = title[:200]
+                out["site"] = meta("og:site_name")[:80] or out["site"]
+                img = meta("og:image", "og:image:url", "twitter:image")
+                if img and not out["image"]:
+                    img = urljoin(r.geturl(), img)
+                    out["image"] = img if img.startswith("https://") else ""
+    except Exception:
+        pass
+    _PREVIEWS[url] = out
+    return jsonify(out)
+
+
 @bp.route("/api/inbox")
 def inbox():
     """Conversations: every crew call you posted, are interested in, or wrote in, that has messages."""

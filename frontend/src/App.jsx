@@ -540,19 +540,37 @@ const monthLabel = (d) => !d ? "" : d.length > 7
 const asDate = (d) => (d && d.length === 7 ? `${d}-01` : d || "");
 const expDates = (e) => `${monthLabel(e.start)}${e.start ? " – " : ""}${e.current ? "Present" : monthLabel(e.end)}`;
 
+// A link card like LinkedIn's: the page's picture and title, or just the title if the page has no picture.
+const PREVIEW_CACHE = {};
+function LinkPreview({ url }) {
+  const [d, setD] = useState(PREVIEW_CACHE[url] || null);
+  const [imgOk, setImgOk] = useState(true);
+  useEffect(() => {
+    if (PREVIEW_CACHE[url]) return;
+    api(`/api/link-preview?url=${encodeURIComponent(url)}`).then((r) => { PREVIEW_CACHE[url] = r; setD(r); }).catch(() => setD({}));
+  }, [url]);
+  const href = /^https?:/.test(url) ? url : `https://${url}`;
+  const site = (d && d.site) || href.replace(/^https?:\/\/(www\.)?/, "").split("/")[0];
+  return (
+    <a className="link-card" href={href} target="_blank" rel="noreferrer">
+      {d && d.image && imgOk && <img src={d.image} alt="" onError={() => setImgOk(false)} />}
+      <span className="link-card-text"><b>{(d && d.title) || site}</b><span className="stat">{site}</span></span>
+    </a>
+  );
+}
+
 function ExperienceList({ list, onEdit, onRemove, onPencil }) {
   if (!list.length) return <p className="stat">No set experience added yet.</p>;
   return (
     <ul className="exp-list">
       {list.map((e, i) => (
         <li key={i}>
-          <span className="exp-dot" />
           <div className="exp-body">
             <b>{e.role}</b>
             <div>{e.project}{e.project_type && ` · ${e.project_type}`}</div>
             <div className="stat">{[expDates(e), e.director && `Dir. ${e.director}`, e.location].filter(Boolean).join(" · ")}</div>
             {e.description && <p>{e.description}</p>}
-            {e.link && <a className="exp-link" href={e.link} target="_blank" rel="noreferrer">View project ↗</a>}
+            {e.link && <LinkPreview url={e.link} />}
           </div>
           {onPencil && <button type="button" className="pp-edit" aria-label="Edit" title="Edit" onClick={() => onPencil(e)}><PencilIcon /></button>}
           {onEdit && (
@@ -717,6 +735,7 @@ function PublicProfile({ email, own, onEdit }) {
   const [bioOpen, setBioOpen] = useState(false);
   const [recs, setRecs] = useState([]);
   const [writing, setWriting] = useState(false);
+  const [contact, setContact] = useState(false);
   const viewer = localStorage.getItem("email") || "";
   const [endorse, setEndorse] = useState({});     // skill (lowercase) -> [{ email, name }]
   const [history, setHistory] = useState([]);     // productions booked on or posted through CrewCall
@@ -764,6 +783,7 @@ function PublicProfile({ email, own, onEdit }) {
             <h2>{name} <span className="pp-verified" data-tip="NYU-verified" tabIndex={0} aria-label="NYU-verified"><ShieldIcon size={24} /></span></h2>
             {prof.headline ? <p className="pp-headline">{prof.headline}</p>
               : own && <p className="pp-headline"><button type="button" className="add-link" onClick={() => onEdit("basics")}>Add a headline</button></p>}
+            <p className="pp-contact"><button type="button" className="link contact-link" onClick={() => setContact(true)}>Contact info</button></p>
             <div className="row" style={{ marginTop: 14 }}>
               {own ? <button className="primary" onClick={() => onEdit("basics")}>Edit Profile</button>
                 : <button className="primary" onClick={() => startDM({ email, name, photo: prof.photo })}>Message</button>}
@@ -778,6 +798,7 @@ function PublicProfile({ email, own, onEdit }) {
             </ul>
           )}
         </div>
+        {contact && <ContactModal name={name} email={email} phone={who.phone} onClose={() => setContact(false)} />}
         <div className="pp-tabs" role="tablist">
           {[["about", "About"], ["prefs", "Preferences"], ["experience", "Experience"], ["skills", "Skills & Equipment"]].map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>
@@ -882,6 +903,27 @@ function PublicProfile({ email, own, onEdit }) {
 }
 
 // Someone else's profile, opened from an applicant list or a conversation.
+function ContactModal({ name, email, phone, onClose }) {
+  useEffect(() => {
+    const esc = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal contact-modal" role="dialog" aria-modal="true" aria-labelledby="contact-title" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head"><h2 id="contact-title">{name}</h2>
+          <button type="button" className="x-btn" aria-label="Close" onClick={onClose}>×</button></div>
+        <h3 className="contact-h">Contact Info</h3>
+        <dl className="contact-list">
+          <dt>Email</dt><dd><a href={`mailto:${email}`}>{email}</a></dd>
+          {phone && <><dt>Phone</dt><dd><a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a></dd></>}
+        </dl>
+      </div>
+    </div>
+  );
+}
+
 function RecommendModal({ about, name, viewer, existing, onClose, onSaved }) {
   const [relationship, setRelationship] = useState(existing ? existing.relationship || "" : "");
   const [text, setText] = useState(existing ? existing.text : "");
