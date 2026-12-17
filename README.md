@@ -13,7 +13,7 @@ When a producer posts a role, `/api/predict` calls `rank_post()`:
    2. key roles (Producer, 1st AD, DP, Gaffer, Key Grip) on class shoots: FMTV-UT 101 completed (Tisch rule);
    3. they are still a student on the last shoot day (graduation is taken as May 31 of `grad_year`);
    4. they are not already booked on another shoot with overlapping dates;
-   5. they have a driver's license, on Driver posts or any post the producer marks "needs a driver's license";
+   5. they have a driver's license, on Driver posts or any post the producer marks "needs a driver's license" (people who said no are removed; blanks stay in). The survey has no driver column, so Driver posts also take PAs, and people who picked Driver rank first on ties;
    6. the posted hours per day are within the most they will work;
    7. every weekday of the shoot is a day they are available;
    8. the posted pay per day meets their minimum day rate (0 = will work unpaid);
@@ -54,7 +54,7 @@ When a producer posts a role, `/api/predict` calls `rank_post()`:
 | `GET /api/crew/<crew_id>` | One directory profile |
 | `GET /api/data` | Connection check: three rows from the survey tables |
 | `/api/verify/*`, `/api/account`, `/api/me`, `/api/profile`, `/api/producer/verify` | Accounts, NYU email and producer verification, profiles (`features.py`) |
-| `/api/postings/*`, `/api/me/applications`, `/api/me/interests` | Crew calls, applications, booking, cancellation |
+| `/api/postings/*`, `/api/me/applications`, `/api/me/interests` | Crew calls, applications, booking |
 | `/api/dms/*`, `/api/inbox`, `/api/crew/<crew_id>/reviews` | Messages and reviews |
 
 ## Step 0 — Workspace setup & Git protection
@@ -156,6 +156,5 @@ The recommender lives in `model/algorithm.py` (see the top of this file). The re
 | 6 | Crew-call screening | Post a role → crew-call check | Real keyword rules (`features.py`) |
 | 7 | Project chat box, plus "I'm interested" | Browse roles | Real (saved in `messages`; refresh to see new messages) |
 | 8 | Skill endorsements and reviews | Results → Profile | Real (saved in `reviews`) |
-| 9 | Last-minute cancellation fee | Browse roles (poster's view) | Real rule: 25% of posted pay (min $15) if cancelled < 48 h before call |
 
 Feature tables are created automatically on first use (`features_schema.sql`).

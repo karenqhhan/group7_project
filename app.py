@@ -3,6 +3,7 @@ import re
 import sys
 
 import psycopg2
+import psycopg2.extras
 from flask import Flask, request, jsonify, send_from_directory
 from dotenv import load_dotenv
 
@@ -52,9 +53,11 @@ ROLE_ALIASES = {
     "sound design": ("Post_Audio_Music", None), "composer": ("Post_Audio_Music", "pos_music_composer"),
     "music": ("Post_Audio_Music", "pos_music_composer"), "post audio": ("Post_Audio_Music", None),
     "driver": ("Driver", None), "van driver": ("Driver", None), "truck driver": ("Driver", None),
-    "hair": ("Hair_Makeup", None), "makeup": ("Hair_Makeup", None), "make up": ("Hair_Makeup", None),
-    "hair and makeup": ("Hair_Makeup", None), "hmu": ("Hair_Makeup", None), "mua": ("Hair_Makeup", None),
-    "makeup artist": ("Hair_Makeup", None), "wardrobe": ("Hair_Makeup", None),
+    "hair": ("Hair_Makeup", "pos_hair_makeup"), "makeup": ("Hair_Makeup", "pos_hair_makeup"), "make up": ("Hair_Makeup", "pos_hair_makeup"),
+    "hair and makeup": ("Hair_Makeup", "pos_hair_makeup"), "hmu": ("Hair_Makeup", "pos_hair_makeup"), "mua": ("Hair_Makeup", "pos_hair_makeup"),
+    "makeup artist": ("Hair_Makeup", "pos_hair_makeup"), "wardrobe": ("Hair_Makeup", "pos_costume_wardrobe"),
+    "costume designer wardrobe": ("Hair_Makeup", "pos_costume_wardrobe"), "costume designer and wardrobe": ("Hair_Makeup", "pos_costume_wardrobe"),
+    "hair makeup wardrobe": ("Hair_Makeup", None), "hair and makeup and wardrobe": ("Hair_Makeup", None),
     "upm": ("UPM", None), "unit production manager": ("UPM", None), "line producer": ("UPM", None),
     "production manager": ("UPM", None),
     # Camera department short forms
@@ -71,8 +74,8 @@ ROLE_ALIASES = {
     "sound recordist": ("Production_Sound", None), "mixer": ("Production_Sound", None),
     "sound op": ("Production_Sound", None),
     "props": ("Art_Dept", None), "prop master": ("Art_Dept", None), "set dresser": ("Art_Dept", None),
-    "costume": ("Hair_Makeup", None), "costumes": ("Hair_Makeup", None), "costume designer": ("Hair_Makeup", None),
-    "hmuw": ("Hair_Makeup", None), "hmw": ("Hair_Makeup", None), "stylist": ("Hair_Makeup", None),
+    "costume": ("Hair_Makeup", "pos_costume_wardrobe"), "costumes": ("Hair_Makeup", "pos_costume_wardrobe"), "costume designer": ("Hair_Makeup", "pos_costume_wardrobe"),
+    "hmuw": ("Hair_Makeup", None), "hmw": ("Hair_Makeup", None), "stylist": ("Hair_Makeup", "pos_costume_wardrobe"),
     "vfx artist": ("Post_Color", None), "colourist": ("Post_Color", None),
     # Directory roles the survey never hired for. Each borrows the closest surveyed
     # role label (same department) and the crew list is narrowed to the exact column.
@@ -286,6 +289,14 @@ def crew_detail(crew_id):
     if not person:
         return jsonify({"error": "Not found"}), 404
     person["positions"] = [k[4:].replace("_", " ") for k in person if k.startswith("pos_")]
+    if crew_id.startswith("U"):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT email FROM crew_directory WHERE crew_id = %s", (crew_id,))
+        row = cur.fetchone()
+        cur.close()
+        conn.close()
+        person["email"] = row[0] if row else None
     return jsonify(person)
 
 
@@ -346,7 +357,8 @@ def predict():
     except psycopg2.Error as exc:
         return jsonify({"error": str(exc).strip()}), 500
     try:
-        result = rank_post(conn, post)
+        result = attach_members(conn, rank_post(conn, post))
+        conn.commit()
     except psycopg2.Error as exc:
         conn.rollback()
         return jsonify({"error": str(exc).strip()}), 500
@@ -357,10 +369,153 @@ def predict():
     return jsonify(result)
 
 
+
+def attach_members(conn, result):
+    """CrewCall members (crew_id U...) can be messaged and sent role requests: give the top 10's members
+    their email, and list every eligible member (so a producer can reach members outside the top 10 too)."""
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    cur.execute(
+        f"""SELECT e.crew_id, e.name, e.predicted_score, d.email, d.grad_year, p.photo
+            FROM {result["filtered_table_name"]} e JOIN crew_directory d USING (crew_id)
+            LEFT JOIN crew_profiles p ON p.email = d.email
+            WHERE e.crew_id LIKE 'U%%' AND d.email IS NOT NULL
+            ORDER BY e.predicted_score DESC, e.name LIMIT 25""")
+    members = cur.fetchall()
+    cur.close()
+    emails = {m["crew_id"]: m["email"] for m in members}
+    photos = {m["crew_id"]: m["photo"] for m in members}
+    top_ids = set()
+    for c in result["recommended_crew"]:
+        c["email"] = emails.get(c["crew_id"])   # app members open their CrewCall profile
+        c["photo"] = photos.get(c["crew_id"])   # and show their profile photo
+        top_ids.add(c["crew_id"])
+        if c.get("grad_year") is not None:
+            c["grad_year"] = int(c["grad_year"])
+    result["members_eligible"] = [
+        {"crew_id": m["crew_id"], "name": m["name"], "email": m["email"], "photo": m["photo"],
+         "grad_year": int(m["grad_year"]) if m["grad_year"] is not None else None,
+         "predicted_score": float(m["predicted_score"])}
+        for m in members if m["crew_id"] not in top_ids]
+    return result
+
+@app.route("/api/postings/<int:pid>/suggested")
+def suggested_crew(pid):
+    """The model's top 10 for a posting that's already up (shown on the poster's posting page)."""
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute("SELECT * FROM postings WHERE id = %s", (pid,))
+        p = cur.fetchone()
+        if not p:
+            return jsonify({"error": "No such posting"}), 404
+        role_hired, position = resolve_role(p["role_text"])
+        _, project_type = resolve_project(p.get("project_text") or "")
+        post = {"Role_Hired": role_hired, "Role_Text": p["role_text"] or "", "Position": position,
+                "Project_Type": project_type if isinstance(project_type, str) else None,
+                "Project_Text": p.get("project_text") or "", "Shoot_Days": p.get("days"),
+                "Daily_Hours": p.get("hours_per_day"), "Pay_Per_Day": p.get("pay_per_day"),
+                "location": p.get("location"), "Needs_License": p.get("needs_license"), "Crew_Size": p.get("crew_size"),
+                "start_date": p["start_date"].isoformat() if p.get("start_date") else None,
+                "end_date": p["end_date"].isoformat() if p.get("end_date") else None}
+        if role_hired not in ROLE_TO_POSITIONS:
+            return jsonify({"eligible_count": 0, "recommended_crew": []})
+        result = attach_members(conn, rank_post(conn, post))
+        conn.commit()
+        return jsonify({"eligible_count": result["eligible_count"], "recommended_crew": result["recommended_crew"],
+                        "members_eligible": result["members_eligible"],
+                        "safety_filter_applied": result["safety_filter_applied"]})
+    except psycopg2.Error as exc:
+        conn.rollback()
+        return jsonify({"error": str(exc).strip()}), 500
+    finally:
+        conn.close()
+
+
 # Postings typed before role/project matching existed ("dp", "[Senior]") are shown with clean names.
 import features  # noqa: E402
 features.display_role = lambda text: display_role(text)
 features.display_project = lambda text: display_project(text)
+
+
+def role_tokens(text):
+    """Typed role -> the crew_directory position tokens a post for that role filters on."""
+    key = (text or "").strip().lower()
+    if key == "open to anything":
+        return ["pos_open_to_anything"]
+    if key == "other creative":
+        return ["pos_other_creative"]
+    from algorithm import _named_positions  # noqa: E402  (just the role's own positions)
+    role_hired, position = resolve_role(text)
+    if role_hired == "Driver":
+        return ["pos_driver"]   # Driver posts also take PAs; a driver isn't signing up for PA work
+    if position in ("pos_hair_makeup", "pos_costume_wardrobe"):
+        return [position]       # posts for either also take the survey's combined hair/makeup/wardrobe column
+    if role_hired:
+        return _named_positions({"Role_Hired": role_hired, "Position": position})
+    return similar_role_tokens(text)
+
+
+# "Other (write your own)": match by shared words, e.g. "assistant positions" -> PA, AD,
+# 1st/2nd AC, Art Assistant. Generic words ("positions", "work", "any") don't count.
+_STOP_WORDS = {"position", "positions", "role", "roles", "job", "jobs", "work", "any", "anything", "other", "and",
+               "or", "the", "a", "an", "on", "of", "in", "for", "set", "crew", "dept", "department", "stuff", "related",
+               "type", "types", "kind", "things", "etc", "like", "maybe", "also", "i", "im", "want", "to", "be"}
+
+
+def _words(text):
+    out = set()
+    for w in re.findall(r"[a-z0-9]+", (text or "").lower().replace("&", " and ")):
+        if w in _STOP_WORDS or len(w) < 2:
+            continue
+        out.add(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w)
+    return out
+
+
+_FUZZY_SKIP = {"pos_sustainability_coordinator", "pos_casting_director", "pos_animation"}   # not in the picker
+
+
+def _close(a, b):
+    """Same word, or one starts the other (design/designer, edit/editing, color/colorist)."""
+    return a == b or (min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a)))
+
+
+def similar_role_tokens(text):
+    from algorithm import _named_positions  # noqa: E402
+    wanted = _words(text)
+    tokens = []
+    if not wanted:
+        return tokens
+    for alias, (role_hired, position) in ROLE_ALIASES.items():
+        if len(alias) > 2 and any(_close(w, a) for w in wanted for a in _words(alias)):
+            for t in _named_positions({"Role_Hired": role_hired, "Position": position}):
+                if t not in tokens and t not in _FUZZY_SKIP:
+                    tokens.append(t)
+    return tokens
+
+
+TOKEN_LABELS = {
+    "pos_production_assistant": "Production Assistant", "pos_assistant_director": "Assistant Director",
+    "pos_2nd_assistant_director": "2nd Assistant Director", "pos_script_supervisor": "Script Supervisor",
+    "pos_1st_camera_assistant": "1st Camera Assistant", "pos_2nd_camera_assistant": "2nd Camera Assistant",
+    "pos_director_of_photography": "Director of Photography", "pos_photo_bts": "BTS Photo",
+    "pos_gaffer": "Gaffer", "pos_key_grip": "Key Grip", "pos_grip": "Grip", "pos_art_assistant": "Art Assistant",
+    "pos_art_director": "Art Director", "pos_production_designer": "Production Designer",
+    "pos_hair_makeup_wardrobe": "Hair / Makeup / Wardrobe", "pos_hair_makeup": "Hair and Makeup",
+    "pos_costume_wardrobe": "Costume Designer", "pos_sound": "Sound", "pos_music_composer": "Music Composer",
+    "pos_editor": "Editor", "pos_vfx_colorist": "VFX / Colorist", "pos_producer": "Producer",
+    "pos_upm_line_producer": "UPM / Line Producer", "pos_driver": "Driver",
+    "pos_casting_director": "Casting Director", "pos_animation": "Animation",
+    "pos_sustainability_coordinator": "Sustainability Coordinator",
+}
+
+
+@app.route("/api/role-match")
+def role_match():
+    """What a typed role counts as, so the profile can show it under the Other box."""
+    return jsonify({"roles": [TOKEN_LABELS.get(t, t) for t in role_tokens(request.args.get("text", ""))]})
+
+
+features.role_tokens = role_tokens
 
 
 def display_role(text):

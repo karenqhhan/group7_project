@@ -89,6 +89,8 @@ ALTER TABLE postings ADD COLUMN IF NOT EXISTS location        VARCHAR(255);
 ALTER TABLE postings ADD COLUMN IF NOT EXISTS details         TEXT;
 ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS photo TEXT;  -- small data: URL, resized in the browser
 ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS experiences TEXT;  -- JSON list of set credits (role, project, type, director, location, dates)
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS headline TEXT;  -- one line under the name, written by the person (like LinkedIn)
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS banner TEXT;    -- cover photo file name from frontend/public/banners
 -- Messages inbox: who wrote each message, and how far each person has read.
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS author_email VARCHAR(255);
 CREATE TABLE IF NOT EXISTS message_reads (
@@ -112,6 +114,56 @@ CREATE INDEX IF NOT EXISTS dms_people ON dms (sender, recipient);
 
 -- Applications: Applied until the poster books them.
 ALTER TABLE interests ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'Applied';
+ALTER TABLE interests ADD COLUMN IF NOT EXISTS status_at TIMESTAMP;   -- when the poster last changed the status (for notifications)
 
 -- Producer can require a driver's license on any post (Driver posts always require one).
 ALTER TABLE postings ADD COLUMN IF NOT EXISTS needs_license BOOLEAN NOT NULL DEFAULT FALSE;
+-- Feasibility answers the ranker filters on (copied into crew_directory by features.sync_directory).
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS max_daily_hours NUMERIC(4, 1);   -- most hours a day they will work
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS available_days  TEXT;            -- e.g. Fri;Sat;Sun
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS work_locations  TEXT;            -- e.g. Manhattan;Brooklyn or Anywhere
+-- Older databases: make sure the directory has the profile columns the ranker reads.
+DO $$ BEGIN
+  IF to_regclass('public.crew_directory') IS NOT NULL THEN
+    ALTER TABLE crew_directory ADD COLUMN IF NOT EXISTS has_license     BOOLEAN;
+    ALTER TABLE crew_directory ADD COLUMN IF NOT EXISTS max_daily_hours NUMERIC(4, 1);
+    ALTER TABLE crew_directory ADD COLUMN IF NOT EXISTS available_days  TEXT;
+    ALTER TABLE crew_directory ADD COLUMN IF NOT EXISTS min_day_rate    NUMERIC(8, 2);
+    ALTER TABLE crew_directory ADD COLUMN IF NOT EXISTS work_locations  TEXT;
+  END IF;
+END $$;
+-- Recommendations one member writes for another (LinkedIn-style), one per author per person.
+CREATE TABLE IF NOT EXISTS recommendations (
+    about_email  VARCHAR(255) REFERENCES app_users(email) ON DELETE CASCADE,
+    author_email VARCHAR(255) REFERENCES app_users(email) ON DELETE CASCADE,
+    relationship VARCHAR(255),   -- e.g. "Worked together on Night Swim (Gaffer)"
+    text         TEXT NOT NULL,
+    created_at   TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (about_email, author_email)
+);
+-- Gear gets its own section on the profile; skills can be endorsed by other members.
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS gear TEXT;
+CREATE TABLE IF NOT EXISTS skill_endorsements (
+    about_email    VARCHAR(255) REFERENCES app_users(email) ON DELETE CASCADE,
+    skill          VARCHAR(80) NOT NULL,
+    endorser_email VARCHAR(255) REFERENCES app_users(email) ON DELETE CASCADE,
+    created_at     TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (about_email, skill, endorser_email)
+);
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS social TEXT;
+-- "Costume Designer / Wardrobe" is now just "Costume Designer" (same crew position for matching).
+UPDATE crew_profiles SET roles_wanted = replace(roles_wanted, 'Costume Designer / Wardrobe', 'Costume Designer')
+  WHERE roles_wanted LIKE '%Costume Designer / Wardrobe%';
+UPDATE postings SET role_text = 'Costume Designer' WHERE role_text = 'Costume Designer / Wardrobe';
+-- "Photo / BTS" is now "BTS Photo".
+UPDATE crew_profiles SET roles_wanted = replace(roles_wanted, 'Photo / BTS', 'BTS Photo') WHERE roles_wanted LIKE '%Photo / BTS%';
+UPDATE postings SET role_text = 'BTS Photo' WHERE role_text = 'Photo / BTS';
+
+-- Role requests: a poster asks someone to join a crew call. Stored as an interests row
+-- with requested = TRUE and status 'Requested'; the person accepts (-> 'Booked') or declines (-> 'Declined').
+ALTER TABLE interests ADD COLUMN IF NOT EXISTS requested BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Application tracker: when the poster first saw the application, and when they sent a role request.
+ALTER TABLE interests ADD COLUMN IF NOT EXISTS viewed_at TIMESTAMP;
+ALTER TABLE interests ADD COLUMN IF NOT EXISTS request_sent_at TIMESTAMP;
+UPDATE interests SET request_sent_at = status_at WHERE requested AND request_sent_at IS NULL;

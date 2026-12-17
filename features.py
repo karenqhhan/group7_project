@@ -3,7 +3,7 @@
 Roadmap features (Feature Identification deck), in build order:
   1 Student email verification     4 Required hours and rates      7 Project chat box
   2 Project verification          5 Personalized discovery feed   8 Skill endorsements and reviews
-  3 Crew profiles (interests/skills) 6 Crew-call screening         9 Last-minute cancellation fee
+  3 Crew profiles (interests/skills) 6 Crew-call screening
 Feature 5 is the v2 model itself (/api/predict in app.py). Verification is a demo stand-in
 (a code shown on screen instead of an email), and screening uses keyword rules, not an LLM.
 Tables are created on first use (features_schema.sql).
@@ -23,10 +23,8 @@ _ready = False
 
 display_role = lambda text: text        # replaced by app.py with the clean-name versions
 display_project = lambda text: text
+role_tokens = lambda text: []           # replaced by app.py: typed role -> crew_directory pos_* tokens
 
-CANCEL_WINDOW_HOURS = 48     # cancelling within 48 h of call time triggers the fee
-CANCEL_FEE_SHARE = 0.25      # 25% of the posted pay for the shoot
-MIN_FLAT_FEE = 15            # unpaid / low-pay roles: flat fee in dollars
 
 
 def db():
@@ -37,6 +35,10 @@ def db():
             cur.execute(f.read())
             seed_sample_calls(cur)
         _ready = True
+        try:
+            sync_all_profiles(conn)   # backfill: every saved profile is in the ranker's directory
+        except psycopg2.Error:
+            conn.rollback()
     return conn
 
 
@@ -86,10 +88,10 @@ def seed_sample_calls(cur):
         days = (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
         desc = f"Shooting {start[5:]} to {end[5:]} in {location}. {logline} {details}"
         cur.execute("""INSERT INTO postings (producer_email, role_text, project_text, hours_per_day, days, crew_size,
-                         pay_per_day, required_hours, description, screening_status, screening_flags, cancellation_fee,
+                         pay_per_day, required_hours, description, screening_status, screening_flags,
                          project_title, logline, director_name, production_role, start_date, end_date, location, details)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,0,%s,'clear','',%s,%s,%s,%s,'Producer',%s,%s,%s,%s)""",
-                    (email, role, course, hours, days, crew, pay, desc, cancellation_fee(pay, days),
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,0,%s,'clear','',%s,%s,%s,'Producer',%s,%s,%s,%s)""",
+                    (email, role, course, hours, days, crew, pay, desc,
                      production, logline, director, start, end, location, details))
 
 
@@ -105,6 +107,97 @@ def query(sql, args=(), one=False, write=False):
             return (rows[0] if rows else None) if one else rows
     finally:
         conn.close()
+
+
+# ---------------- Ranker sync: app profiles -> crew_directory ----------------
+# The ranker (model/algorithm.py) only reads crew_directory. Every member who saves a crew
+# profile gets a row there (crew_id "U" + 8 hex), so new sign-ups are ranked and the
+# feasibility filters (license, hours, days, pay, location) see their answers.
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+NYC_PLACES = ("New York", "NYC", "Manhattan", "Brooklyn", "Queens", "Bronx", "Staten Island")
+
+
+def app_crew_id(email):
+    import hashlib
+    return "U" + hashlib.md5(email.encode()).hexdigest()[:8]
+
+
+def clean_days(text):
+    picked = {d.strip()[:3].title() for d in re.split(r"[;,\s]+", text or "") if d.strip()}
+    return ";".join(d for d in WEEKDAYS if d in picked) or None
+
+
+def split_places(text):
+    return ";".join(p.strip() for p in re.split(r"[;,]+", text or "") if p.strip()) or None
+
+
+def clean_locations(text):
+    """For the ranker: 'NYC' (or New York) counts for every borough, since posts name the borough."""
+    places = [p.strip() for p in re.split(r"[;,]+", text or "") if p.strip()]
+    if any(p.lower() in ("nyc", "new york", "new york city") for p in places):
+        places += [p for p in NYC_PLACES if p not in places]
+    return ";".join(places) or None
+
+
+def _directory_row(prof, user):
+    name = (prof.get("display_name") or user.get("display_name") or "").strip() or prof["email"].split("@")[0]
+    first, _, last = name.partition(" ")
+    tokens = []
+    for role in (prof.get("roles_wanted") or "").split(","):
+        for t in role_tokens(role.strip()) if role.strip() else []:
+            if t not in tokens:
+                tokens.append(t)
+    exps = json.loads(prof.get("experiences") or "[]") if isinstance(prof.get("experiences"), str) else (prof.get("experiences") or [])
+    return {
+        "crew_id": app_crew_id(prof["email"]), "first_name": first, "last_name": last, "email": prof["email"],
+        "grad_year": user.get("grad_year") or None, "year_in_school": user.get("year_in_school"),
+        "safety_status": prof.get("safety_status") or "Not completed",
+        # "Has a portfolio or reel": the Reel link or the Portfolio / Website link counts
+        "portfolio_seen": 1 if ((prof.get("portfolio_url") or "").strip() or (prof.get("contact_link") or "").strip()) else 0,
+        "prior_set_experience": 1 if (exps or (prof.get("past_experience") or "").strip()) else 0,
+        "positions": ";".join(tokens),
+        "has_license": bool(prof.get("has_license")),
+        "max_daily_hours": prof.get("max_daily_hours"),
+        "available_days": prof.get("available_days") or None,
+        "min_day_rate": prof.get("min_rate") if prof.get("min_rate") is not None else None,
+        "work_locations": clean_locations(prof.get("work_locations")),
+    }
+
+
+def _upsert_directory(cur, row):
+    cols = list(row)
+    cur.execute(
+        f"INSERT INTO crew_directory ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))}) "
+        f"ON CONFLICT (crew_id) DO UPDATE SET " + ", ".join(f"{c} = EXCLUDED.{c}" for c in cols if c != "crew_id"),
+        [row[c] for c in cols])
+
+
+def sync_directory(email):
+    """Copy one member's profile into crew_directory (called after every profile/account save)."""
+    prof = query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True)
+    user = query("SELECT * FROM app_users WHERE email = %s", (email,), one=True) or {}
+    if not prof or not query("SELECT to_regclass('public.crew_directory') AS t", one=True)["t"]:
+        return
+    conn = db()
+    try:
+        with conn, conn.cursor() as cur:
+            _upsert_directory(cur, _directory_row(prof, user))
+    finally:
+        conn.close()
+
+
+def sync_all_profiles(conn):
+    with conn, conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('public.crew_directory')")
+        if cur.fetchone()[0] is None:
+            return
+        cur.execute("SELECT c.*, u.grad_year AS u_grad_year, u.year_in_school AS u_year, u.display_name AS u_name "
+                    "FROM crew_profiles c JOIN app_users u ON u.email = c.email")
+        cols = [d[0] for d in cur.description]
+        for r in cur.fetchall():
+            prof = dict(zip(cols, r))
+            user = {"grad_year": prof["u_grad_year"], "year_in_school": prof["u_year"], "display_name": prof["u_name"]}
+            _upsert_directory(cur, _directory_row(prof, user))
 
 
 # ---------------- 1. Student email verification ----------------
@@ -167,6 +260,7 @@ def account():
     phone = re.sub(r"[^0-9+() -]", "", body.get("phone", ""))[:30]
     query("UPDATE app_users SET display_name = %s, phone = %s, grad_year = %s, wants_work = %s, wants_post = %s "
           "WHERE email = %s", (name, phone, grad_year, wants_work, wants_post, email))
+    sync_directory(email)
     return jsonify(public_user(email))
 
 
@@ -194,11 +288,22 @@ def producer_verify():
 
 
 # ---------------- 3. Crew profiles: interests and skills ----------------
+BANNERS = [f"{n}.jpg" for n in range(1, 17)]   # campus photos in frontend/public/banners
+
+
+def ensure_banner(row):
+    """Give a profile a random cover photo the first time it is seen, and keep it."""
+    if row and row.get("banner") not in BANNERS:
+        row["banner"] = random.choice(BANNERS)
+        query("UPDATE crew_profiles SET banner = %s WHERE email = %s", (row["banner"], row["email"]))
+    return row
+
+
 @bp.route("/api/profile", methods=["GET", "POST"])
 def profile():
     if request.method == "GET":
         email = request.args.get("email", "").lower()
-        return jsonify(with_experiences(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True)) or {})
+        return jsonify(with_experiences(ensure_banner(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True))) or {})
     body = request.get_json(force=True) or {}
     email = body.get("email", "").lower()
     if not public_user(email).get("email_verified"):
@@ -208,7 +313,9 @@ def profile():
         if not isinstance(e, dict) or not str(e.get("role", "")).strip() or not str(e.get("project", "")).strip():
             continue
         entry = {k: str(e.get(k, "")).strip()[:300] for k in
-                 ("role", "project", "project_type", "director", "location", "start", "end", "description")}
+                 ("role", "project", "project_type", "director", "location", "start", "end", "description", "link")}
+        if entry["link"] and not re.match(r"https?://", entry["link"]):
+            entry["link"] = "https://" + entry["link"]
         entry["current"] = bool(e.get("current"))
         exps.append(entry)
     # Plain-text summary keeps the old "past experience" field (and the experience flag) meaningful.
@@ -218,23 +325,35 @@ def profile():
         return jsonify({"error": "Photo must be an image under about 300 KB."}), 400
     query("""INSERT INTO crew_profiles (email, display_name, roles_wanted, skills, has_license, portfolio_url,
                                         min_rate, availability, safety_completed, past_experience,
-                                        bio, safety_status, contact_link, photo, experiences)
-             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                        bio, safety_status, contact_link, photo, experiences, headline, banner, gear, social)
+             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
              ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name,
                roles_wanted = EXCLUDED.roles_wanted, skills = EXCLUDED.skills,
                has_license = EXCLUDED.has_license, portfolio_url = EXCLUDED.portfolio_url,
                min_rate = EXCLUDED.min_rate, availability = EXCLUDED.availability,
                safety_completed = EXCLUDED.safety_completed, past_experience = EXCLUDED.past_experience,
                bio = EXCLUDED.bio, safety_status = EXCLUDED.safety_status, contact_link = EXCLUDED.contact_link,
-               photo = EXCLUDED.photo, experiences = EXCLUDED.experiences""",
+               photo = EXCLUDED.photo, experiences = EXCLUDED.experiences, headline = EXCLUDED.headline,
+               banner = COALESCE(EXCLUDED.banner, crew_profiles.banner), gear = EXCLUDED.gear, social = EXCLUDED.social""",
           (email, body.get("display_name") or public_user(email).get("display_name") or "",
            body.get("roles_wanted", ""), body.get("skills", ""),
            bool(body.get("has_license")), body.get("portfolio_url", ""),
            float(body.get("min_rate") or 0), body.get("availability", ""),
            body.get("safety_status") == "Completed", summary,
            body.get("bio", ""), body.get("safety_status", "Not completed"), body.get("contact_link", ""),
-           photo, json.dumps(exps)))
-    return jsonify(with_experiences(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True)))
+           photo, json.dumps(exps), str(body.get("headline") or "").strip()[:220],
+           body.get("banner") if body.get("banner") in BANNERS else None, body.get("gear", ""),
+           str(body.get("social") or "").strip()[:200]))
+    try:
+        max_hours = float(body.get("max_daily_hours")) if str(body.get("max_daily_hours") or "").strip() else None
+    except (TypeError, ValueError):
+        max_hours = None
+    if max_hours is not None and not 1 <= max_hours <= 24:
+        max_hours = None
+    query("UPDATE crew_profiles SET max_daily_hours = %s, available_days = %s, work_locations = %s WHERE email = %s",
+          (max_hours, clean_days(body.get("available_days")), split_places(body.get("work_locations")), email))
+    sync_directory(email)
+    return jsonify(with_experiences(ensure_banner(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True))))
 
 
 def with_experiences(row):
@@ -244,7 +363,7 @@ def with_experiences(row):
     return row
 
 
-# ---------------- 4 + 6 + 9. Postings: hours/rates, screening, cancellation ----------------
+# ---------------- 4 + 6. Postings: hours/rates, screening ----------------
 SCREEN_RULES = [
     (lambda p: p["pay_per_day"] == 0 and p["hours_per_day"] > 12,
      "Unpaid and over 12 hours a day: hard to fill. Consider pay, meals or shorter days."),
@@ -267,17 +386,15 @@ def screen_posting(p):
             ("review" if flags else "clear"), "flags": flags}
 
 
-def cancellation_fee(pay_per_day, days):
-    total = pay_per_day * max(days, 1)
-    return round(max(total * CANCEL_FEE_SHARE, MIN_FLAT_FEE), 2)
-
-
 @bp.route("/api/postings", methods=["GET", "POST"])
 def postings():
     if request.method == "GET":
-        rows = query("SELECT * FROM postings ORDER BY id DESC LIMIT 300")
+        rows = query("""SELECT p.*, (SELECT COUNT(*) FROM interests i WHERE i.posting_id = p.id AND i.status = 'Booked') AS booked_count
+                        FROM postings p ORDER BY p.id DESC LIMIT 300""")
         for r in rows:
             r["role_text"], r["project_text"] = display_role(r["role_text"]), display_project(r["project_text"])
+            r["booked_count"] = int(r.get("booked_count") or 0)
+            r["filled"] = r["booked_count"] >= 1   # each crew call is one position: filled once someone is booked
             for k in ("start_date", "end_date"):
                 r[k] = r[k].isoformat() if r.get(k) else None
         return jsonify(rows)
@@ -296,15 +413,25 @@ def postings():
               "start_date", "end_date", "location", "details")}
     extra["needs_license"] = bool(body.get("Needs_License"))
     screening = screen_posting(p)
+    # A second click (or a resend) of the same post within a minute returns the first copy instead of a duplicate
+    row = query("""SELECT * FROM postings WHERE producer_email = %s AND lower(role_text) = lower(%s)
+                   AND project_title IS NOT DISTINCT FROM %s AND start_date IS NOT DISTINCT FROM %s::date
+                   AND end_date IS NOT DISTINCT FROM %s::date AND created_at > now() - interval '60 seconds'
+                   ORDER BY id LIMIT 1""",
+                (email, p["role_text"], extra["project_title"], extra["start_date"], extra["end_date"]), one=True)
+    if row:
+        for k in ("start_date", "end_date"):
+            row[k] = row[k].isoformat() if row.get(k) else None
+        return jsonify(row)
     row = query("""INSERT INTO postings (producer_email, role_text, project_text, hours_per_day, days, crew_size,
                                          pay_per_day, required_hours, description, screening_status,
-                                         screening_flags, cancellation_fee, project_title, logline, director_name,
+                                         screening_flags, project_title, logline, director_name,
                                          production_role, other_contact, start_date, end_date, location, details,
                                          needs_license)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
                 (email, p["role_text"], p["project_text"], p["hours_per_day"], p["days"], p["crew_size"],
                  p["pay_per_day"], p["required_hours"], p["description"], screening["status"],
-                 "\n".join(screening["flags"]), cancellation_fee(p["pay_per_day"], p["days"]),
+                 "\n".join(screening["flags"]),
                  *extra.values()), one=True)
     for k in ("start_date", "end_date"):
         row[k] = row[k].isoformat() if row.get(k) else None
@@ -326,7 +453,7 @@ def interest(pid):
 
 
 def applicants(pid):
-    return jsonify(query("""SELECT i.email, i.note, i.status, u.display_name, u.grad_year, u.phone, c.roles_wanted, c.past_experience,
+    return jsonify(query("""SELECT i.email, i.note, i.status, i.requested, i.created_at, i.viewed_at, i.request_sent_at, u.display_name, u.grad_year, u.phone, c.roles_wanted, c.past_experience,
                                    c.portfolio_url, c.safety_status, c.bio, c.photo
                             FROM interests i JOIN app_users u ON u.email = i.email
                             LEFT JOIN crew_profiles c ON c.email = i.email
@@ -340,18 +467,51 @@ def applicant_status(pid):
     p = query("SELECT producer_email FROM postings WHERE id = %s", (pid,), one=True)
     if not p or p["producer_email"] != body.get("email", "").lower():
         return jsonify({"error": "Only the poster can update applicants."}), 403
-    status = body.get("status") if body.get("status") in ("Applied", "Booked") else "Applied"
-    query("UPDATE interests SET status = %s WHERE posting_id = %s AND email = %s",
-          (status, pid, body.get("applicant", "").lower()))
+    status = body.get("status") if body.get("status") in ("Applied", "Booked", "Not Selected") else "Applied"
+    applicant = body.get("applicant", "").lower()
+    query("UPDATE interests SET status = %s, status_at = NOW() WHERE posting_id = %s AND email = %s", (status, pid, applicant))
+    # Booking an applicant also books their directory row, so the ranker's overlap rule sees it.
+    if status == "Booked":
+        query("INSERT INTO bookings (posting_id, crew_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (pid, app_crew_id(applicant)))
+        query("UPDATE bookings SET status = 'booked' WHERE posting_id = %s AND crew_id = %s", (pid, app_crew_id(applicant)))
+    else:
+        query("UPDATE bookings SET status = 'cancelled' WHERE posting_id = %s AND crew_id = %s", (pid, app_crew_id(applicant)))
     return applicants(pid)
+
+
+@bp.route("/api/postings/<int:pid>/applicants/viewed", methods=["POST"])
+def applicants_viewed(pid):
+    """The poster opened this crew call's applicants: mark new applications as viewed."""
+    email = (request.get_json(force=True) or {}).get("email", "").lower()
+    p = query("SELECT producer_email FROM postings WHERE id = %s", (pid,), one=True)
+    if p and p["producer_email"] == email:
+        query("UPDATE interests SET viewed_at = NOW() WHERE posting_id = %s AND viewed_at IS NULL AND NOT requested", (pid,))
+    return jsonify({"ok": True})
 
 
 @bp.route("/api/me/applications")
 def my_applications():
-    """Crew calls you applied to, with status (Applied / Booked) and when you applied."""
+    """Crew calls you applied to (or were asked to join), with where each one is in the process."""
     email = request.args.get("email", "").lower()
-    rows = query("SELECT posting_id, status, created_at FROM interests WHERE email = %s ORDER BY created_at DESC", (email,))
-    return jsonify([{**r, "status": r["status"] or "Applied", "created_at": r["created_at"].isoformat()} for r in rows])
+    rows = query("""SELECT posting_id, status, created_at, viewed_at, request_sent_at, requested
+                    FROM interests WHERE email = %s ORDER BY created_at DESC""", (email,))
+    for r in rows:
+        r["status"] = r["status"] or "Applied"
+        iso(r, "created_at", "viewed_at", "request_sent_at")
+    return jsonify(rows)
+
+
+@bp.route("/api/me/posting_stats")
+def my_posting_stats():
+    """Activity on each crew call you posted: applicants, role requests by status, and bookings."""
+    email = request.args.get("email", "").lower()
+    rows = query("""SELECT p.id,
+                           COUNT(i.email) FILTER (WHERE NOT i.requested) AS applicants,
+                           COUNT(i.email) FILTER (WHERE i.requested AND i.status = 'Requested') AS pending,
+                           COUNT(i.email) FILTER (WHERE i.status = 'Booked') AS booked
+                    FROM postings p LEFT JOIN interests i ON i.posting_id = p.id
+                    WHERE p.producer_email = %s GROUP BY p.id""", (email,))
+    return jsonify({str(r["id"]): {k: int(r[k]) for k in ("applicants", "pending", "booked")} for r in rows})
 
 
 @bp.route("/api/me/interests")
@@ -361,26 +521,59 @@ def my_interests():
     return jsonify([r["posting_id"] for r in query("SELECT posting_id FROM interests WHERE email = %s", (email,))])
 
 
+def _book(pid, email):
+    """Mark someone booked on a crew call, and book their directory row so the ranker's overlap rule sees it."""
+    query("UPDATE interests SET status = 'Booked', status_at = NOW() WHERE posting_id = %s AND email = %s", (pid, email))
+    query("INSERT INTO bookings (posting_id, crew_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (pid, app_crew_id(email)))
+    query("UPDATE bookings SET status = 'booked' WHERE posting_id = %s AND crew_id = %s", (pid, app_crew_id(email)))
+
+
+@bp.route("/api/postings/<int:pid>/request", methods=["POST"])
+def role_request(pid):
+    """The poster asks a CrewCall member to join this crew call. They can accept or decline."""
+    body = request.get_json(force=True) or {}
+    poster = body.get("email", "").lower()
+    to = body.get("to", "").lower()
+    p = query("SELECT producer_email FROM postings WHERE id = %s", (pid,), one=True)
+    if not p or p["producer_email"] != poster:
+        return jsonify({"error": "You can only send requests for crew calls you posted."}), 403
+    if not to or to == poster:
+        return jsonify({"error": "Pick someone else to send this to."}), 400
+    if not query("SELECT 1 FROM app_users WHERE email = %s", (to,), one=True):
+        return jsonify({"error": "This person isn't on CrewCall yet."}), 400
+    row = query("SELECT status FROM interests WHERE posting_id = %s AND email = %s", (pid, to), one=True)
+    if row and row["status"] == "Booked":
+        return jsonify({"error": "They're already booked on this crew call."}), 400
+    note = str(body.get("note") or "").strip()[:500] or None
+    query("""INSERT INTO interests (posting_id, email, note, status, requested, status_at, request_sent_at)
+             VALUES (%s, %s, %s, 'Requested', TRUE, NOW(), NOW())
+             ON CONFLICT (posting_id, email) DO UPDATE
+             SET status = 'Requested', status_at = NOW(), request_sent_at = NOW(),
+                 note = CASE WHEN interests.requested THEN COALESCE(EXCLUDED.note, interests.note) ELSE interests.note END""",
+          (pid, to, note))
+    return jsonify({"ok": True, "status": "Requested"})
+
+
+@bp.route("/api/postings/<int:pid>/respond", methods=["POST"])
+def role_request_respond(pid):
+    """The person answers a role request: accept books them, decline just marks it declined."""
+    body = request.get_json(force=True) or {}
+    email = body.get("email", "").lower()
+    row = query("SELECT status FROM interests WHERE posting_id = %s AND email = %s", (pid, email), one=True)
+    if not row or row["status"] != "Requested":
+        return jsonify({"error": "There's no open request for you on this crew call."}), 400
+    if body.get("accept"):
+        _book(pid, email)
+    else:
+        query("UPDATE interests SET status = 'Declined', status_at = NOW() WHERE posting_id = %s AND email = %s", (pid, email))
+    return jsonify(query("SELECT status FROM interests WHERE posting_id = %s AND email = %s", (pid, email), one=True))
+
+
 @bp.route("/api/postings/<int:pid>/book", methods=["POST"])
 def book(pid):
     crew_id = (request.get_json(force=True) or {}).get("crew_id")
     query("INSERT INTO bookings (posting_id, crew_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (pid, crew_id))
     return jsonify(query("SELECT * FROM bookings WHERE posting_id = %s", (pid,)))
-
-
-@bp.route("/api/postings/<int:pid>/cancel", methods=["POST"])
-def cancel(pid):
-    body = request.get_json(force=True) or {}
-    hours_before = float(body.get("hours_before_call") or 0)
-    posting = query("SELECT * FROM postings WHERE id = %s", (pid,), one=True)
-    if not posting:
-        return jsonify({"error": "No such posting"}), 404
-    fee = posting["cancellation_fee"] if hours_before < CANCEL_WINDOW_HOURS else 0
-    query("UPDATE bookings SET status = 'cancelled', fee_charged = %s WHERE posting_id = %s AND crew_id = %s",
-          (fee, pid, body.get("crew_id")))
-    return jsonify({"fee": fee, "window_hours": CANCEL_WINDOW_HOURS,
-                    "note": "Fee goes to the production to cover a last-minute replacement." if fee else
-                            "Cancelled more than 48 hours ahead: no fee."})
 
 
 # ---------------- 7. Project chat ----------------
@@ -434,7 +627,7 @@ def dm_thread():
     email, other = request.args.get("email", "").lower(), request.args.get("with", "").lower()
     query("UPDATE dms SET read_at = NOW() WHERE recipient = %s AND sender = %s AND read_at IS NULL", (email, other))
     msgs = query("""SELECT d.id, d.sender, d.text, d.created_at, d.posting_id, p.role_text, p.project_title,
-                           p.project_text, p.start_date, p.end_date, p.location
+                           p.project_text, p.start_date, p.end_date, p.location, p.producer_email
                     FROM dms d LEFT JOIN postings p ON p.id = d.posting_id
                     WHERE (sender = %s AND recipient = %s) OR (sender = %s AND recipient = %s) ORDER BY d.id""",
                  (email, other, other, email))
@@ -468,6 +661,128 @@ def mark_read(pid):
     return jsonify({"ok": True})
 
 
+@bp.route("/api/notifications")
+def notifications():
+    """First version: new applicants on your crew calls, bookings on your applications,
+    and new crew calls (last 14 days) for roles on your profile. Newest first."""
+    email = request.args.get("email", "").lower()
+    out = []
+    for r in query("""SELECT i.posting_id, i.created_at AS at, u.display_name, p.role_text, p.project_title
+                      FROM interests i JOIN postings p ON p.id = i.posting_id
+                      LEFT JOIN app_users u ON u.email = i.email
+                      WHERE p.producer_email = %s AND i.email <> %s AND NOT i.requested
+                      ORDER BY i.created_at DESC LIMIT 30""", (email, email)):
+        out.append({"kind": "applicant", "posting_id": r["posting_id"], "at": r["at"],
+                    "text": f"{r['display_name'] or 'Someone'} applied for {display_role(r['role_text'])}"
+                            + (f" on {r['project_title']}" if r["project_title"] else "")})
+    for r in query("""SELECT i.posting_id, COALESCE(i.status_at, i.created_at) AS at, p.role_text, p.project_title
+                      FROM interests i JOIN postings p ON p.id = i.posting_id
+                      WHERE i.email = %s AND i.status = 'Booked'""", (email,)):
+        out.append({"kind": "booked", "posting_id": r["posting_id"], "at": r["at"],
+                    "text": f"You're booked as {display_role(r['role_text'])}"
+                            + (f" on {r['project_title']}" if r["project_title"] else "")})
+    # Your applications: the poster saw it, or picked someone else.
+    for r in query("""SELECT i.posting_id, i.viewed_at, i.status, i.status_at, u.display_name, p.role_text, p.project_title
+                      FROM interests i JOIN postings p ON p.id = i.posting_id
+                      LEFT JOIN app_users u ON u.email = p.producer_email
+                      WHERE i.email = %s AND NOT i.requested AND (i.viewed_at IS NOT NULL OR i.status = 'Not Selected')""", (email,)):
+        on = f" on {r['project_title']}" if r["project_title"] else ""
+        if r["viewed_at"]:
+            out.append({"kind": "viewed", "posting_id": r["posting_id"], "at": r["viewed_at"],
+                        "text": f"{r['display_name'] or 'The production'} viewed your application for {display_role(r['role_text'])}{on}"})
+        if r["status"] == "Not Selected" and r["status_at"]:
+            out.append({"kind": "applicant", "posting_id": r["posting_id"], "at": r["status_at"],
+                        "text": f"The {display_role(r['role_text'])} role{on} went to someone else"})
+    # Role requests sent to you, and answers to the ones you sent.
+    for r in query("""SELECT i.posting_id, i.status_at AS at, u.display_name, p.role_text, p.project_title
+                      FROM interests i JOIN postings p ON p.id = i.posting_id
+                      LEFT JOIN app_users u ON u.email = p.producer_email
+                      WHERE i.email = %s AND i.request_sent_at IS NOT NULL AND i.status = 'Requested'""", (email,)):
+        out.append({"kind": "request", "posting_id": r["posting_id"], "at": r["at"],
+                    "text": f"{r['display_name'] or 'A producer'} asked you to join as {display_role(r['role_text'])}"
+                            + (f" on {r['project_title']}" if r["project_title"] else "")})
+    for r in query("""SELECT i.posting_id, i.status_at AS at, i.status, u.display_name, p.role_text
+                      FROM interests i JOIN postings p ON p.id = i.posting_id
+                      LEFT JOIN app_users u ON u.email = i.email
+                      WHERE p.producer_email = %s AND i.request_sent_at IS NOT NULL AND i.status IN ('Booked', 'Declined')""", (email,)):
+        out.append({"kind": "booked" if r["status"] == "Booked" else "applicant", "posting_id": r["posting_id"], "at": r["at"],
+                    "text": f"{r['display_name'] or 'Someone'} {'accepted' if r['status'] == 'Booked' else 'declined'}"
+                            f" your role request for {display_role(r['role_text'])}"})
+    prof = query("SELECT roles_wanted FROM crew_profiles WHERE email = %s", (email,), one=True) or {}
+    wanted = [w.strip().lower() for w in (prof.get("roles_wanted") or "").split(",") if w.strip()]
+    if wanted:
+        for r in query("""SELECT id, created_at AS at, role_text, project_title FROM postings
+                          WHERE producer_email <> %s AND created_at > NOW() - INTERVAL '14 days'
+                          ORDER BY created_at DESC LIMIT 50""", (email,)):
+            role = display_role(r["role_text"]) or ""
+            if any(w in role.lower() or role.lower() in w for w in wanted if role):
+                out.append({"kind": "match", "posting_id": r["id"], "at": r["at"],
+                            "text": f"New crew call for {role}" + (f" on {r['project_title']}" if r["project_title"] else "")})
+    out.sort(key=lambda n: n["at"], reverse=True)
+    for n in out:
+        n["at"] = n["at"].isoformat()
+    return jsonify(out[:40])
+
+
+@bp.route("/api/recommendations", methods=["GET", "POST"])
+def recommendations():
+    """LinkedIn-style recommendations on a member's profile."""
+    if request.method == "POST":
+        body = request.get_json(force=True) or {}
+        author, about = body.get("email", "").lower(), body.get("about", "").lower()
+        text = str(body.get("text") or "").strip()[:2000]
+        if not public_user(author).get("email_verified"):
+            return jsonify({"error": "Sign up with your NYU email first."}), 400
+        if author == about or not public_user(about):
+            return jsonify({"error": "You can't recommend yourself."}), 400
+        if len(text) < 10:
+            return jsonify({"error": "Write a sentence or two."}), 400
+        query("""INSERT INTO recommendations (about_email, author_email, relationship, text) VALUES (%s, %s, %s, %s)
+                 ON CONFLICT (about_email, author_email) DO UPDATE SET relationship = EXCLUDED.relationship,
+                   text = EXCLUDED.text, created_at = NOW()""",
+              (about, author, str(body.get("relationship") or "").strip()[:255], text))
+        about_email = about
+    else:
+        about_email = request.args.get("email", "").lower()
+    rows = query("""SELECT r.author_email, r.relationship, r.text, r.created_at, u.display_name, c.photo, c.headline
+                    FROM recommendations r JOIN app_users u ON u.email = r.author_email
+                    LEFT JOIN crew_profiles c ON c.email = r.author_email
+                    WHERE r.about_email = %s ORDER BY r.created_at DESC""", (about_email,))
+    for r in rows:
+        r["created_at"] = r["created_at"].isoformat()
+    return jsonify(rows)
+
+
+@bp.route("/api/endorsements", methods=["GET", "POST"])
+def endorsements():
+    """Skill endorsements: GET ?email= lists them; POST {email, about, skill} toggles yours on that skill."""
+    if request.method == "POST":
+        body = request.get_json(force=True) or {}
+        me, about, skill = body.get("email", "").lower(), body.get("about", "").lower(), str(body.get("skill") or "").strip()[:80]
+        if not public_user(me).get("email_verified"):
+            return jsonify({"error": "Sign up with your NYU email first."}), 400
+        if me == about:
+            return jsonify({"error": "You can't endorse yourself."}), 400
+        prof = query("SELECT skills FROM crew_profiles WHERE email = %s", (about,), one=True) or {}
+        if skill.lower() not in [k.strip().lower() for k in (prof.get("skills") or "").split(",")]:
+            return jsonify({"error": "That skill isn't on their profile."}), 400
+        if query("SELECT 1 FROM skill_endorsements WHERE about_email = %s AND lower(skill) = lower(%s) AND endorser_email = %s",
+                 (about, skill, me), one=True):
+            query("DELETE FROM skill_endorsements WHERE about_email = %s AND lower(skill) = lower(%s) AND endorser_email = %s",
+                  (about, skill, me))
+        else:
+            query("INSERT INTO skill_endorsements (about_email, skill, endorser_email) VALUES (%s, %s, %s)", (about, skill, me))
+        about_email = about
+    else:
+        about_email = request.args.get("email", "").lower()
+    rows = query("""SELECT lower(e.skill) AS skill, e.endorser_email, u.display_name FROM skill_endorsements e
+                    JOIN app_users u ON u.email = e.endorser_email WHERE e.about_email = %s ORDER BY e.created_at""", (about_email,))
+    out = {}
+    for r in rows:
+        out.setdefault(r["skill"], []).append({"email": r["endorser_email"], "name": r["display_name"] or r["endorser_email"]})
+    return jsonify(out)
+
+
 @bp.route("/api/inbox")
 def inbox():
     """Conversations: every crew call you posted, are interested in, or wrote in, that has messages."""
@@ -498,6 +813,39 @@ def delete_posting(pid):
     if not row:
         return jsonify({"error": "You can only delete crew calls you posted."}), 400
     return jsonify({"deleted": pid})
+
+
+@bp.route("/api/postings/<int:pid>/edit", methods=["POST"])
+def edit_posting(pid):
+    """Posters can change their own crew call; the top 10 is re-ranked from the new details."""
+    body = request.get_json(force=True) or {}
+    email = body.get("email", "").lower()
+    old = query("SELECT * FROM postings WHERE id = %s AND producer_email = %s", (pid, email), one=True)
+    if not old:
+        return jsonify({"error": "You can only edit crew calls you posted."}), 400
+    text = lambda k: (str(body.get(k) or "")).strip() or None
+    start, end = text("start_date"), text("end_date") or text("start_date")
+    if start and end and end < start:
+        return jsonify({"error": "End date is before the start date."}), 400
+    hours = float(body.get("hours_per_day") or 0)
+    if not 1 <= hours <= 24:
+        return jsonify({"error": "Add the hours per day (1 to 24)."}), 400
+    days = 1
+    if start and end:
+        from datetime import date as _d
+        days = max((_d.fromisoformat(end) - _d.fromisoformat(start)).days + 1, 1)
+    row = query("""UPDATE postings SET project_title = %s, logline = %s, director_name = %s, start_date = %s, end_date = %s,
+                          days = %s, location = %s, hours_per_day = %s, pay_per_day = %s, crew_size = %s,
+                          needs_license = %s, details = %s, other_contact = %s
+                   WHERE id = %s RETURNING *""",
+                (text("project_title") or old["project_title"], text("logline"), text("director_name"), start, end,
+                 days, text("location"), hours, float(body.get("pay_per_day") or 0), int(body.get("crew_size") or 0),
+                 bool(body.get("needs_license")) or (old["role_text"] or "").lower() == "driver", text("details"),
+                 text("other_contact"), pid), one=True)
+    row["role_text"], row["project_text"] = display_role(row["role_text"]), display_project(row["project_text"])
+    for k in ("start_date", "end_date"):
+        row[k] = row[k].isoformat() if row.get(k) else None
+    return jsonify(row)
 
 
 # ---------------- 8. Skill endorsements and reviews ----------------

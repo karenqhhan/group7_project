@@ -44,11 +44,22 @@ ROLE_TO_POSITIONS = {
     "Post_Audio_Music": ["pos_sound", "pos_music_composer"],
     "Production_Sound": ["pos_sound"],
     "DP": ["pos_director_of_photography"],
-    # The directory has no driver column. PAs are the closest opted-in pool.
+    # The survey has no driver column, so Driver posts also take PAs (and "Open to anything").
+    # People who picked Driver rank first on ties; anyone who said they have no license is removed.
     "Driver": ["pos_driver", "pos_production_assistant"],
-    "Hair_Makeup": ["pos_hair_makeup_wardrobe"],
+    # The survey has one combined column; app profiles pick hair/makeup or costume/wardrobe.
+    "Hair_Makeup": ["pos_hair_makeup_wardrobe", "pos_hair_makeup", "pos_costume_wardrobe"],
     "UPM": ["pos_upm_line_producer"],
 }
+
+# Survey/profile choices that aren't one position. "Open to anything" fits every post;
+# "Other creative" fits the creative departments (art, looks, photo/BTS, post, music).
+OPEN_TO_ANYTHING = "pos_open_to_anything"
+OTHER_CREATIVE = "pos_other_creative"
+CREATIVE_ROLES = {"Art_Dept", "Hair_Makeup", "BTS_Photo", "Post_Color", "Post_Audio_Music"}
+CREATIVE_POSITIONS = {"pos_art_assistant", "pos_art_director", "pos_production_designer", "pos_hair_makeup_wardrobe",
+                      "pos_hair_makeup", "pos_costume_wardrobe",
+                      "pos_photo_bts", "pos_vfx_colorist", "pos_editor", "pos_animation", "pos_music_composer"}
 
 # Tisch rule: on class shoots, these key roles require FMTV-UT 101 marked "Completed".
 SAFETY_REQUIRED_POSITIONS = {
@@ -89,14 +100,28 @@ def _table(name):
     return name
 
 
-def positions_for(post):
-    """Directory tokens this posting accepts. PA is the production-assistant column."""
+SPLIT_FROM_COMBINED = {"pos_hair_makeup", "pos_costume_wardrobe"}   # survey column: pos_hair_makeup_wardrobe
+
+
+def _named_positions(post):
+    if post.get("Position") in SPLIT_FROM_COMBINED:
+        return [post["Position"], "pos_hair_makeup_wardrobe"]
     if post.get("Position"):
         return [post["Position"]]
     role = str(post.get("Role_Hired") or post.get("Role_Text") or "").strip()
     if role.lower() in {"pa", "production assistant"}:
         return ["pos_production_assistant"]
     return list(ROLE_TO_POSITIONS.get(role, []))
+
+
+def positions_for(post):
+    """Directory tokens this posting accepts: the role's own position(s), plus people who picked
+    "Open to anything" (every post) or "Other creative" (creative-department posts)."""
+    named = _named_positions(post)
+    if not named:
+        return []
+    creative = str(post.get("Role_Hired") or "") in CREATIVE_ROLES or any(p in CREATIVE_POSITIONS for p in named)
+    return named + [OPEN_TO_ANYTHING] + ([OTHER_CREATIVE] if creative else [])
 
 
 def is_class_shoot(post):
@@ -445,9 +470,13 @@ def _score_table(conn, target_table):
     conn.commit()
 
 
-def _fetch_ranked(conn, target_table, limit, seed):
-    """Ties: older student (earlier grad_year), then a shuffle seeded by the post."""
-    has_grad = "grad_year" in _columns(conn, target_table)
+def _fetch_ranked(conn, target_table, limit, seed, prefer=None):
+    """Ties: people who picked `prefer` (Driver posts: pos_driver), then older student (earlier grad_year),
+    then a shuffle seeded by the post."""
+    cols = _columns(conn, target_table)
+    has_grad = "grad_year" in cols
+    lic_col = "has_license," if "has_license" in cols else ""
+    prefer_order = "((';' || COALESCE(positions, '') || ';') LIKE %s) DESC," if prefer else ""
     grad_order = "grad_year ASC NULLS LAST," if has_grad else ""
     grad_col = "grad_year," if has_grad else ""
     cur = conn.cursor()
@@ -455,15 +484,16 @@ def _fetch_ranked(conn, target_table, limit, seed):
     eligible_count = cur.fetchone()[0]
     cur.execute(
         f"""
-        SELECT crew_id, name, year_in_school, school_year, safety_status, {grad_col}
+        SELECT crew_id, name, year_in_school, school_year, safety_status, {grad_col} {lic_col}
                portfolio_seen, prior_set_experience, predicted_score
         FROM {target_table}
         ORDER BY predicted_score DESC,
+                 {prefer_order}
                  {grad_order}
                  md5(%s || '|' || crew_id)
         LIMIT %s
         """,
-        (seed, limit),
+        ((f"%;{prefer};%",) if prefer else ()) + (seed, limit),
     )
     columns = [desc[0] for desc in cur.description]
     rows = [dict(zip(columns, row)) for row in cur.fetchall()]
@@ -508,6 +538,7 @@ def rank_post(conn, post, target_table="eligible_candidates", candidates=None, t
             ranked.append(item)
         ranked.sort(key=lambda row: (
             -row["predicted_score"],
+            0 if (_is_driver(post) and "pos_driver" in str(row.get("positions") or "").split(";")) else 1,
             _grad_order(row.get("grad_year")),
             _shuffle_key(seed, row.get("crew_id")),
         ))
@@ -516,7 +547,7 @@ def rank_post(conn, post, target_table="eligible_candidates", candidates=None, t
     else:
         build_eligible_candidates_table(conn, post, target_table)
         _score_table(conn, target_table)
-        eligible_count, top = _fetch_ranked(conn, target_table, top_n, seed)
+        eligible_count, top = _fetch_ranked(conn, target_table, top_n, seed, "pos_driver" if _is_driver(post) else None)
         for row in top:
             row["year_in_school"] = current_year_in_school(row.get("grad_year"), row["year_in_school"])
             row["school_year"] = _school_year(row["year_in_school"])
