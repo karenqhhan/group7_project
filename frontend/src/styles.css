@@ -346,3 +346,7 @@ button.link.contact-link:hover { text-decoration: underline; }
 .contact-list dd { margin: 0; }
 .contact-list a { color: var(--blue); text-decoration: none; }
 .contact-list a:hover { text-decoration: underline; }
+
+.other-dept { display: flex; flex-direction: column; gap: 8px; }
+.other-dept input { width: 100%; margin-top: 4px; }
+.other-dept .stat { font-size: 13px; }

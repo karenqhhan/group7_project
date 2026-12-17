@@ -307,10 +307,10 @@ function EmailStep({ user, onUser }) {
 
 // Roles grouped by department, head of department first, then down the ladder.
 const DEPARTMENTS = [
-  ["Producing", ["Producer", "UPM / Line Producer", "Production Assistant", "Driver"]],
+  ["Producing", ["Producer", "UPM / Line Producer", "Production Assistant"]],
   ["Directing", ["Assistant Director", "2nd Assistant Director", "Script Supervisor"]],
   ["Camera", ["Director of Photography", "1st Camera Assistant", "2nd Camera Assistant", "Photo / BTS"]],
-  ["Grip & Electric", ["Gaffer", "Key Grip", "Grip"]],
+  ["Grip & Electric", ["Gaffer", "Key Grip", "Grip", "Driver"]],
   ["Art & Looks", ["Production Designer", "Art Director", "Art Assistant", "Hair and Makeup", "Costume Designer / Wardrobe"]],
   ["Sound & Music", ["Sound Mixer", "Boom Operator", "Music Composer"]],
   ["Post-Production", ["Editor", "VFX / Colorist"]],
@@ -329,10 +329,11 @@ function OtherRoleBox({ value, onChange }) {
     return () => clearTimeout(t);
   }, [value]);
   return (
-    <label className="f other-role">Other (write your own)
-      <input placeholder="e.g. assistant positions, lighting" value={value} onChange={(e) => onChange(e.target.value)} />
+    <fieldset className={`dept other-dept ${value.trim() ? "has" : ""}`}>
+      <legend>Other</legend>
+      <input aria-label="Other roles" placeholder="e.g. assistant positions, lighting" value={value} onChange={(e) => onChange(e.target.value)} />
       {counts && <span className="stat">{counts.length ? <>Counts as: {counts.join(", ")}</> : "No matching crew role yet."}</span>}
-    </label>
+    </fieldset>
   );
 }
 
@@ -355,10 +356,10 @@ function RolePicker({ picked, onToggle, onOther }) {
             </fieldset>
           );
         })}
+        {onOther && <OtherRoleBox value={other} onChange={onOther} />}
       </div>
       <div className="picker-bottom">
         <button type="button" className={`chip ${picked.includes(OPEN_TO_ANYTHING) ? "on" : ""}`} onClick={() => onToggle(OPEN_TO_ANYTHING)}>{OPEN_TO_ANYTHING}</button>
-        {onOther && <OtherRoleBox value={other} onChange={onOther} />}
       </div>
     </>
   );
