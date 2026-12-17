@@ -371,7 +371,7 @@ function Landing({ go, pickRole, signedIn, signUp }) {
         <div className="hero-inner">
           <p className="eyebrow">For NYU student productions</p>
           <h1>Fill the Hard-to-Fill Crew Calls.</h1>
-          <p className="lede">Post a role and get the top 10 eligible NYU crew, ranked by predicted performance. Class shoots only include people who finished safety training when the position requires it.</p>
+          <p className="lede">CrewCall helps NYU film students find crew for their shoots and land roles on set, built by students, for students.</p>
           {signedIn ? (
             <div className="row">
               <button className="cta" onClick={() => go("post")}>Post a Role</button>
@@ -398,6 +398,13 @@ function Landing({ go, pickRole, signedIn, signUp }) {
           <div><b>{st ? st.with_portfolio : "—"}</b><span>with a portfolio or reel</span></div>
         </div>
 
+        <h2 className="section-title">How It Works</h2>
+        <div className="trio">
+          <div><span className="num">1</span><h3>Post the Role</h3><p>Pick the positions and add your project, dates, hours and pay. It takes a couple of minutes.</p></div>
+          <div><span className="num">2</span><h3>We Check Who Can Take It</h3><p>Only people who want that position and fit your dates, hours, pay, location and license needs. On class shoots, key roles also need safety training.</p></div>
+          <div><span className="num">3</span><h3>Get the Top 10</h3><p>Everyone eligible is scored from portfolio and set experience, and the highest 10 are shown first.</p></div>
+        </div>
+
         <h2 className="section-title">Most-Wanted Roles in the Directory</h2>
         <div className="bento">
           {(st ? st.roles : []).map((r, i) => (
@@ -406,13 +413,6 @@ function Landing({ go, pickRole, signedIn, signUp }) {
               <span className="tile-count">{r.people} people</span>
             </button>
           ))}
-        </div>
-
-        <h2 className="section-title">How It Works</h2>
-        <div className="trio">
-          <div><span className="num">1</span><h3>Post the Role</h3><p>Role, project, hours, pay. A quick check flags crew calls that tend to go unanswered.</p></div>
-          <div><span className="num">2</span><h3>We Check Who Can Take It</h3><p>The list keeps people who want that position. On a class shoot, key roles also need completed safety training.</p></div>
-          <div><span className="num">3</span><h3>Get the Top 10</h3><p>Everyone eligible is scored from portfolio and set experience, and the highest 10 are shown first.</p></div>
         </div>
 
         <blockquote className="quote">
@@ -538,8 +538,8 @@ function OtherRoleBox({ value, onChange }) {
   );
 }
 
-function RolePicker({ picked, onToggle, onOther }) {
-  const other = picked.filter((r) => !PICKER_ROLES.has(r)).join("; ");
+function RolePicker({ picked, onToggle, onOther, otherValue, openToAnything = true }) {
+  const other = otherValue ?? picked.filter((r) => !PICKER_ROLES.has(r)).join("; ");
   return (
     <>
       <div className="dept-grid">
@@ -559,9 +559,9 @@ function RolePicker({ picked, onToggle, onOther }) {
         })}
         {onOther && <OtherRoleBox value={other} onChange={onOther} />}
       </div>
-      <div className="picker-bottom">
+      {openToAnything && <div className="picker-bottom">
         <button type="button" className={`chip ${picked.includes(OPEN_TO_ANYTHING) ? "on" : ""}`} onClick={() => onToggle(OPEN_TO_ANYTHING)}>{OPEN_TO_ANYTHING}</button>
-      </div>
+      </div>}
     </>
   );
 }
@@ -1240,7 +1240,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
     project_title: "", logline: "", director_name: "", production_role: user.production_role || "Producer",
     Project_Text: user.course || "", other_contact: user.phone || "",
     start_date: "", end_date: "", location: "", details: "",
-    Daily_Hours: 10, Crew_Size: 10, Pay_Per_Day: 0, Required_Hours: 0, Needs_License: false,
+    Daily_Hours: 0, Crew_Size: 0, Pay_Per_Day: 0, Required_Hours: 0, Needs_License: false,
   });
   const [positions, setPositions] = useState(presetRole ? [presetRole] : []);
   const [other, setOther] = useState("");
@@ -1261,11 +1261,10 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
   async function submit(e) {
     e.preventDefault();
     setError(""); setChoices([]); setResults([]);
-    const roles = [...positions, ...other.split(",").map((x) => x.trim()).filter(Boolean)];
+    const roles = [...positions, ...other.split(/[,;]/).map((x) => x.trim()).filter(Boolean)];
     if (!roles.length) { setError("Pick at least one crew position."); return; }
     if (form.end_date && form.start_date && form.end_date < form.start_date) { setError("End date is before the start date."); return; }
-    if (!(form.Daily_Hours >= 1 && form.Daily_Hours <= 24)) { setError("Hours per shoot day must be between 1 and 24."); return; }
-    if (!(form.Crew_Size >= 1)) { setError("Crew size must be at least 1."); return; }
+    if (!(form.Daily_Hours >= 1 && form.Daily_Hours <= 24)) { setError("Add the hours per day (1 to 24)."); return; }
     const Days = shootDays(form.start_date, form.end_date);
     const Description = `Shooting ${md(form.start_date)} to ${md(form.end_date)} in ${form.location}. ${form.logline} ${form.details}`.trim();
     setBusy(true);
@@ -1301,44 +1300,44 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
 
   return (
     <>
-      <form className="card" onSubmit={submit}>
+      <form className="card post-form" onSubmit={submit}>
+        <div className="post-cover" role="img" aria-label="Illustration of a film crew: boom operator, crew member and camera operator" />
         <h2>Post a Crew Call</h2>
+        <p className="stat" style={{ marginTop: 0 }}><span className="req">*</span> Required</p>
 
         <h3 className="section">Project Details</h3>
         <div className="grid2">
-          <label className="f">Project Title<input required value={form.project_title} onChange={(e) => set("project_title", e.target.value)} /></label>
-          <label className="f">Director's Name<input required placeholder="First Last" value={form.director_name} onChange={(e) => set("director_name", e.target.value)} /></label>
+          <label className="f"><span>Project Title<span className="req">*</span></span><input required value={form.project_title} onChange={(e) => set("project_title", e.target.value)} /></label>
+          <label className="f">Director's Name<input placeholder="First Last" value={form.director_name} onChange={(e) => set("director_name", e.target.value)} /></label>
         </div>
-        <label className="f" style={{ marginTop: 12 }}>1-Sentence Logline<input required value={form.logline} onChange={(e) => set("logline", e.target.value)} /></label>
+        <label className="f" style={{ marginTop: 12 }}>1-Sentence Logline<input value={form.logline} onChange={(e) => set("logline", e.target.value)} /></label>
         <div className="grid3" style={{ marginTop: 12 }}>
-          <label className="f">Your Production Role<input required placeholder="e.g. Producer, Director" value={form.production_role} onChange={(e) => set("production_role", e.target.value)} /></label>
-          <label className="f">UGFTV Class or Project Type
+          <label className="f"><span>Your Production Role<span className="req">*</span></span><input required placeholder="e.g. Producer, Director" value={form.production_role} onChange={(e) => set("production_role", e.target.value)} /></label>
+          <label className="f"><span>Project Type<span className="req">*</span></span>
             <input list="projects" required value={form.Project_Text} onChange={(e) => set("Project_Text", e.target.value)} placeholder="e.g. Sight & Sound: Filmmaking" />
             <datalist id="projects">{options.project_suggestions.map((p) => <option key={p} value={p} />)}</datalist>
           </label>
-          <label className="f">Other Contact (Optional)<input placeholder="Mobile, WhatsApp" value={form.other_contact} onChange={(e) => set("other_contact", e.target.value)} /></label>
+          <label className="f">Contact Information<input placeholder="Mobile, WhatsApp" value={form.other_contact} onChange={(e) => set("other_contact", e.target.value)} /></label>
         </div>
         <h3 className="section">Shoot Details</h3>
         <div className="grid3">
-          <label className="f">Production Start Date<input type="date" required value={form.start_date} onChange={(e) => set("start_date", e.target.value)} /></label>
-          <label className="f">Production End Date<input type="date" required value={form.end_date} onChange={(e) => set("end_date", e.target.value)} /></label>
-          <label className="f">Location<input required placeholder="City, State, Country" value={form.location} onChange={(e) => set("location", e.target.value)} /></label>
-          <label className="f">Hours Per Shoot Day<NumInput required placeholder="10" value={form.Daily_Hours} onChange={(v) => set("Daily_Hours", v)} /></label>
-          <label className="f">Crew Size<NumInput required placeholder="10" value={form.Crew_Size} onChange={(v) => set("Crew_Size", v)} /></label>
-          <label className="f">Pay Per Day ($, 0 = Unpaid)<NumInput value={form.Pay_Per_Day} onChange={(v) => set("Pay_Per_Day", v)} /></label>
-          <label className="f">Required PA / Set Hours (Optional)<NumInput value={form.Required_Hours} onChange={(v) => set("Required_Hours", v)} /></label>
+          <label className="f"><span>Production Start Date<span className="req">*</span></span><input type="date" required value={form.start_date} onChange={(e) => set("start_date", e.target.value)} /></label>
+          <label className="f"><span>Production End Date<span className="req">*</span></span><input type="date" required value={form.end_date} onChange={(e) => set("end_date", e.target.value)} /></label>
+          <label className="f">Location<input placeholder="e.g. Brooklyn, NY" value={form.location} onChange={(e) => set("location", e.target.value)} /></label>
+          <label className="f"><span>Hours Per Day<span className="req">*</span></span><NumInput required value={form.Daily_Hours} onChange={(v) => set("Daily_Hours", v)} /></label>
+          <label className="f">Crew Size<NumInput value={form.Crew_Size} onChange={(v) => set("Crew_Size", v)} /></label>
+          <label className="f"><span>Pay ($ per day, 0 = Unpaid)<span className="req">*</span></span><NumInput value={form.Pay_Per_Day} onChange={(v) => set("Pay_Per_Day", v)} /></label>
         </div>
-        <label className="row check"><input type="checkbox" checked={form.Needs_License} onChange={(e) => set("Needs_License", e.target.checked)} /> This role needs a driver's license</label>
         {form.start_date && form.end_date && <p className="stat">{shootDays(form.start_date, form.end_date)} shoot day(s)</p>}
+        <label className={`license-toggle${form.Needs_License ? " on" : ""}`}>
+          <span className="license-ico" aria-hidden="true"><CarIcon /></span>
+          <span className="license-text"><b>Requires a Driver's License</b>
+            <span className="stat">Only crew with a license will be suggested.</span></span>
+          <input type="checkbox" className="switch" checked={form.Needs_License} onChange={(e) => set("Needs_License", e.target.checked)} />
+        </label>
 
-        <h3 className="section">Crew Positions</h3>
-        <p className="f-label">Which Positions Are You Looking to Fill?</p>
-        <div className="chips">
-          {CALL_POSITIONS.map((r) => (
-            <button type="button" key={r} className={`chip ${positions.includes(r) ? "on" : ""}`} onClick={() => toggle(r)}>{r}</button>
-          ))}
-        </div>
-        <label className="f" style={{ marginTop: 12 }}>Other Positions (Optional, Comma-Separated)<input placeholder="e.g. Colorist, DIT" value={other} onChange={(e) => setOther(e.target.value)} /></label>
+        <h3 className="section">Crew Positions<span className="req">*</span></h3>
+        <RolePicker picked={positions} onToggle={toggle} otherValue={other} onOther={setOther} openToAnything={false} />
         <h3 className="section">Additional Details</h3>
         <label className="f">Production Details, Website or Social (Optional)
           <textarea placeholder="Production details, website, social" value={form.details} onChange={(e) => set("details", e.target.value)} />
