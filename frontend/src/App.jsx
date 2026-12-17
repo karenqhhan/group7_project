@@ -1775,7 +1775,7 @@ function Discover({ user }) {
   const current = active === "picks" ? picks : rest;
   return (
     <div className="find-page">
-      <PageHeader title="Find a Role" photo="7.jpg"
+      <PageHeader title="Find a Role" photo="/photos/studio.jpg"
         sub="Crew calls from NYU student productions. See roles matched to your profile, or browse every recent posting.">
         <div className="find-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={active === "picks"} className={active === "picks" ? "on" : ""} onClick={() => pick("picks")}>
@@ -1873,7 +1873,7 @@ function Notifications({ user, onSeen }) {
   }, [user.email]);
   return (
     <div className="page">
-    <PageHeader title="Notifications" icon="notifications" photo="/photos/studio.jpg" sub="Applications, role requests and bookings, newest first." />
+    <PageHeader title="Notifications" icon="notifications" photo="7.jpg" sub="Applications, role requests and bookings, newest first." />
     <div className="card">
       {!list ? <p className="stat">Loading…</p> : !list.length ? <EmptyState icon="notifications" title="Nothing new yet"
         text="When someone applies to your roles or a production answers you, it shows up here." action="Find a Role" onAction={() => go("discover")} /> : (
@@ -1908,7 +1908,7 @@ function MyPostings({ user }) {
   }
   return (
     <div className="page">
-      <PageHeader title="Roles You Posted" icon="post" photo="/photos/slate.jpg" pos="60% 40%" sub="Your productions and their open roles. Open a role to see applicants and suggested crew." />
+      <PageHeader title="Roles You Posted" icon="post" photo="/photos/slate.jpg" pos="60% 40%" sub="Open a role to see applicants and suggested crew." />
       {!list ? <p className="stat">Loading…</p> : !groups.length ? <div className="card"><EmptyState icon="post" title="No roles posted yet"
         text="Post a role for your production and we'll suggest the top 10 crew for it." action="Post a Role" onAction={() => go("post")} /></div>
         : groups.map((g) => (
