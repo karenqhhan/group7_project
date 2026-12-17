@@ -699,3 +699,15 @@ input.switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px
 .apply-exp li { margin: 2px 0; }
 .avail-check { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; font-weight: 600; cursor: pointer; }
 .avail-check input { width: 18px; height: 18px; margin-top: 2px; flex: none; }
+
+/* ---------- Application tracker ---------- */
+.app-track { list-style: none; display: flex; margin: 6px 0 16px; padding: 0; counter-reset: none; }
+.app-track li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; text-align: center; }
+.app-track li + li::before { content: ""; position: absolute; top: 13px; right: 50%; width: 100%; height: 2px; background: var(--line); z-index: 0; }
+.app-track li.done + li.done::before, .app-track li.done + li[aria-current]::before { background: var(--blue); }
+.app-dot { position: relative; z-index: 1; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--line-2); font-size: 12px; font-weight: 800; color: var(--text-2); }
+.app-track li.done .app-dot { background: var(--blue); border-color: var(--blue); color: #fff; }
+.app-track li[aria-current] .app-label { color: var(--ink); font-weight: 800; }
+.app-track.ended li[aria-current] .app-dot { background: #fff; border-color: #c3c9d4; color: var(--text-2); }
+.app-label { font-size: 13px; font-weight: 600; color: var(--text-2); }

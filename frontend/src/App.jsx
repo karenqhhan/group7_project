@@ -1619,7 +1619,7 @@ function PostingList({ list: all, user, empty, statusOf, canDelete, compact }) {
                 : <td>{p.start_date ? dateRange(p.start_date, p.end_date) : `${p.days} day${p.days > 1 ? "s" : ""}`} · {Number(p.hours_per_day)} h</td>}
               <td>{Number(p.pay_per_day) ? `$${Number(p.pay_per_day)}/day` : "Unpaid"}</td>
               {statusOf && (() => { const a = statusOf(p) || {}; return (
-                <td className="status-cell"><span className={`badge ${a.status === "Booked" ? "ok" : ""}`}>{a.status || "Applied"}</span>
+                <td className="status-cell"><span className={`badge ${appStage(a).ok ? "ok" : ""}`}>{a.requested ? requestLabel(a.status) : appStage(a).label}</span>
                   {a.created_at && <div className="stat">{dateShort(a.created_at)}</div>}</td>); })()}
               <td><span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
                 <button className="ghost" onClick={() => go(`posting/${p.id}`)}>Open</button>
@@ -1747,7 +1747,31 @@ function Search({ user, initial = "" }) {
   );
 }
 
-const NOTIF_ICON = { applicant: "apps", booked: "post", match: "discover", request: "messages" };
+const NOTIF_ICON = { applicant: "apps", booked: "post", match: "discover", request: "messages", viewed: "apps" };
+// Where an application is: Sent -> Viewed -> Role Request -> Booked (or an end state).
+const APP_STEPS = ["Sent", "Viewed", "Role Request", "Booked"];
+function appStage(a) {
+  if (!a) return { step: 0, label: "Sent" };
+  if (a.status === "Booked") return { step: 3, label: "Booked", ok: true };
+  if (a.status === "Not Selected") return { step: a.viewed_at ? 1 : 0, label: "Not Selected", end: true };
+  if (a.status === "Declined") return { step: 2, label: "You Declined", end: true };
+  if (a.status === "Requested" || a.request_sent_at) return { step: 2, label: "Role Request" };
+  if (a.viewed_at) return { step: 1, label: "Viewed" };
+  return { step: 0, label: "Sent" };
+}
+function AppTracker({ app }) {
+  const st = appStage(app);
+  return (
+    <ol className={`app-track${st.end ? " ended" : ""}`}>
+      {APP_STEPS.map((label, i) => (
+        <li key={label} className={i < st.step || (i === st.step && !st.end) ? "done" : ""} aria-current={i === st.step ? "step" : undefined}>
+          <span className="app-dot">{i < st.step || (i === st.step && st.ok) ? "✓" : i + 1}</span>
+          <span className="app-label">{i === st.step && st.end ? st.label : label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 const requestLabel = (status) => ({ Requested: "Request Sent", Booked: "Booked", Declined: "Declined" }[status] || status);
 function Notifications({ user, onSeen }) {
   const go = useContext(Nav);
@@ -1836,6 +1860,7 @@ function ManagePosting({ posting, user }) {
   useEffect(() => {
     api(`/api/postings/${posting.id}/interest`).then(setApps);
     api(`/api/postings/${posting.id}/read`, { email: user.email }).catch(() => {});
+    api(`/api/postings/${posting.id}/applicants/viewed`, { email: user.email }).catch(() => {});
     api(`/api/postings/${posting.id}/suggested`).then(setTop).catch((x) => setTop({ error: x.message }));
   }, [posting.id]);
   const pay = Number(posting.pay_per_day) ? `$${Number(posting.pay_per_day)}/day` : "Unpaid";
@@ -1870,6 +1895,11 @@ function ManagePosting({ posting, user }) {
                   {i.note && <span className="stat note">“{i.note}”</span>}</span>
               </button>
               <span className={`badge ${i.status === "Booked" ? "ok" : ""}`}>{i.requested ? requestLabel(i.status) : (i.status || "Applied")}</span>
+              {!i.requested && (i.status === "Applied" || i.status === "Not Selected") && (
+                <button className="ghost" title={i.status === "Not Selected" ? "Undo" : "Let them know the role went to someone else"}
+                  onClick={async () => setApps(await api(`/api/postings/${posting.id}/applicants/status`,
+                    { email: user.email, applicant: i.email, status: i.status === "Not Selected" ? "Applied" : "Not Selected" }))}>
+                  {i.status === "Not Selected" ? "Undo" : "Not Selected"}</button>)}
               <button className="ghost" onClick={() => openPerson(go, i.email)}>Profile</button>
             </li>
           ))}</ul>
@@ -2194,8 +2224,9 @@ function PostingDetail({ posting, user, inList }) {
       {!mine && myApp && !myApp.requested && (
         <section className="my-app">
           <div className="my-app-head"><h3>Your Application</h3>
-            <span className={`badge ${myApp.status === "Booked" ? "ok" : ""}`}>{myApp.status || "Applied"}</span></div>
+            <span className={`badge ${appStage(myApp).ok ? "ok" : ""}`}>{appStage(myApp).label}</span></div>
           {myApp.created_at && <p className="stat" style={{ margin: "0 0 10px" }}>Sent {dateShort(myApp.created_at)}</p>}
+          <AppTracker app={myApp} />
           {myApp.note ? <blockquote className="my-app-note">{myApp.note}</blockquote> : <p className="stat">You didn't add a note.</p>}
           <p className="stat" style={{ marginBottom: 0 }}>The production also sees your profile.{" "}
             <button type="button" className="link" onClick={() => go("account")}>View your profile</button></p>

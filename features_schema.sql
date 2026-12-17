@@ -162,3 +162,8 @@ UPDATE postings SET role_text = 'BTS Photo' WHERE role_text = 'Photo / BTS';
 -- Role requests: a poster asks someone to join a crew call. Stored as an interests row
 -- with requested = TRUE and status 'Requested'; the person accepts (-> 'Booked') or declines (-> 'Declined').
 ALTER TABLE interests ADD COLUMN IF NOT EXISTS requested BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Application tracker: when the poster first saw the application, and when they sent a role request.
+ALTER TABLE interests ADD COLUMN IF NOT EXISTS viewed_at TIMESTAMP;
+ALTER TABLE interests ADD COLUMN IF NOT EXISTS request_sent_at TIMESTAMP;
+UPDATE interests SET request_sent_at = status_at WHERE requested AND request_sent_at IS NULL;
