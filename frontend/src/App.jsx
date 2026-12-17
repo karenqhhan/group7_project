@@ -85,7 +85,7 @@ function NavApplications({ user, go }) {
       <ul className="drop-list">{rows.slice(0, 2).map((a) => (
         <li key={a.posting_id}><button onClick={() => go(`posting/${a.posting_id}`)}>
           <b>{a.p.role_text}</b><span className="stat">{a.p.project_title || a.p.project_text}</span>
-          <span className={`badge st ${STAGE_CLASS[appStage(a).label] || ""}`}>{a.requested ? requestLabel(a.status) : appStage(a).label}</span></button></li>
+          <span className={`badge st ${STAGE_CLASS[appStage(a).label] || ""}`}>{a.status === "Declined" ? "Declined" : appStage(a).label}</span></button></li>
       ))}</ul>
     )}
   </>);
@@ -1751,7 +1751,7 @@ function PostingList({ list: all, user, empty, statusOf, canDelete, compact }) {
                 : <td>{p.start_date ? dateRange(p.start_date, p.end_date) : `${p.days} day${p.days > 1 ? "s" : ""}`} · {Number(p.hours_per_day)} h</td>}
               <td>{Number(p.pay_per_day) ? `$${Number(p.pay_per_day)}/day` : "Unpaid"}</td>
               {statusOf && (() => { const a = statusOf(p) || {}; return (
-                <td className="status-cell"><span className={`badge st ${STAGE_CLASS[appStage(a).label] || ""}`}>{a.requested ? requestLabel(a.status) : appStage(a).label}</span>
+                <td className="status-cell"><span className={`badge st ${STAGE_CLASS[appStage(a).label] || ""}`}>{a.status === "Declined" ? "Declined" : appStage(a).label}</span>
                   {a.created_at && <div className="stat">{dateShort(a.created_at)}</div>}</td>); })()}
               <td><span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
                 <button className="ghost" onClick={() => go(`posting/${p.id}`)}>Open</button>
@@ -2027,6 +2027,39 @@ function MyPostings({ user }) {
   );
 }
 
+// Role requests waiting on you: a production asked you to join their crew call. Accept books you.
+function RoleRequests({ apps, list, user, onAnswered }) {
+  const go = useContext(Nav);
+  const [msg, setMsg] = useState("");
+  const open = apps && list ? apps.filter((a) => a.status === "Requested").map((a) => ({ a, p: list.find((x) => x.id === a.posting_id) })).filter((x) => x.p) : [];
+  async function respond(pid, accept) {
+    try {
+      await api(`/api/postings/${pid}/respond`, { email: user.email, accept });
+      onAnswered(await api(`/api/me/applications?email=${encodeURIComponent(user.email)}`));
+      setMsg(accept ? "You're booked. The production will reach out with details." : "Request declined.");
+    } catch (x) { setMsg(x.message); }
+  }
+  if (!open.length && !msg) return null;
+  return (
+    <div className="card role-requests">
+      <div className="pp-section-head"><h3>Role Requests</h3></div>
+      <p className="stat" style={{ marginTop: 0 }}>Productions that asked you to join their crew call. Accept to get booked.</p>
+      {msg && <p className="success">{msg}</p>}
+      <ul className="person-list">{open.map(({ a, p }) => (
+        <li key={p.id}>
+          <button type="button" className="person" onClick={() => go(`posting/${p.id}`)}>
+            <span><b>{p.role_text}</b><span className="stat">{[p.project_title, p.start_date && dateRange(p.start_date, p.end_date), Number(p.pay_per_day) ? `$${Number(p.pay_per_day)}/day` : "Unpaid"].filter(Boolean).join(" · ")}</span></span>
+          </button>
+          <span className="row" style={{ gap: 8 }}>
+            <button className="primary" onClick={() => respond(p.id, true)}>Accept</button>
+            <button className="ghost" onClick={() => respond(p.id, false)}>Decline</button>
+          </span>
+        </li>
+      ))}</ul>
+    </div>
+  );
+}
+
 function MyApplications({ user }) {
   const go = useContext(Nav);
   const list = usePostings();
@@ -2036,11 +2069,12 @@ function MyApplications({ user }) {
   const mine = list && apps ? apps.map((a) => list.find((p) => p.id === a.posting_id)).filter(Boolean) : null;
   return (
     <div className="page">
-      <PageHeader title="My Applications" icon="apps" photo="/photos/operator.jpg" pos="85% 52%" left="58%" sub="Every role you applied to, and where each one stands." />
+      <PageHeader title="My Applications" icon="apps" photo="/photos/operator.jpg" pos="85% 52%" left="58%" sub="Every role you applied to or were asked to join, and where each one stands." />
       {mine && mine.length > 0 && (
         <div className="stage-key">{["Sent", "Viewed", "Role Request", "Booked"].map((k) => (
           <span key={k} className={`badge st ${STAGE_CLASS[k]}`}>{k} <b>{(apps || []).filter((a) => appStage(a).label === k).length}</b></span>))}</div>
       )}
+      <RoleRequests apps={apps} list={list} user={user} onAnswered={setApps} />
       <div className="card">
         <PostingList list={mine} user={user} statusOf={(p) => byId[p.id]}
           empty={<EmptyState icon="apps" title="No applications yet" text="Find a role that fits and apply in a minute." action="Find a Role" onAction={() => go("discover")} />} />
