@@ -46,7 +46,8 @@ ROLE_TO_POSITIONS = {
     "DP": ["pos_director_of_photography"],
     # The directory has no driver column. PAs are the closest opted-in pool.
     "Driver": ["pos_driver", "pos_production_assistant"],
-    "Hair_Makeup": ["pos_hair_makeup_wardrobe"],
+    # The survey has one combined column; app profiles pick hair/makeup or costume/wardrobe.
+    "Hair_Makeup": ["pos_hair_makeup_wardrobe", "pos_hair_makeup", "pos_costume_wardrobe"],
     "UPM": ["pos_upm_line_producer"],
 }
 
@@ -56,6 +57,7 @@ OPEN_TO_ANYTHING = "pos_open_to_anything"
 OTHER_CREATIVE = "pos_other_creative"
 CREATIVE_ROLES = {"Art_Dept", "Hair_Makeup", "BTS_Photo", "Post_Color", "Post_Audio_Music"}
 CREATIVE_POSITIONS = {"pos_art_assistant", "pos_art_director", "pos_production_designer", "pos_hair_makeup_wardrobe",
+                      "pos_hair_makeup", "pos_costume_wardrobe",
                       "pos_photo_bts", "pos_vfx_colorist", "pos_editor", "pos_animation", "pos_music_composer"}
 
 # Tisch rule: on class shoots, these key roles require FMTV-UT 101 marked "Completed".
@@ -97,7 +99,12 @@ def _table(name):
     return name
 
 
+SPLIT_FROM_COMBINED = {"pos_hair_makeup", "pos_costume_wardrobe"}   # survey column: pos_hair_makeup_wardrobe
+
+
 def _named_positions(post):
+    if post.get("Position") in SPLIT_FROM_COMBINED:
+        return [post["Position"], "pos_hair_makeup_wardrobe"]
     if post.get("Position"):
         return [post["Position"]]
     role = str(post.get("Role_Hired") or post.get("Role_Text") or "").strip()

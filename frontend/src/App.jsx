@@ -429,9 +429,9 @@ const GRAD_YEARS = [2026, 2027, 2028, 2029, 2030];
 // Same position list as the UGFTV crew sign-up form.
 const POSITIONS = ["Production Assistant", "2nd Camera Assistant", "1st Camera Assistant", "2nd Assistant Director",
   "Assistant Director", "Script Supervisor", "Art Assistant", "Grip", "Key Grip", "Gaffer", "Editor",
-  "Director of Photography", "Producer", "UPM / Line Producer", "Casting Director", "Production Designer",
-  "Art Director", "Animation", "VFX / Colorist", "Sustainability Coordinator", "Sound", "Hair / Makeup / Wardrobe",
-  "Photo / BTS", "Music Composer", "Other creative", "Open to anything"];
+  "Director of Photography", "Producer", "UPM / Line Producer", "Production Designer",
+  "Art Director", "VFX / Colorist", "Sound Mixer", "Boom Operator", "Hair and Makeup", "Costume Designer / Wardrobe",
+  "Photo / BTS", "Music Composer", "Driver", "Open to anything"];
 const BANNERS = Array.from({ length: 16 }, (_, i) => `${i + 1}.jpg`);
 const bannerUrl = (b) => (BANNERS.includes(b) ? `/banners/${b}` : null);
 
@@ -1066,8 +1066,8 @@ function ProfileModal({ email, onClose }) {
 const CALL_POSITIONS = ["Producer", "Assistant Director", "Director of Photography", "1st Assistant Camera",
   "2nd Assistant Camera", "Production Designer", "Art Director", "Gaffer", "Key Grip", "Grip", "Script Supervisor",
   "Editor", "Assistant Editor", "Location Sound Mixer", "Boom Operator", "Sound Designer",
-  "VFX Technical Director / Compositor / Colorist", "On-Set Still Photographer", "Sustainability Coordinator",
-  "Production Assistant", "Art Assistant", "Hair & Makeup", "Driver"];
+  "VFX Technical Director / Compositor / Colorist", "On-Set Still Photographer",
+  "Production Assistant", "Art Assistant", "Hair & Makeup", "Costume Designer / Wardrobe", "Driver"];
 
 function shootDays(start, end) {
   if (!start || !end) return 1;
