@@ -139,8 +139,12 @@ export default function App() {
   const onboarded = !!(user.email_verified && user.display_name && user.has_crew_profile);
   const [want, setWant] = useState(null);
   // LinkedIn-style gate: the landing page is open, everything else asks you to sign up first.
+  const [signupFor, setSignupFor] = useState(null);   // the sign-up pop-up, and what the visitor was trying to do
   const go = (t) => {
-    if (!OPEN_PAGES.includes(t.split("/")[0]) && !onboarded) { setWant(t); setTab("account"); } else setTab(t);
+    if (OPEN_PAGES.includes(t.split("/")[0]) || onboarded) { setTab(t); return; }
+    setWant(t);
+    if (user.email_verified) setTab("account");   // signed up but profile unfinished: straight to the profile step
+    else setSignupFor(t);
   };
   useEffect(() => {   // landing on a members-only address (a link, or the back button after logging out)
     if (loaded && !onboarded && !OPEN_PAGES.includes(tab)) { setWant(page); setTab("account", true); }
@@ -157,6 +161,10 @@ export default function App() {
     localStorage.setItem("email", u.email);
     setEmail(u.email);
     setUser(u);
+  }
+  function verifiedFromPopup(u) {   // returning members go straight to what they clicked; new ones build a profile first
+    signedIn(u); setSignupFor(null);
+    if (!(u.display_name && u.has_crew_profile)) setTab("account");
   }
 
   const [menu, setMenu] = useState(false);
@@ -202,7 +210,8 @@ export default function App() {
           ) : <button className="primary" onClick={() => go("account")}>Sign Up or Log In</button>}
         </span>
       </header>
-      {canSee("home") && <Landing go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
+      {signupFor && <SignupModal want={signupFor} onUser={verifiedFromPopup} onClose={() => { setSignupFor(null); setWant(null); }} />}
+      {canSee("home") && <Landing signedIn={!!user.email} signUp={() => go("account")} go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
       <DM.Provider value={startDM}><Nav.Provider value={go}>
       <main>
         {canSee("account") && <Profile user={user} onUser={signedIn} go={go} want={want && want.split("/")[0]} />}
@@ -221,7 +230,51 @@ export default function App() {
 }
 
 // ---------------------------------------------------------------- landing page (index of the crew ecosystem)
-function Landing({ go, pickRole }) {
+const WANT_LABEL = { post: "post a role", discover: "see open crew calls", search: "search crew calls", mine: "see your postings",
+  apps: "see your applications", messages: "message crew", posting: "see this crew call" };
+
+// Pop-up when a visitor clicks something members-only. Verify the NYU email here, then carry on.
+function SignupModal({ want, onUser, onClose }) {
+  const what = WANT_LABEL[want.split("/")[0]] || "continue";
+  useEffect(() => {
+    const esc = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal signup-modal" role="dialog" aria-modal="true" aria-labelledby="signup-title" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h2 id="signup-title">Sign up to {what}</h2>
+          <button className="ghost" onClick={onClose}>Not Now</button>
+        </div>
+        <p className="hint">CrewCall is free for NYU students. Already a member? Use the same NYU email to log in. (Demo: the code is shown here instead of emailed.)</p>
+        <EmailStep user={{}} onUser={onUser} compact />
+      </div>
+    </div>
+  );
+}
+
+// Once a visitor scrolls past the banner, a slim bar at the bottom keeps sign-up in reach.
+function SignupNudge({ onSignUp }) {
+  const [show, setShow] = useState(false);
+  const [closed, setClosed] = useState(sessionStorage.getItem("nudgeClosed") === "1");
+  useEffect(() => {
+    const onScroll = () => setShow(window.scrollY > 420);
+    onScroll(); window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  if (!show || closed) return null;
+  return (
+    <div className="nudge" role="region" aria-label="Sign up">
+      <span><b>Find crew or your next set.</b> Join with your NYU email in about a minute.</span>
+      <button className="primary" onClick={onSignUp}>Sign Up</button>
+      <button className="nudge-x" aria-label="Dismiss" onClick={() => { sessionStorage.setItem("nudgeClosed", "1"); setClosed(true); }}>×</button>
+    </div>
+  );
+}
+
+function Landing({ go, pickRole, signedIn, signUp }) {
   const [st, setSt] = useState(null);
   useEffect(() => { api("/api/stats").then(setSt).catch(() => setSt(null)); }, []);
   return (
@@ -231,12 +284,24 @@ function Landing({ go, pickRole }) {
           <p className="eyebrow">For NYU student productions</p>
           <h1>Fill the Hard-to-Fill Crew Calls.</h1>
           <p className="lede">Post a role and get the top 10 eligible NYU crew, ranked by predicted performance. Class shoots only include people who finished safety training when the position requires it.</p>
-          <div className="row">
-            <button className="cta" onClick={() => go("post")}>Post a Role</button>
-            <button className="cta-quiet" onClick={() => go("discover")}>Browse Roles</button>
-          </div>
+          {signedIn ? (
+            <div className="row">
+              <button className="cta" onClick={() => go("post")}>Post a Role</button>
+              <button className="cta-quiet" onClick={() => go("discover")}>Browse Roles</button>
+            </div>
+          ) : (
+            <>
+              <div className="row">
+                <button className="cta" onClick={signUp}>Sign Up With Your NYU Email</button>
+                <button className="cta-quiet" onClick={() => go("post")}>Post a Role</button>
+                <button className="cta-quiet" onClick={() => go("discover")}>Browse Roles</button>
+              </div>
+              <p className="hero-note">Free for NYU students. Takes about a minute. Already a member? <button className="link" onClick={signUp}>Log in</button></p>
+            </>
+          )}
         </div>
       </section>
+      {!signedIn && <SignupNudge onSignUp={signUp} />}
 
       <section className="index">
         <div className="stats">
@@ -289,7 +354,7 @@ function Profile({ user, onUser, go, want }) {
   const idx = { email: 0, profile: 1, done: 2 }[step];
   return (
     <>
-      {!editing && want && <p className="gate">Sign up first to {{ post: "post a role", discover: "discover crew calls", search: "search crew calls", mine: "see your postings", messages: "see your messages" }[want] || "continue"}. Already have an account? Use the same NYU email to log in.</p>}
+      {!editing && want && <p className="gate">{user.email_verified ? "Almost there. Finish your profile to" : "Sign up first to"} {{ post: "post a role", discover: "discover crew calls", search: "search crew calls", mine: "see your postings", messages: "see your messages" }[want] || "continue"}.{!user.email_verified && " Already have an account? Use the same NYU email to log in."}</p>}
       {!editing && (
         <ol className="steps">
           {["NYU Email", "Your Profile", "Discover or Post Roles"].map((label, i) => (
@@ -314,17 +379,17 @@ function useRun() {
   return [run, notes];
 }
 
-function EmailStep({ user, onUser }) {
+function EmailStep({ user, onUser, compact }) {
   const [email, setEmail] = useState(user.email || "");
   const [code, setCode] = useState("");
   const [demoCode, setDemoCode] = useState("");
   const [run, notes] = useRun();
   return (
-    <div className="card">
-      <h2>Sign Up With Your NYU Email</h2>
-      <p className="hint">CrewCall is only for NYU students. Demo: the code is shown here instead of emailed.</p>
+    <div className={compact ? "" : "card"}>
+      {!compact && <h2>Sign Up With Your NYU Email</h2>}
+      {!compact && <p className="hint">CrewCall is only for NYU students. Demo: the code is shown here instead of emailed.</p>}
       <div className="row">
-        <input placeholder="netid@nyu.edu" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input autoFocus={compact} placeholder="netid@nyu.edu" value={email} onChange={(e) => setEmail(e.target.value)} />
         <button className="primary" onClick={() => run(async () => {
           const r = await api("/api/verify/start", { email });
           setDemoCode(r.demo_code);
