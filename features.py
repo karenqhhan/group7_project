@@ -630,6 +630,35 @@ def notifications():
     return jsonify(out[:40])
 
 
+@bp.route("/api/recommendations", methods=["GET", "POST"])
+def recommendations():
+    """LinkedIn-style recommendations on a member's profile."""
+    if request.method == "POST":
+        body = request.get_json(force=True) or {}
+        author, about = body.get("email", "").lower(), body.get("about", "").lower()
+        text = str(body.get("text") or "").strip()[:2000]
+        if not public_user(author).get("email_verified"):
+            return jsonify({"error": "Sign up with your NYU email first."}), 400
+        if author == about or not public_user(about):
+            return jsonify({"error": "You can't recommend yourself."}), 400
+        if len(text) < 10:
+            return jsonify({"error": "Write a sentence or two."}), 400
+        query("""INSERT INTO recommendations (about_email, author_email, relationship, text) VALUES (%s, %s, %s, %s)
+                 ON CONFLICT (about_email, author_email) DO UPDATE SET relationship = EXCLUDED.relationship,
+                   text = EXCLUDED.text, created_at = NOW()""",
+              (about, author, str(body.get("relationship") or "").strip()[:255], text))
+        about_email = about
+    else:
+        about_email = request.args.get("email", "").lower()
+    rows = query("""SELECT r.author_email, r.relationship, r.text, r.created_at, u.display_name, c.photo, c.headline
+                    FROM recommendations r JOIN app_users u ON u.email = r.author_email
+                    LEFT JOIN crew_profiles c ON c.email = r.author_email
+                    WHERE r.about_email = %s ORDER BY r.created_at DESC""", (about_email,))
+    for r in rows:
+        r["created_at"] = r["created_at"].isoformat()
+    return jsonify(rows)
+
+
 @bp.route("/api/inbox")
 def inbox():
     """Conversations: every crew call you posted, are interested in, or wrote in, that has messages."""
