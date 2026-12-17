@@ -406,12 +406,6 @@ function Landing({ go, pickRole, signedIn, signUp }) {
       {!signedIn && <SignupNudge onSignUp={signUp} />}
 
       <section className="index">
-        <div className="stats">
-          <div><b>{st ? st.people : "—"}</b><span>crew in the directory</span></div>
-          <div><b>{st ? st.safety_trained : "—"}</b><span>safety-trained (FMTV-UT 101)</span></div>
-          <div><b>{st ? st.with_portfolio : "—"}</b><span>with a portfolio or reel</span></div>
-        </div>
-
         <h2 className="section-title">How It Works</h2>
         <div className="trio">
           <div><span className="num">1</span><h3>Post a Role</h3><p>Post a role for your production, indicating what you're looking for.</p></div>
@@ -420,6 +414,12 @@ function Landing({ go, pickRole, signedIn, signUp }) {
         </div>
 
         <h2 className="section-title">Most-Wanted Roles in the Directory</h2>
+        <div className="stats stats-dir">
+          <div><b>{st ? st.people : "—"}</b><span>crew in the directory</span></div>
+          <div><b>{st ? st.safety_trained : "—"}</b><span>safety-trained (FMTV-UT 101)</span></div>
+          <div><b>{st ? st.with_portfolio : "—"}</b><span>with a portfolio or reel</span></div>
+        </div>
+
         <div className="bento">
           {(st ? st.roles : []).map((r, i) => (
             <button key={r.role} className={`tile t${i % 4}`} onClick={() => pickRole(r.role)}>

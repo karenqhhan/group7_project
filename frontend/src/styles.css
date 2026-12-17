@@ -711,3 +711,5 @@ input.switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px
 .app-track li[aria-current] .app-label { color: var(--ink); font-weight: 800; }
 .app-track.ended li[aria-current] .app-dot { background: #fff; border-color: #c3c9d4; color: var(--text-2); }
 .app-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.index > .section-title:first-child { margin-top: 0; }
+.stats-dir { margin-bottom: var(--s4); }
