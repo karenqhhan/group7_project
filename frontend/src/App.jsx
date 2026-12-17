@@ -709,8 +709,8 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
                 onClick={() => set("available_days", WEEKDAYS.filter((x) => (x === d ? !on : days.includes(x))).join(";"))}>{d}</button>;
             })}
           </div>
+          <input aria-label="Availability notes" style={{ marginTop: 10 }} placeholder="Notes, e.g. free most of March" value={p.availability} onChange={(e) => set("availability", e.target.value)} />
         </div>
-        <label className="f">Availability Notes<input placeholder="e.g. weekends, free most of March" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
         <label className="f">Most Hours a Day
           <input type="number" min="1" max="24" placeholder="e.g. 12" value={p.max_daily_hours ?? ""} onChange={(e) => set("max_daily_hours", e.target.value)} /></label>
         <label className="f">Where You Can Work
@@ -1083,8 +1083,9 @@ function PublicProfile({ email, own, onEdit }) {
           <div className="facts">
             <Fact label="FMTV-UT 101 Safety Training" value={prof.safety_status || "Not given"} ok={prof.safety_status === "Completed"} />
             <Fact label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will work unpaid"} />
-            {prof.available_days && <Fact label="General Availability" value={prof.available_days.split(";").join(", ")} />}
-            {prof.availability && <Fact label="Availability Notes" value={prof.availability} />}
+            {(prof.available_days || prof.availability) && <Fact label="General Availability" value={<>
+              {prof.available_days && prof.available_days.split(";").join(", ")}
+              {prof.availability && <span className={prof.available_days ? "fact-note" : ""}>{prof.availability}</span>}</>} />}
             {prof.max_daily_hours && <Fact label="Most Hours a Day" value={`${Number(prof.max_daily_hours)} hours`} />}
             {prof.work_locations && <Fact label="Where You Can Work" value={prof.work_locations.split(";").join(", ")} />}
           </div>

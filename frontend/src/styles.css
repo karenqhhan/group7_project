@@ -562,3 +562,4 @@ input.switch:checked { background: var(--blue); }
 input.switch:checked::after { left: 23px; }
 input.switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (max-width: 640px) { .post-cover { margin: calc(-1 * var(--s3)) -18px 16px; height: 150px; } }
+.fact-note { display: block; margin-top: 4px; font-size: 13px; font-weight: 500; color: var(--text-2); }
