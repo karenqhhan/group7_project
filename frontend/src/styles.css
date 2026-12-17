@@ -1,3 +1,6 @@
+/* Montserrat Bold (SIL Open Font License), cut down to the letters in "CrewCall" for the logo. */
+@font-face { font-family: "CrewCall Wordmark"; font-weight: 700; font-display: block;
+  src: url("/fonts/crewcall-wordmark.woff2") format("woff2"); }
 /* Design tokens: see DESIGN.md (Inspo notes for a travel-search site, adapted, not copied).
    Light and airy: white surfaces, navy ink, pale cool-blue accents, heavy headings, rounded cards. */
 :root {
@@ -15,7 +18,10 @@ body { margin: 0; font-family: "Proxima Nova", Montserrat, "Helvetica Neue", Ari
 header { position: sticky; top: 0; z-index: 10; height: 64px; background: rgb(255 255 255 / 94%); backdrop-filter: blur(8px);
          border-bottom: 1px solid var(--line); padding: 0 var(--s4); display: flex; align-items: center; gap: var(--s4); white-space: nowrap; }
 header .brand { display: flex; align-items: center; background: none; border: none; padding: 0; cursor: pointer; }
-header .brand img { height: 34px; width: auto; display: block; }
+.logo { display: inline-flex; align-items: center; gap: 10px; color: #14213D; }
+.logo svg { display: block; flex-shrink: 0; }
+.logo-word { font-family: "CrewCall Wordmark", Montserrat, "Helvetica Neue", Arial, sans-serif; font-weight: 700; font-size: 22px;
+  letter-spacing: -0.01em; line-height: 1; -webkit-font-smoothing: antialiased; }
 nav { display: flex; gap: var(--s1); }
 nav button { background: none; border: none; padding: var(--s2) var(--s3); border-radius: var(--pill);
              font: inherit; font-size: 15px; font-weight: 600; color: var(--text-2); cursor: pointer; white-space: nowrap; }

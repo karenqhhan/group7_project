@@ -19,6 +19,18 @@ async function api(path, body) {
 const PLACEHOLDER = "/avatar-placeholder.png";
 const Avatar = ({ src, size = 32 }) => <img className="avatar" src={src || PLACEHOLDER} alt="" width={size} height={size} />;
 
+// CrewCall lockup: ring mark drawn on whole pixels so it stays sharp, wordmark as real text (Montserrat Bold).
+const Logo = () => (
+  <span className="logo">
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+      <circle cx="18" cy="18" r="16" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle cx="18" cy="18" r="11" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle cx="18" cy="18" r="6" fill="currentColor" />
+    </svg>
+    <span className="logo-word">CrewCall</span>
+  </span>
+);
+
 // Number field that keeps what you type as text, so typing replaces the "0" (no "0500")
 // and the field can be cleared. Empty shows a grey "0" and counts as 0.
 const numText = (v) => (Number(v) ? String(Number(v)) : "");
@@ -165,7 +177,7 @@ export default function App() {
   return (
     <>
       <header>
-        <button type="button" className="brand" onClick={() => go("home")}><img src="/logo.svg" alt="CrewCall" /></button>
+        <button type="button" className="brand" onClick={() => go("home")} aria-label="CrewCall home"><Logo /></button>
         <nav>
           {tabs.map(([id, label]) => (
             <button key={id} className={tab === id ? "active" : ""} onClick={() => go(id)}>{label}</button>
