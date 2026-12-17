@@ -296,7 +296,7 @@ function Landing({ go, pickRole, signedIn, signUp }) {
                 <button className="cta-quiet" onClick={() => go("post")}>Post a Role</button>
                 <button className="cta-quiet" onClick={() => go("discover")}>Browse Roles</button>
               </div>
-              <p className="hero-note">Free for NYU students. Takes about a minute. Already a member? <button className="link" onClick={signUp}>Log in</button></p>
+              <p className="hero-note">Already a member? <button className="link" onClick={signUp}>Log in</button></p>
             </>
           )}
         </div>
@@ -586,7 +586,7 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
         <label className="f">Portfolio / Reel Link (Optional)<input value={p.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} /></label>
         <label className="f">Website or Social (Optional)<input placeholder="e.g. instagram.com/yourhandle" value={p.contact_link} onChange={(e) => set("contact_link", e.target.value)} /></label>
         <label className="f">NYU Email<input value={user.email} disabled /></label>
-        <label className="f">Phone (Optional, only shared when you apply)<input type="tel" placeholder="(212) 555-0123" value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value })} /></label>
+        <label className="f">Phone (Optional)<input type="tel" placeholder="(212) 555-0123" value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value })} /></label>
       </div>
       <label className="row check"><input type="checkbox" checked={p.has_license} onChange={(e) => set("has_license", e.target.checked)} /> I have a driver's license and can drive a production van</label>
       </>)}
@@ -712,7 +712,7 @@ function ProducerStep({ user, onUser }) {
   return (
     <div className="card">
       <h2>Project Verification</h2>
-      <p className="hint">The first time you post, we confirm the project and its class, so anyone on the team (director, producer, AP) can post. Demo: approved on submit; the real version checks the course roster.</p>
+      <p className="hint">The first time you post, we confirm the project and its class. Demo: approved on submit.</p>
       <div className="grid3">
         <label className="f">Production Name<input value={f.production_name} onChange={(e) => set("production_name", e.target.value)} /></label>
         <label className="f">Class or Project Type<input list="producer-projects" value={f.course} onChange={(e) => set("course", e.target.value)} />
@@ -811,7 +811,6 @@ function PublicProfile({ email, own, onEdit }) {
             <h2>{name} <span className="pp-verified" data-tip="NYU-verified" tabIndex={0} aria-label="NYU-verified"><ShieldIcon size={26} /></span></h2>
             {prof.headline ? <p className="pp-headline">{prof.headline}</p>
               : own && <p className="pp-headline"><button type="button" className="link" onClick={() => onEdit("basics")}>Add a headline</button></p>}
-            {who.grad_year && <p className="stat">NYU · Class of {who.grad_year}</p>}
             <div className="row" style={{ marginTop: 14 }}>
               {own ? <button className="primary" onClick={() => onEdit("basics")}>Edit Profile</button>
                 : <button className="primary" onClick={() => startDM({ email, name, photo: prof.photo })}>Message</button>}
@@ -969,7 +968,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
     return (
       <div className="card">
         <h2>Post a Role</h2>
-        <p className="hint">Sign up with your NYU email and build your profile first. It takes a minute.</p>
+        <p className="hint">Sign up with your NYU email and build your profile first.</p>
         <button className="primary" onClick={goAccount}>{user.email_verified ? "Finish My Profile" : "Sign Up"}</button>
       </div>
     );
@@ -980,7 +979,6 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
     <>
       <form className="card" onSubmit={submit}>
         <h2>Post a Crew Call</h2>
-        <p className="hint">The same questions as the UGFTV crew-call form. Pick every position you need; each one gets its own list of crew.</p>
 
         <h3 className="section">Project Details</h3>
         <div className="grid2">
@@ -1073,7 +1071,7 @@ function RoleResult({ role, result, posting, user }) {
       <h3>{role} <span className="stat">Top {crew.length} by predicted performance</span></h3>
       <p className="hint">
         {result.eligible_count} people in the directory want this role and are eligible.
-        {result.safety_filter_applied && " Only people who completed FMTV-UT 101 Production Safety & Set Protocol are shown (class shoot or a position that requires safety training)."}
+        {result.safety_filter_applied && " Only crew with FMTV-UT 101 safety training are shown."}
       </p>
       <table>
         <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Safety Training</th><th>Portfolio</th><th>Set Experience</th><th>Predicted Rating</th><th></th></tr></thead>
@@ -1205,12 +1203,11 @@ function Discover({ user }) {
     <>
       <div className="card">
         <h2>Matches Your Roles</h2>
-        <p className="hint">{wanted.length ? `Open crew calls matching the roles on your profile: ${wanted.join(", ")}.` : "Add roles to your profile to see matching crew calls here."}</p>
+        {!wanted.length && <p className="hint">Add roles to your profile to see matching crew calls here.</p>}
         <PostingList list={picks} user={user} empty="Nothing matching your roles right now. Check back soon, or browse everything below." />
       </div>
       <div className="card">
         <h2>All Open Crew Calls</h2>
-        <p className="hint">Newest first, from verified NYU projects.</p>
         <PostingList list={rest} user={user} empty="No other open crew calls yet." />
       </div>
     </>
@@ -1251,7 +1248,6 @@ function MyPostings({ user }) {
   return (
     <div className="card">
       <h2>Roles You Posted</h2>
-      <p className="hint">Review applicants, message crew, handle cancellations, or remove a crew call.</p>
       <PostingList list={list && list.filter((p) => p.producer_email === user.email)} user={user} empty="You haven't posted any roles yet." />
     </div>
   );
@@ -1266,7 +1262,6 @@ function MyApplications({ user }) {
   return (
     <div className="card">
       <h2>My Applications</h2>
-      <p className="hint">Every crew call you've applied to, newest first. Open one to see details or message the production.</p>
       <PostingList list={mine} user={user} statusOf={(p) => byId[p.id]}
         empty="You haven't applied to any roles yet. Find one in Discover or Search." />
     </div>
@@ -1334,7 +1329,7 @@ function Messages({ user, target, onRead }) {
       {scout && <ProfileModal email={scout} onClose={() => setScout(null)} />}
       <aside className="dm-list">
         <h2>Messages</h2>
-        {convos && !list.length && <p className="stat">No messages yet. Open a crew call and click Message to start a conversation.</p>}
+        {convos && !list.length && <p className="stat">No messages yet.</p>}
         {list.map((c) => (
           <button key={c.email} className={`dm-row ${active === c.email ? "on" : ""}`} onClick={() => setActive(c.email)}>
             <Avatar src={c.photo} size={44} />
@@ -1374,7 +1369,7 @@ function Messages({ user, target, onRead }) {
                   <span className="bubble-time">{timeShort(m.created_at)}</span>
                 </div>
               ))}
-              {thread && !thread.messages.length && <p className="stat">Say hello. Mention your availability or a link to your reel.</p>}
+              {thread && !thread.messages.length && <p className="stat">No messages yet.</p>}
               <div ref={endRef} />
             </div>
             <div className="dm-input">
@@ -1423,7 +1418,7 @@ function ApplyModal({ posting, user, onClose, onDone }) {
               : <p className="stat">No set experience on your profile yet.</p>}
           </div>
         )}
-        <p className="hint">The production sees your full profile. To change these, edit My Profile.</p>
+        <p className="hint">The production sees your full profile.</p>
         <label className="f">Note to the Production (Optional)
           <textarea placeholder="Your availability, why you're a fit, or anything they should know" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
@@ -1523,7 +1518,7 @@ function PostingDetail({ posting, user }) {
       </div>
       {cancelOut && <p className={cancelOut.fee ? "error" : "success"}>{cancelOut.fee ? `Fee: $${cancelOut.fee}. ` : ""}{cancelOut.note}</p>}
       <h3 style={{ marginTop: 18 }}>Remove This Crew Call</h3>
-      <p className="hint">Takes down the call and its applicants. Handy for clearing test posts.</p>
+      <p className="hint">Takes down the call and its applicants.</p>
       <button className="ghost danger" onClick={async () => {
         if (!confirmRemove) { setConfirmRemove(true); return; }
         await api(`/api/postings/${posting.id}/delete`, { email: user.email }); setRemoved(true);

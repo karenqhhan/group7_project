@@ -322,3 +322,45 @@ button.name-link { text-decoration: none; } button.name-link:hover { text-decora
   background-size: cover; background-position: center; min-width: 0; }
 .banner-pick button:hover { border-color: var(--text-3); }
 .banner-pick button.on { border-color: #57068C; box-shadow: 0 0 0 2px #57068C; }
+
+/* ---------- Responsive: the layout adapts to any window width ---------- */
+/* Grid columns may shrink below their content; inputs fill their column instead of pushing it wider. */
+.grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid2 > *, .grid3 > *, label.f, div.f { min-width: 0; }
+label.f input, label.f select, label.f textarea { width: 100%; max-width: 100%; min-width: 0; }
+img, video { max-width: 100%; }
+
+@media (max-width: 900px) {
+  header { height: auto; min-height: 64px; flex-wrap: wrap; row-gap: 0; padding: 8px var(--s3); }
+  header nav { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--s3)); padding: 0 var(--s2) 4px; }
+  header nav::-webkit-scrollbar { display: none; }
+  .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trio { grid-template-columns: 1fr; }
+  main { margin-top: var(--s4); }
+}
+
+@media (max-width: 640px) {
+  main { padding: 0 12px; }
+  .card { padding: var(--s3) 18px; }
+  .card h3.section { margin: 24px -18px 16px; padding: 10px 18px; }
+  .card h2 { font-size: 26px; }
+  .grid2, .grid3 { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: 1fr; }
+  .stats b { font-size: 32px; }
+  .bento { grid-template-columns: 1fr; grid-auto-rows: auto; }
+  .bento .tile { min-height: 96px; }
+  .bento .tile:first-child { grid-column: auto; grid-row: auto; min-height: 140px; }
+  .bento .tile:first-child .tile-role { font-size: 30px; }
+  .hero-inner { padding: var(--s5) 18px var(--s4); }
+  .hero h1 { font-size: 36px; }
+  header .who button.me { font-size: 0; gap: 4px; }            /* avatar + caret only; the name is in the menu's profile page */
+  header .who button.me .caret, header .who button.me .dot { font-size: 12px; }
+  .menu { right: -8px; }
+  /* Wide tables scroll sideways inside their card instead of stretching the page. */
+  .card table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
+  .dm-context { flex-wrap: wrap; }
+  .pp-side { flex-basis: 100%; }
+  .modal, .edit-modal { width: calc(100vw - 24px); max-width: calc(100vw - 24px); }
+}
