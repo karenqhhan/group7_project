@@ -918,8 +918,13 @@ tr.dept-row .rg-dept { margin-bottom: 4px; font-size: 11px; padding: 2px 8px; }
 .band-warm .quote::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--blue); }
 .band-warm .quote cite { color: var(--text-3); letter-spacing: .04em; text-transform: uppercase; font-size: 13px; }
 /* Uploaded set photos: the whole photo sits on the right; its left edge already fades into the header color */
-.page-hero.page-hero-fit { background: var(--hero-photo) right center / auto 100% no-repeat, var(--sky-soft); }
-.band-dir { background: #fff url(/photos/sparks.jpg) right top / auto 480px no-repeat; border-top: none; }
+/* Set photos: cover the right side of the header, with the same long fade as the Find a Role photo */
+.page-hero.page-hero-fit { position: relative; isolation: isolate; background: var(--sky-soft); }
+.page-hero.page-hero-fit::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 36%; z-index: -2;
+  background: var(--hero-photo) var(--hero-pos, center) / cover no-repeat; }
+.page-hero.page-hero-fit::after { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, var(--sky-soft) 0%, var(--sky-soft) 42%, rgb(231 241 250 / 40%) 64%, rgb(231 241 250 / 0%) 82%); }
+.band-dir { background: #fff; border-top: none; }
 @media (max-width: 640px) { .page-hero.page-hero-fit, .band-dir { background: var(--sky-soft); } .band-dir { background: #fff; } }
 /* ---------- Home: closing quote, like end credits ---------- */
 .band.closing { background: #fff; }
@@ -935,3 +940,10 @@ tr.dept-row .rg-dept { margin-bottom: 4px; font-size: 11px; padding: 2px 8px; }
   .closing-photo { max-width: 360px; }
   .closing-text blockquote { font-size: 28px; }
 }
+@media (max-width: 640px) { .page-hero.page-hero-fit::before { display: none; } }
+/* Sign-up pop-up: cinematic photo on the left, form on the right */
+.modal.signup-split { display: grid; grid-template-columns: 300px minmax(0, 1fr); max-width: 860px; padding: 0; overflow: hidden; }
+.signup-photo { background: #1b2233 url(/photos/sparks.jpg) center / cover no-repeat; min-height: 340px; }
+.signup-body { display: flex; flex-direction: column; justify-content: center; }
+.signup-body { padding: 26px 30px; }
+@media (max-width: 720px) { .modal.signup-split { grid-template-columns: 1fr; } .signup-photo { min-height: 140px; } }

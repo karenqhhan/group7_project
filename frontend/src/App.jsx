@@ -344,13 +344,16 @@ function SignupModal({ want, onUser, onClose }) {
   }, []);
   return (
     <div className="modal-bg" onClick={onClose}>
-      <div className="modal signup-modal" role="dialog" aria-modal="true" aria-labelledby="signup-title" onClick={(e) => e.stopPropagation()}>
+      <div className="modal signup-modal signup-split" role="dialog" aria-modal="true" aria-labelledby="signup-title" onClick={(e) => e.stopPropagation()}>
+        <div className="signup-photo" aria-hidden="true" />
+        <div className="signup-body">
         <div className="modal-head">
           <h2 id="signup-title">Sign up to {what}</h2>
           <button className="ghost" onClick={onClose}>Not Now</button>
         </div>
         <p className="hint">CrewCall is free for NYU students. Already a member? Use the same NYU email to log in. (Demo: the code is shown here instead of emailed.)</p>
         <EmailStep user={{}} onUser={onUser} compact />
+        </div>
       </div>
     </div>
   );
@@ -1691,9 +1694,9 @@ function roleMatches(roleText, wanted) {
 }
 
 // Light page header shared by every signed-in page: title, one line, a campus photo fading in on the right.
-function PageHeader({ title, sub, photo, icon, children }) {
+function PageHeader({ title, sub, photo, pos, icon, children }) {
   return (
-    <section className={`page-hero${photo.includes("/") ? " page-hero-fit" : ""}`} style={{ "--hero-photo": `url(${photo.includes("/") ? photo : `/banners/${photo}`})` }}>
+    <section className={`page-hero${photo.includes("/") ? " page-hero-fit" : ""}`} style={{ "--hero-photo": `url(${photo.includes("/") ? photo : `/banners/${photo}`})`, "--hero-pos": pos || "center" }}>
       <div className="page-hero-text">
         <h1>{title}</h1>
         {sub && <p>{sub}</p>}
@@ -1907,7 +1910,7 @@ function MyPostings({ user }) {
   }
   return (
     <div className="page">
-      <PageHeader title="Roles You Posted" icon="post" photo="/photos/slate.jpg" sub="Your productions and their open roles. Open a role to see applicants and suggested crew." />
+      <PageHeader title="Roles You Posted" icon="post" photo="/photos/slate.jpg" pos="60% 40%" sub="Your productions and their open roles. Open a role to see applicants and suggested crew." />
       {!list ? <p className="stat">Loading…</p> : !groups.length ? <div className="card"><EmptyState icon="post" title="No roles posted yet"
         text="Post a role for your production and we'll suggest the top 10 crew for it." action="Post a Role" onAction={() => go("post")} /></div>
         : groups.map((g) => (
@@ -1933,7 +1936,7 @@ function MyApplications({ user }) {
   const mine = list && apps ? apps.map((a) => list.find((p) => p.id === a.posting_id)).filter(Boolean) : null;
   return (
     <div className="page">
-      <PageHeader title="My Applications" icon="apps" photo="/photos/operator.jpg" sub="Every role you applied to, and where each one stands." />
+      <PageHeader title="My Applications" icon="apps" photo="/photos/operator.jpg" pos="75% 30%" sub="Every role you applied to, and where each one stands." />
       {mine && mine.length > 0 && (
         <div className="stage-key">{["Sent", "Viewed", "Role Request", "Booked"].map((k) => (
           <span key={k} className={`badge st ${STAGE_CLASS[k]}`}>{k} <b>{(apps || []).filter((a) => appStage(a).label === k).length}</b></span>))}</div>
