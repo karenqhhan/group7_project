@@ -173,7 +173,9 @@ const yes = (v) => (v ? "Yes" : "No");
 // ---------------------------------------------------------------- app shell
 // Each page has its own address (#/discover, #/posting/12, ...) so the browser's back and forward buttons work.
 const OPEN_PAGES = ["home", "account"];
-const SCROLL_MEMORY = {};      // page -> window scroll, restored on Back
+const SCROLL_MEMORY = {};
+const entryKey = () => `${(window.history.state && window.history.state.crewcallDepth) || 0}|${window.location.hash.replace(/^#\/?/, "") || "home"}`;
+let CURRENT_KEY = "", SCROLL_SAVED = false;      // page -> window scroll, restored on Back
 const pageFromHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
 // Each history entry is stamped with how many CrewCall pages came before it, so Back knows whether there is somewhere to return to.
 const historyDepth = () => (window.history.state && window.history.state.crewcallDepth) || 0;
@@ -192,28 +194,39 @@ export default function App() {
   const [tab, pageArg] = page.split("/");
   const setTab = (t, replace) => {
     if (pageFromHash() === t) return;
+    if (!SCROLL_SAVED) { SCROLL_MEMORY[CURRENT_KEY] = window.scrollY; SCROLL_SAVED = true; }   // before the new page renders
     if (replace) { REPLACING = true; window.location.replace(`#/${t}`); } else window.location.hash = `/${t}`;
     setPage(t);
   };
   useEffect(() => {
-    let fromHistory = false;
-    let current = pageFromHash();
-    const onPop = () => { fromHistory = true; };
+    // Back/forward returns to the same spot on the page you left (pages load their data after a moment,
+    // so keep trying until the page is tall enough). A page opened fresh starts at the top.
+    if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
+    CURRENT_KEY = entryKey();
+    let restoreTimer = null;
     const onHash = () => {
-      SCROLL_MEMORY[current] = window.scrollY;
-      current = pageFromHash();
-      if (window.history.state && "crewcallDepth" in window.history.state) LAST_DEPTH = historyDepth();
+      if (!SCROLL_SAVED) SCROLL_MEMORY[CURRENT_KEY] = window.scrollY;   // (in-app links save it before the page changes)
+      SCROLL_SAVED = false;
+      const current = pageFromHash();
+      const fromHistory = !!(window.history.state && "crewcallDepth" in window.history.state);
+      if (fromHistory) LAST_DEPTH = historyDepth();
       else { if (!REPLACING) LAST_DEPTH += 1; window.history.replaceState({ ...(window.history.state || {}), crewcallDepth: LAST_DEPTH, crewcallNav: FROM_NAV }, ""); }
       REPLACING = false; FROM_NAV = false;
+      CURRENT_KEY = entryKey();
       setHistTick((n) => n + 1);   // re-render once this entry is stamped, so Back shows or hides correctly
       setPage(current); setMenu(false); setBurger(false);
-      const y = fromHistory ? SCROLL_MEMORY[current] || 0 : 0;
-      fromHistory = false;
-      requestAnimationFrame(() => setTimeout(() => window.scrollTo(0, y), 60));
+      const y = fromHistory ? SCROLL_MEMORY[CURRENT_KEY] || 0 : 0;
+      clearInterval(restoreTimer);
+      let tries = 0;
+      window.scrollTo(0, y);
+      if (y > 0) restoreTimer = setInterval(() => {
+        tries += 1;
+        window.scrollTo(0, y);
+        if (Math.abs(window.scrollY - y) < 2 || tries > 40) clearInterval(restoreTimer);
+      }, 50);
     };
-    window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", onHash);
-    return () => { window.removeEventListener("popstate", onPop); window.removeEventListener("hashchange", onHash); };
+    return () => { window.removeEventListener("hashchange", onHash); clearInterval(restoreTimer); };
   }, []);
   const [presetRole, setPresetRole] = useState("");
   const [email, setEmail] = useState(localStorage.getItem("email") || "");
@@ -464,7 +477,7 @@ function Landing({ go, pickRole, signedIn, signUp, logIn }) {
           ) : (
           <div key="crew" className="trio trio-icons">
             <div><span className="step-ico" aria-hidden="true"><HomeIcon name="me" /></span><span className="num">1</span><h3>Build Your Profile</h3><p>Add the roles you want, your availability and experience.</p></div>
-            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="find" /></span><span className="num">2</span><h3>Get Matched to Roles</h3><p>Find a role shows the crew calls that fit you.</p></div>
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="find" /></span><span className="num">2</span><h3>Get Matched to Roles</h3><p>Find a Role shows crew calls that match the roles you picked.</p></div>
             <div><span className="step-ico" aria-hidden="true"><HomeIcon name="track" /></span><span className="num">3</span><h3>Track Your Applications</h3><p>Apply in a click and watch it go from sent to booked.</p></div>
           </div>
           )}
@@ -2129,9 +2142,13 @@ function ManagePosting({ posting: initial, user }) {
     try { await api(`/api/postings/${posting.id}/delete`, { email: user.email }); go("mine"); } catch (x) { setErr(x.message); }
   }
   const bookedList = (apps || []).filter((a) => a.status === "Booked");
+  const tabKey = `roleTab:${posting.id}`;
+  const [picked, setPicked] = useState(() => sessionStorage.getItem(tabKey));   // remembered for Back
+  const pickView = (v) => { setPicked(v); sessionStorage.setItem(tabKey, v); };
   const applied = (apps || []).filter((a) => !a.requested && a.status !== "Booked");
   const requests = (apps || []).filter((a) => a.requested && a.status !== "Booked");
   const requestedSet = new Set((apps || []).filter((a) => a.requested).map((a) => a.email));
+  const view = picked || (applied.length ? "applicants" : "suggested");
   const booked = (apps || []).filter((a) => a.status === "Booked").length;
   return (
     <>
@@ -2147,15 +2164,18 @@ function ManagePosting({ posting: initial, user }) {
         {posting.details && <p style={{ marginTop: 12 }}>{posting.details}</p>}
       </div>
 
-      <div className="role-summary stage-key">
-        <span className={`badge st ${bookedList.length ? "st-booked" : ""}`}>Booked <b>{apps ? bookedList.length : "…"}</b></span>
-        <span className={`badge st ${requests.length ? "st-request" : ""}`}>Requests <b>{apps ? requests.length : "…"}</b></span>
-        <span className={`badge st ${applied.length ? "st-sent" : ""}`}>Applicants <b>{apps ? applied.length : "…"}</b></span>
+      <div className="find-tabs role-tabs-bar" role="tablist">
+        {[["suggested", "Suggested Crew", null], ["applicants", "Applicants", applied.length], ["requests", "Requests", requests.length],
+          ["booked", "Booked", bookedList.length]].map(([id, label, n]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "on" : ""} onClick={() => pickView(id)}>
+            {label}{n != null && <span className="find-count">{apps ? n : "…"}</span>}</button>
+        ))}
       </div>
 
-      {bookedList.length > 0 && (
-        <div className="card">
+      {view === "booked" && (
+        <div id="sec-booked" className="card">
           <div className="pp-section-head"><h3>Booked Crew</h3></div>
+          {!bookedList.length && <p className="stat">No one is booked yet. When someone accepts your request, they show up here.</p>}
           <ul className="person-list">{bookedList.map((i) => (
             <li key={i.email}>
               <button type="button" className="person" onClick={() => openPerson(go, i.email)}>
@@ -2169,10 +2189,10 @@ function ManagePosting({ posting: initial, user }) {
         </div>
       )}
 
-      {requests.length > 0 && (
-        <div className="card">
+      {view === "requests" && (
+        <div id="sec-requests" className="card">
           <div className="pp-section-head"><h3>Requests Sent</h3></div>
-          <p className="stat" style={{ marginTop: 0 }}>People you asked to join this crew call.</p>
+          <p className="stat" style={{ marginTop: 0 }}>{requests.length ? "People you asked to join this crew call." : "You haven't sent any role requests yet. Send one from Suggested Crew."}</p>
           <ul className="person-list">{requests.map((i) => (
             <li key={i.email}>
               <button type="button" className="person" onClick={() => openPerson(go, i.email)}>
@@ -2185,7 +2205,7 @@ function ManagePosting({ posting: initial, user }) {
           ))}</ul>
         </div>
       )}
-      <div className="card">
+      {view === "applicants" && <div id="sec-applicants" className="card">
         <div className="pp-section-head"><h3>Applicants</h3></div>
         {apps && (applied.length ? (
           <ul className="person-list">{applied.map((i) => (
@@ -2205,9 +2225,9 @@ function ManagePosting({ posting: initial, user }) {
             </li>
           ))}</ul>
         ) : <p className="stat">No applications yet.</p>)}
-      </div>
+      </div>}
 
-      <div className="card">
+      {view === "suggested" && <div id="sec-suggested" className="card">
         <div className="pp-section-head"><h3>Suggested Crew</h3></div>
         {!top ? <p className="stat">Finding the best matches…</p> : top.error ? <p className="error">{top.error}</p> : (<>
           <p className="stat" style={{ marginTop: 0 }}>Top {top.recommended_crew.length} of {top.eligible_count} eligible, ranked by the model.</p>
@@ -2225,7 +2245,7 @@ function ManagePosting({ posting: initial, user }) {
           ))}</ol>
           <AlsoOnCrewCall members={top.members_eligible} user={user} postingId={posting.id} requested={requestedSet} />
         </>)}
-      </div>
+      </div>}
 
       {editing && <EditPostingModal posting={posting} user={user} onClose={() => setEditing(false)}
         onSaved={(p) => { setPosting(p); setEditing(false); setVersion(version + 1); }} />}
