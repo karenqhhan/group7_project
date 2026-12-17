@@ -416,10 +416,13 @@ function Landing({ go, pickRole, signedIn, signUp }) {
           ))}
         </div>
 
-        <blockquote className="quote">
-          “Smaller crew positions such as truck drivers, boom operators, PAs, art assists… are definitely harder to fill and are usually left to the last minute.”
-          <cite>NYU student producer, from our crewing survey</cite>
-        </blockquote>
+        <figure className="quote quote-photo">
+          <img src="/alan-parker.jpg" alt="Alan Parker" width="160" height="160" />
+          <div>
+            <blockquote>“I have total admiration for film crews. They are the true heroes of the filmmaking process.”</blockquote>
+            <figcaption><cite>Alan Parker, British director</cite><span className="photo-credit">Photo: Wikimedia Commons</span></figcaption>
+          </div>
+        </figure>
       </section>
     </div>
   );
@@ -1555,7 +1558,7 @@ function PostingList({ list: all, user, empty, statusOf, canDelete, compact }) {
                 : <td>{p.start_date ? dateRange(p.start_date, p.end_date) : `${p.days} day${p.days > 1 ? "s" : ""}`} · {Number(p.hours_per_day)} h</td>}
               <td>{Number(p.pay_per_day) ? `$${Number(p.pay_per_day)}/day` : "Unpaid"}</td>
               {statusOf && (() => { const a = statusOf(p) || {}; return (
-                <td><span className={`badge ${a.status === "Booked" ? "ok" : ""}`}>{a.status || "Applied"}</span>
+                <td className="status-cell"><span className={`badge ${a.status === "Booked" ? "ok" : ""}`}>{a.status || "Applied"}</span>
                   {a.created_at && <div className="stat">{dateShort(a.created_at)}</div>}</td>); })()}
               <td><span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
                 <button className="ghost" onClick={() => go(`posting/${p.id}`)}>Open</button>

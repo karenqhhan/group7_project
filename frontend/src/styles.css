@@ -591,3 +591,18 @@ input.switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px
 .license-fact .fact-value { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 .license-fact svg { width: 18px; height: 18px; }
 .fact-contact { overflow-wrap: anywhere; }
+
+/* ---------- Home quote with photo ---------- */
+.quote-photo { display: flex; align-items: center; gap: var(--s5); }
+.quote-photo img { width: 160px; height: 160px; border-radius: 50%; object-fit: cover; flex: none; box-shadow: 0 2px 10px rgb(0 0 0 / 12%); }
+.quote-photo blockquote { margin: 0; }
+.quote-photo figcaption { margin-top: var(--s3); }
+.quote-photo cite { margin-top: 0; }
+.photo-credit { display: block; margin-top: 4px; font-size: 11px; font-weight: 500; color: var(--steel); opacity: .8; }
+@media (max-width: 600px) {
+  .quote-photo { flex-direction: column; align-items: flex-start; }
+  .quote-photo img { width: 104px; height: 104px; }
+}
+
+.status-cell { text-align: center; }
+.status-cell .stat { margin-top: 4px; }
