@@ -370,11 +370,72 @@ def role_tokens(text):
         return ["pos_open_to_anything"]
     if key == "other creative":
         return ["pos_other_creative"]
-    role_hired, position = resolve_role(text)
-    if not role_hired:
-        return []
     from algorithm import _named_positions  # noqa: E402  (just the role's own positions)
-    return _named_positions({"Role_Hired": role_hired, "Position": position})
+    role_hired, position = resolve_role(text)
+    if role_hired == "Driver":
+        return ["pos_driver"]   # Driver posts also take PAs; a driver isn't signing up for PA work
+    if role_hired:
+        return _named_positions({"Role_Hired": role_hired, "Position": position})
+    return similar_role_tokens(text)
+
+
+# "Other (write your own)": match by shared words, e.g. "assistant positions" -> PA, AD,
+# 1st/2nd AC, Art Assistant. Generic words ("positions", "work", "any") don't count.
+_STOP_WORDS = {"position", "positions", "role", "roles", "job", "jobs", "work", "any", "anything", "other", "and",
+               "or", "the", "a", "an", "on", "of", "in", "for", "set", "crew", "dept", "department", "stuff", "related",
+               "type", "types", "kind", "things", "etc", "like", "maybe", "also", "i", "im", "want", "to", "be"}
+
+
+def _words(text):
+    out = set()
+    for w in re.findall(r"[a-z0-9]+", (text or "").lower().replace("&", " and ")):
+        if w in _STOP_WORDS or len(w) < 2:
+            continue
+        out.add(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w)
+    return out
+
+
+_FUZZY_SKIP = {"pos_sustainability_coordinator", "pos_casting_director", "pos_animation"}   # not in the picker
+
+
+def _close(a, b):
+    """Same word, or one starts the other (design/designer, edit/editing, color/colorist)."""
+    return a == b or (min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a)))
+
+
+def similar_role_tokens(text):
+    from algorithm import _named_positions  # noqa: E402
+    wanted = _words(text)
+    tokens = []
+    if not wanted:
+        return tokens
+    for alias, (role_hired, position) in ROLE_ALIASES.items():
+        if len(alias) > 2 and any(_close(w, a) for w in wanted for a in _words(alias)):
+            for t in _named_positions({"Role_Hired": role_hired, "Position": position}):
+                if t not in tokens and t not in _FUZZY_SKIP:
+                    tokens.append(t)
+    return tokens
+
+
+TOKEN_LABELS = {
+    "pos_production_assistant": "Production Assistant", "pos_assistant_director": "Assistant Director",
+    "pos_2nd_assistant_director": "2nd Assistant Director", "pos_script_supervisor": "Script Supervisor",
+    "pos_1st_camera_assistant": "1st Camera Assistant", "pos_2nd_camera_assistant": "2nd Camera Assistant",
+    "pos_director_of_photography": "Director of Photography", "pos_photo_bts": "Photo / BTS",
+    "pos_gaffer": "Gaffer", "pos_key_grip": "Key Grip", "pos_grip": "Grip", "pos_art_assistant": "Art Assistant",
+    "pos_art_director": "Art Director", "pos_production_designer": "Production Designer",
+    "pos_hair_makeup_wardrobe": "Hair / Makeup / Wardrobe", "pos_sound": "Sound", "pos_music_composer": "Music Composer",
+    "pos_editor": "Editor", "pos_vfx_colorist": "VFX / Colorist", "pos_producer": "Producer",
+    "pos_upm_line_producer": "UPM / Line Producer", "pos_driver": "Driver",
+    "pos_casting_director": "Casting Director", "pos_animation": "Animation",
+    "pos_sustainability_coordinator": "Sustainability Coordinator",
+}
+
+
+@app.route("/api/role-match")
+def role_match():
+    """What a typed role counts as, so the profile can show it under the Other box."""
+    return jsonify({"roles": [TOKEN_LABELS.get(t, t) for t in role_tokens(request.args.get("text", ""))]})
 
 
 features.role_tokens = role_tokens
