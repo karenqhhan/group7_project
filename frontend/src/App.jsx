@@ -165,7 +165,7 @@ export default function App() {
   return (
     <>
       <header>
-        <span className="brand" onClick={() => go("home")}>CrewCall</span>
+        <button type="button" className="brand" onClick={() => go("home")}><img src="/logo.svg" alt="CrewCall" /></button>
         <nav>
           {tabs.map(([id, label]) => (
             <button key={id} className={tab === id ? "active" : ""} onClick={() => go(id)}>{label}</button>

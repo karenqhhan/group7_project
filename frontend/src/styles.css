@@ -14,9 +14,8 @@ body { margin: 0; font-family: "Proxima Nova", Montserrat, "Helvetica Neue", Ari
        color: var(--text); background: var(--bg); }
 header { position: sticky; top: 0; z-index: 10; height: 64px; background: rgb(255 255 255 / 94%); backdrop-filter: blur(8px);
          border-bottom: 1px solid var(--line); padding: 0 var(--s4); display: flex; align-items: center; gap: var(--s4); white-space: nowrap; }
-header .brand { font-weight: 800; font-size: 20px; letter-spacing: -0.01em; cursor: pointer; }
-header .brand::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: var(--pill);
-                        background: var(--blue); margin-right: var(--s2); vertical-align: 1px; }
+header .brand { display: flex; align-items: center; background: none; border: none; padding: 0; cursor: pointer; }
+header .brand img { height: 34px; width: auto; display: block; }
 nav { display: flex; gap: var(--s1); }
 nav button { background: none; border: none; padding: var(--s2) var(--s3); border-radius: var(--pill);
              font: inherit; font-size: 15px; font-weight: 600; color: var(--text-2); cursor: pointer; white-space: nowrap; }
