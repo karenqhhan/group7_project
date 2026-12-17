@@ -305,3 +305,12 @@ button.name-link { text-decoration: none; } button.name-link:hover { text-decora
 .exp-list li > .pp-edit { margin-top: -6px; }
 .edit-modal .grid2 > *, .edit-modal .grid3 > * { min-width: 0; }
 .edit-modal input, .edit-modal select, .edit-modal textarea { max-width: 100%; box-sizing: border-box; }
+
+/* "NYU-verified" tooltip on the shield, like LinkedIn */
+.pp-verified { position: relative; cursor: default; outline: none; }
+.pp-verified::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
+  background: #14213D; color: #fff; font-size: 13px; font-weight: 600; letter-spacing: 0; white-space: nowrap; padding: 5px 10px;
+  border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.pp-verified:hover::after, .pp-verified:focus::after { opacity: 1; }
+.exp-link { display: inline-block; margin-top: 6px; font-size: 15px; font-weight: 700; color: #57068C; text-decoration: none; }
+.exp-link:hover { text-decoration: underline; }
