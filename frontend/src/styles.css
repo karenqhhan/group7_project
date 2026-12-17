@@ -973,3 +973,11 @@ td .who-cell + .badge { margin-left: 8px; }
 .card h3.wiz-sub { margin: 40px 0 12px; font-size: 18px; }
 .wiz-bar + h3.wiz-sub { margin-top: 4px; }
 .wiz-nav { margin-top: 28px; justify-content: flex-end; gap: 10px; }
+/* Top 10 table: one even height per row, everything centered, a small tag under each name, actions on one line */
+.table-scroll { overflow-x: auto; }
+table.top10 td, table.top10 th { vertical-align: middle; }
+table.top10 .who-name { display: flex; flex-direction: column; line-height: 1.25; white-space: nowrap; }
+.who-tag { font-size: 12px; font-weight: 600; color: var(--text-3); }
+.who-tag.on { color: #2e7d32; }
+.person-list .who-tag { margin-left: 4px; }
+table.top10 .top-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 6px; white-space: nowrap; }

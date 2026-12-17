@@ -1658,7 +1658,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
 }
 
 // Top 10 row actions: members can be messaged and requested; survey-directory crew can only be viewed.
-function MemberActions({ c, user, postingId }) {
+function MemberActions({ c, user, postingId, compact }) {
   const go = useContext(Nav);
   const startDM = useContext(DM);
   const [asking, setAsking] = useState(false);
@@ -1666,11 +1666,11 @@ function MemberActions({ c, user, postingId }) {
     <button className="ghost" onClick={() => openPerson(go, c.email || c.crew_id)}>Profile</button>
     {c.email && c.email !== user.email && <>
       <button className="ghost" onClick={() => startDM({ email: c.email, name: c.name })}>Message</button>
-      <button className="primary" onClick={() => setAsking(true)}>Send Role Request</button></>}
+      <button className="primary" onClick={() => setAsking(true)}>{compact ? "Request" : "Send Role Request"}</button></>}
     {asking && <RoleRequestModal to={c.email} name={c.name} viewer={user.email} postingId={postingId} onClose={() => setAsking(false)} />}
   </>);
 }
-const OnCrewCall = ({ c }) => (c.email ? <span className="badge ok">On CrewCall</span> : <span className="badge">Survey directory</span>);
+const OnCrewCall = ({ c }) => (c.email ? <span className="who-tag on">On CrewCall</span> : <span className="who-tag">Survey directory</span>);
 
 function AlsoOnCrewCall({ members, user, postingId }) {
   if (!members || !members.length) return null;
@@ -1699,21 +1699,21 @@ function RoleResult({ role, result, posting, user }) {
         {result.eligible_count} people in the directory want this role and are eligible.
         {result.safety_filter_applied && " Only crew with FMTV-UT 101 safety training are shown."}
       </p>
-      <table>
+      <div className="table-scroll"><table className="top10">
         <thead><tr><th>#</th><th>Name</th><th>Year</th><th>Safety Training</th><th>Portfolio</th><th>Set Experience</th><th>Predicted Rating</th><th></th></tr></thead>
         <tbody>
           {crew.map((c, i) => (
             <Fragment key={c.crew_id}>
             <tr>
-              <td>{i + 1}</td><td><span className="who-cell"><Avatar size={28} />{c.name}</span><OnCrewCall c={c} /></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
+              <td>{i + 1}</td><td><span className="who-cell"><Avatar size={32} /><span className="who-name">{c.name}<OnCrewCall c={c} /></span></span></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
               <td>{yes(c.portfolio_seen)}</td><td>{yes(c.prior_set_experience)}</td>
               <td>{c.predicted_score ?? c.score}</td>
-              <td><span className="row top-actions"><MemberActions c={c} user={user} postingId={posting.id} /></span></td>
+              <td><span className="row top-actions"><MemberActions c={c} user={user} postingId={posting.id} compact /></span></td>
             </tr>
             </Fragment>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <AlsoOnCrewCall members={result.members_eligible} user={user} postingId={posting.id} />
     </div>
   );
