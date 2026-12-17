@@ -126,3 +126,12 @@ CREATE TABLE IF NOT EXISTS recommendations (
     created_at   TIMESTAMP NOT NULL DEFAULT NOW(),
     PRIMARY KEY (about_email, author_email)
 );
+-- Gear gets its own section on the profile; skills can be endorsed by other members.
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS gear TEXT;
+CREATE TABLE IF NOT EXISTS skill_endorsements (
+    about_email    VARCHAR(255) REFERENCES app_users(email) ON DELETE CASCADE,
+    skill          VARCHAR(80) NOT NULL,
+    endorser_email VARCHAR(255) REFERENCES app_users(email) ON DELETE CASCADE,
+    created_at     TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (about_email, skill, endorser_email)
+);
