@@ -2,7 +2,7 @@
    Light and airy: white surfaces, navy ink, pale cool-blue accents, heavy headings, rounded cards. */
 :root {
   --ink: #223152; --text: #223152; --text-2: rgb(34 49 82 / 72%); --text-3: #6b7790;
-  --bg: #fff; --bg-soft: #f5f7fb; --muted: #b0bacd;
+  --bg: #fff; --page: #f3f2ef; --bg-soft: #f5f7fb; --muted: #b0bacd;
   --sky: #b9d4ee; --sky-soft: #e7f1fa; --blue: #4c9cd4; --steel: #6793a7;
   --line: #e6e9ef; --line-2: #c9d0dc; --line-strong: #223152;
   --ok: #1c7933; --ok-bg: #e4f6da; --warn: #8a5300; --warn-bg: #ffe9d5; --bad: #a7061d; --bad-bg: #ffe6e6;
@@ -11,7 +11,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: "Proxima Nova", Montserrat, "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.5;
-       color: var(--text); background: var(--bg); }
+       color: var(--text); background: var(--page); }
 header { position: sticky; top: 0; z-index: 10; height: 64px; background: rgb(255 255 255 / 94%); backdrop-filter: blur(8px);
          border-bottom: 1px solid var(--line); padding: 0 var(--s4); display: flex; align-items: center; gap: var(--s4); white-space: nowrap; }
 header .brand { font-weight: 800; font-size: 20px; letter-spacing: -0.01em; cursor: pointer; }
@@ -25,7 +25,7 @@ nav button.active { color: var(--ink); background: var(--sky-soft); }
 header .who { margin-left: auto; font-size: 13px; color: var(--text-3); display: flex; gap: var(--s2); align-items: center; }
 main { max-width: 1124px; margin: var(--s5) auto var(--s6); padding: 0 var(--s4); }
 .card { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r2); padding: var(--s4) 32px; margin-bottom: var(--s4);
-        box-shadow: 0 1px 2px rgb(34 49 82 / 4%); }
+        box-shadow: 0 1px 3px rgb(34 49 82 / 8%); }
 .card h2 { margin: 0 0 var(--s1); font-size: 32px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; }
 .card h3 { margin: 0 0 var(--s3); font-size: 20px; font-weight: 700; line-height: 1.4; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .hint { color: var(--text-2); font-size: 15px; margin: 0 0 var(--s4); max-width: 720px; }
