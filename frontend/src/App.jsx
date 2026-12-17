@@ -448,19 +448,6 @@ function Landing({ go, pickRole, signedIn, signUp }) {
         </div>
       </section>
 
-      <section className="band band-navy band-neon">
-        <div className="band-inner cta-band">
-          <div>
-            <h2>Your next shoot starts here.</h2>
-            <p>Find a set to work on, or find the crew your film needs.</p>
-          </div>
-          <div className="row">
-            <button className="cta-quiet" onClick={() => go("discover")}>Find a Role</button>
-            <button className="cta cta-light" onClick={() => go("post")}>Post a Role</button>
-          </div>
-        </div>
-      </section>
-
       <section className="band band-white">
         <div className="band-inner">
         <figure className="quote quote-photo">

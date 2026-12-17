@@ -776,3 +776,4 @@ button.cta.cta-light:hover { background: var(--sky-soft); }
   .hero-photo-inner { min-height: 440px; }
   .hero-photo h1 { font-size: 40px; }
 }
+.band-white:first-of-type .band-inner, .hero + .band .band-inner, .signup-nudge + .band .band-inner { padding-top: 36px; }
