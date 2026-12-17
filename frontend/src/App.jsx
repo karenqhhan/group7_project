@@ -1435,7 +1435,7 @@ function DirectoryProfile({ crew }) {
 }
 
 // Poster -> person: "join my crew call". They accept (booked) or decline from the crew call page.
-function RoleRequestModal({ to, name, viewer, onClose, postingId }) {
+function RoleRequestModal({ to, name, viewer, onClose, postingId, onSent }) {
   const go = useContext(Nav);
   const list = usePostings();
   const mine = list && list.filter((p) => p.producer_email === viewer);
@@ -1452,7 +1452,7 @@ function RoleRequestModal({ to, name, viewer, onClose, postingId }) {
   }, []);
   async function send() {
     setBusy(true); setErr("");
-    try { await api(`/api/postings/${pick}/request`, { email: viewer, to, note }); setDone(true); }
+    try { await api(`/api/postings/${pick}/request`, { email: viewer, to, note }); setDone(true); if (onSent) onSent(Number(pick)); }
     catch (x) { setErr(x.message); } finally { setBusy(false); }
   }
   return (
@@ -1460,7 +1460,8 @@ function RoleRequestModal({ to, name, viewer, onClose, postingId }) {
       <div className="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="rr-title" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head"><h2 id="rr-title">Send Role Request</h2><button type="button" className="x-btn" aria-label="Close" onClick={onClose}>×</button></div>
         {done ? (<>
-          <p className="success">Request sent. {name} can accept or decline it, and you'll get a notification when they answer.</p>
+          <p className="success" style={{ marginBottom: 2 }}>Request sent!</p>
+          <p className="stat" style={{ marginTop: 0 }}>We'll notify you when {name} responds.</p>
           <p className="row"><button className="primary" onClick={onClose}>Done</button></p>
         </>) : !mine ? <p className="stat">Loading your crew calls…</p> : !mine.length ? (<>
           <p className="stat">You haven't posted a crew call yet. Post one first, then send {name} a request for it.</p>
@@ -1658,21 +1659,25 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
 }
 
 // Top 10 row actions: members can be messaged and requested; survey-directory crew can only be viewed.
-function MemberActions({ c, user, postingId, compact }) {
+function MemberActions({ c, user, postingId, compact, requested }) {
   const go = useContext(Nav);
   const startDM = useContext(DM);
   const [asking, setAsking] = useState(false);
+  const [sent, setSent] = useState(false);
+  const done = sent || (requested && requested.has(c.email));
   return (<>
     <button className="ghost" onClick={() => openPerson(go, c.email || c.crew_id)}>Profile</button>
     {c.email && c.email !== user.email && <>
       <button className="ghost" onClick={() => startDM({ email: c.email, name: c.name })}>Message</button>
-      <button className="primary" onClick={() => setAsking(true)}>{compact ? "Request" : "Send Role Request"}</button></>}
-    {asking && <RoleRequestModal to={c.email} name={c.name} viewer={user.email} postingId={postingId} onClose={() => setAsking(false)} />}
+      {done ? <button className="ghost" disabled>Requested</button>
+        : <button className="primary" onClick={() => setAsking(true)}>{compact ? "Request" : "Send Role Request"}</button>}</>}
+    {asking && <RoleRequestModal to={c.email} name={c.name} viewer={user.email} postingId={postingId} onClose={() => setAsking(false)}
+      onSent={(pid) => { if (!postingId || pid === postingId) setSent(true); }} />}
   </>);
 }
 const OnCrewCall = ({ c }) => (c.email ? <span className="who-tag on">On CrewCall</span> : <span className="who-tag">Survey directory</span>);
 
-function AlsoOnCrewCall({ members, user, postingId }) {
+function AlsoOnCrewCall({ members, user, postingId, requested }) {
   if (!members || !members.length) return null;
   return (
     <div className="also-members">
@@ -1682,7 +1687,7 @@ function AlsoOnCrewCall({ members, user, postingId }) {
         <li key={c.crew_id}>
           <span className="person"><Avatar src={c.photo} size={40} /><span><b>{c.name}</b>
             <span className="stat">{[c.grad_year && `Class of ${c.grad_year}`, `Predicted ${Number(c.predicted_score).toFixed(2)}`].filter(Boolean).join(" · ")}</span></span></span>
-          <span className="row"><MemberActions c={c} user={user} postingId={postingId} /></span>
+          <span className="row"><MemberActions c={c} user={user} postingId={postingId} requested={requested} /></span>
         </li>
       ))}</ul>
     </div>
@@ -2107,6 +2112,7 @@ function ManagePosting({ posting: initial, user }) {
     try { await api(`/api/postings/${posting.id}/delete`, { email: user.email }); go("mine"); } catch (x) { setErr(x.message); }
   }
   const applied = (apps || []).filter((a) => !a.requested);
+  const requestedSet = new Set((apps || []).filter((a) => a.requested).map((a) => a.email));
   const booked = (apps || []).filter((a) => a.status === "Booked").length;
   return (
     <>
@@ -2158,10 +2164,10 @@ function ManagePosting({ posting: initial, user }) {
               </button>
               <OnCrewCall c={c} />
               <span className="stat">{Number(c.predicted_score).toFixed(2)}</span>
-              <span className="row top-actions"><MemberActions c={c} user={user} postingId={posting.id} /></span>
+              <span className="row top-actions"><MemberActions c={c} user={user} postingId={posting.id} requested={requestedSet} /></span>
             </li>
           ))}</ol>
-          <AlsoOnCrewCall members={top.members_eligible} user={user} postingId={posting.id} />
+          <AlsoOnCrewCall members={top.members_eligible} user={user} postingId={posting.id} requested={requestedSet} />
         </>)}
       </div>
 
