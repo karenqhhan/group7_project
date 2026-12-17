@@ -655,3 +655,4 @@ input.switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px
 .rc-main .rc-title .badge { margin-top: 0; }
 .find-head h2 { font-size: 26px; }
 .posting-view > .row { margin-top: 20px; }
+.trio p { text-wrap: balance; }
