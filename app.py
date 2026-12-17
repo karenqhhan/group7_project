@@ -14,7 +14,7 @@ load_dotenv()
 # Source: github.com/ae3033-ship-it/group7_v2_model
 MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model")
 sys.path.insert(0, MODEL_DIR)
-from algorithm import ROLE_TO_POSITIONS, rank_post  # noqa: E402
+from algorithm import ROLE_TO_POSITIONS, current_year_in_school, rank_post  # noqa: E402
 
 # The React build (frontend/dist) is served as static files from the site root.
 FRONTEND_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "dist")
@@ -215,18 +215,18 @@ def load_crew():
     conn = get_db_connection()
     cur = conn.cursor()
     cur.execute(
-        "SELECT crew_id, first_name, last_name, year_in_school, safety_status,"
+        "SELECT crew_id, first_name, last_name, year_in_school, grad_year, safety_status,"
         " portfolio_seen, prior_set_experience, positions FROM crew_directory;"
     )
     rows = cur.fetchall()
     cur.close()
     conn.close()
     crew = []
-    for crew_id, first, last, year, safety, portfolio, experience, positions in rows:
+    for crew_id, first, last, year, grad_year, safety, portfolio, experience, positions in rows:
         person = {
             "crew_id": crew_id,
             "name": f"{first} {last}",
-            "year_in_school": year,
+            "year_in_school": current_year_in_school(grad_year, year),
             "safety_status": safety,
             "portfolio_seen": portfolio,
             "prior_set_experience": experience,

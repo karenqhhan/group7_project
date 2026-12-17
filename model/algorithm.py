@@ -189,6 +189,23 @@ def _grad_order(grad_year):
         return 9999
 
 
+def current_year_in_school(grad_year, stored=None, today=None):
+    """Year in school now, from grad_year (school year runs Aug-Jul).
+
+    The directory's year_in_school was recorded at sign-up, so it goes stale.
+    """
+    try:
+        grad = int(grad_year)
+    except (TypeError, ValueError):
+        return stored
+    today = today or date.today()
+    spring = today.year + 1 if today.month >= 8 else today.year
+    left = grad - spring
+    if left < 0:
+        return "Graduated"
+    return {0: "Senior", 1: "Junior", 2: "Sophomore"}.get(left, "Freshman")
+
+
 def _school_year(year_in_school):
     return YEAR_ORDER.get(year_in_school, 0)
 
@@ -345,13 +362,15 @@ def _score_table(conn, target_table):
 
 def _fetch_ranked(conn, target_table, limit, seed):
     """Ties: set experience, then older (earlier grad_year), then a shuffle seeded by the post."""
-    grad_order = "grad_year ASC NULLS LAST," if "grad_year" in _columns(conn, target_table) else ""
+    has_grad = "grad_year" in _columns(conn, target_table)
+    grad_order = "grad_year ASC NULLS LAST," if has_grad else ""
+    grad_col = "grad_year," if has_grad else ""
     cur = conn.cursor()
     cur.execute(f"SELECT COUNT(*) FROM {target_table}")
     eligible_count = cur.fetchone()[0]
     cur.execute(
         f"""
-        SELECT crew_id, name, year_in_school, school_year, safety_status,
+        SELECT crew_id, name, year_in_school, school_year, safety_status, {grad_col}
                portfolio_seen, prior_set_experience, predicted_score
         FROM {target_table}
         ORDER BY predicted_score DESC,
@@ -396,7 +415,8 @@ def rank_post(conn, post, target_table="eligible_candidates", candidates=None, t
         for row in pool:
             score = predicted_score(row.get("portfolio_seen"), row.get("prior_set_experience"))
             item = dict(row)
-            item["school_year"] = _school_year(item.get("year_in_school"))
+            item["year_in_school"] = current_year_in_school(item.get("grad_year"), item.get("year_in_school"))
+            item["school_year"] = _school_year(item["year_in_school"])
             item["predicted_score"] = score
             item["score"] = score
             if not item.get("name"):
@@ -415,6 +435,8 @@ def rank_post(conn, post, target_table="eligible_candidates", candidates=None, t
         _score_table(conn, target_table)
         eligible_count, top = _fetch_ranked(conn, target_table, top_n, seed)
         for row in top:
+            row["year_in_school"] = current_year_in_school(row.get("grad_year"), row["year_in_school"])
+            row["school_year"] = _school_year(row["year_in_school"])
             row["predicted_score"] = float(row["predicted_score"])
             row["score"] = row["predicted_score"]
             row["portfolio_seen"] = int(row["portfolio_seen"] or 0)
