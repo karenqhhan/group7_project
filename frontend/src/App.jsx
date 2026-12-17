@@ -420,7 +420,7 @@ function Landing({ go, pickRole, signedIn, signUp }) {
           <img src="/alan-parker.jpg" alt="Alan Parker" width="160" height="160" />
           <div>
             <blockquote>“I have total admiration for film crews. They are the true heroes of the filmmaking process.”</blockquote>
-            <figcaption><cite>Alan Parker, British director</cite><span className="photo-credit">Photo: Wikimedia Commons</span></figcaption>
+            <figcaption><cite>Alan Parker, British director</cite></figcaption>
           </div>
         </figure>
       </section>
@@ -953,23 +953,51 @@ function FactRow({ label, value, ok }) {
   return <div className="fact-row"><dt>{label}</dt><dd className={ok ? "ok" : ""}>{ok && <span className="tick">✓ </span>}{value}</dd></div>;
 }
 
-// A crew call's details as tiles (same look as Work Details on profiles). Empty fields are left out.
+// A crew call's key facts: a clean two-column list with small icons, then contact links. Empty fields are left out.
+const FACT_ICONS = {
+  dates: <><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
+  pay: <><circle cx="12" cy="12" r="8.5" /><path d="M14.8 9.2c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1.2 1.7 2.8 2.1 2.8.9 2.8 2.1-1.2 2-2.8 2c-1.3 0-2.4-.6-2.9-1.5M12 6v1.8M12 16.2V18" /></>,
+  hours: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
+  crew: <><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8" /><circle cx="16.5" cy="9.5" r="2.4" /><path d="M15.5 14.4c2.4-.2 4.3 1.3 5 4.1" /></>,
+  location: <><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></>,
+  director: <><path d="M3.5 10h17v9.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V10z" /><path d="M3.3 10 2.8 6.6a1 1 0 0 1 .8-1.1l14.8-2.4a1 1 0 0 1 1.2.8l.5 3.1L3.3 10z" /></>,
+  mail: <><rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="m3.5 7 8.5 6 8.5-6" /></>,
+  phone: <path d="M6.6 3.5h2.6l1.5 4-2 1.3a10.5 10.5 0 0 0 6.5 6.5l1.3-2 4 1.5v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z" />,
+};
+const FactIcon = ({ name }) => (
+  <span className="kf-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{FACT_ICONS[name]}</svg></span>
+);
+const looksLikePhone = (t) => /^[+()\d\s.-]{7,}$/.test((t || "").trim());
+
 function PostingFacts({ posting }) {
   const pay = Number(posting.pay_per_day) ? `$${Number(posting.pay_per_day)}/day` : "Unpaid";
   const hours = Number(posting.hours_per_day);
   const crew = Number(posting.crew_size);
-  const contact = [posting.producer_email, posting.other_contact].filter(Boolean).join(" · ");
+  const other = (posting.other_contact || "").trim();
+  const facts = [
+    posting.start_date && ["dates", "Dates", dateRange(posting.start_date, posting.end_date)],
+    ["pay", "Pay", pay],
+    hours > 0 && ["hours", "Hours a Day", `${hours} hours`],
+    crew > 0 && ["crew", "Crew Size", `${crew} people`],
+    posting.location && posting.location.trim() && ["location", "Location", posting.location.trim()],
+    posting.director_name && ["director", "Director", posting.director_name],
+  ].filter(Boolean);
   return (
-    <div className="facts posting-facts">
-      {posting.start_date && <Fact label="Dates" value={dateRange(posting.start_date, posting.end_date)} />}
-      <Fact label="Pay" value={pay} />
-      {hours > 0 && <Fact label="Hours a Day" value={`${hours} hours`} />}
-      {crew > 0 && <Fact label="Crew Size" value={`${crew} people`} />}
-      {posting.location && posting.location.trim() && <Fact label="Location" value={posting.location} />}
-      {posting.director_name && <Fact label="Director" value={posting.director_name} />}
-      {posting.needs_license && <div className="fact license-fact"><span className="fact-label">Driver's License</span>
-        <span className="fact-value"><CarIcon /> Required</span></div>}
-      {contact && <Fact label="Contact" value={<span className="fact-contact">{contact}</span>} />}
+    <div className="kf-wrap">
+      {posting.needs_license && <p className="kf-license"><CarIcon /> Driver's license required</p>}
+      <dl className="kf">
+        {facts.map(([icon, label, value]) => (
+          <div key={label} className="kf-item"><FactIcon name={icon} /><div><dt>{label}</dt><dd>{value}</dd></div></div>
+        ))}
+      </dl>
+      {(posting.producer_email || other) && (
+        <p className="kf-contact"><span className="kf-contact-label">Contact</span>
+          {posting.producer_email && <a href={`mailto:${posting.producer_email}`}><FactIcon name="mail" />{posting.producer_email}</a>}
+          {other && (looksLikePhone(other)
+            ? <a href={`tel:${other.replace(/[^\d+]/g, "")}`}><FactIcon name="phone" />{other}</a>
+            : <span className="kf-other">{other}</span>)}
+        </p>
+      )}
     </div>
   );
 }
@@ -1464,9 +1492,7 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
         <h3 className="section">Crew Positions<span className="req">*</span></h3>
         <RolePicker picked={positions} onToggle={toggle} otherValue={other} onOther={setOther} openToAnything={false} />
         <h3 className="section">Additional Details</h3>
-        <label className="f">Production Details, Website or Social (Optional)
-          <textarea placeholder="Production details, website, social" value={form.details} onChange={(e) => set("details", e.target.value)} />
-        </label>
+        <label className="f"><textarea aria-label="Production details, website or social (optional)" placeholder="Production details, website, social" value={form.details} onChange={(e) => set("details", e.target.value)} /></label>
         <p><button className="primary" type="submit" disabled={busy}>{busy ? "Posting…" : "Post & Find Crew"}</button></p>
         {error && <p className="error">{error}</p>}
         {choices.length > 0 && (
@@ -1600,6 +1626,27 @@ function roleMatches(roleText, wanted) {
   return words(w).some((x) => words(r).includes(x));
 }
 
+// Compact crew call cards for Find a Role: role, production, dates, pay, and Open.
+function RoleCards({ list, empty }) {
+  const go = useContext(Nav);
+  if (!list) return <p className="stat">Loading…</p>;
+  if (!list.length) return <p className="stat">{empty}</p>;
+  return (
+    <ul className="role-cards">{list.map((p) => (
+      <li key={p.id}>
+        <button type="button" className="role-card" onClick={() => go(`posting/${p.id}`)}>
+          <span className="rc-main">
+            <span className="rc-title"><b>{p.role_text}</b>{p.producer_email.startsWith("sample.") && <span className="badge">Sample</span>}</span>
+            <span className="stat">{[p.project_title, p.project_text].filter(Boolean).join(" · ")}</span>
+            <span className="rc-meta">{[p.start_date && dateRange(p.start_date, p.end_date), Number(p.pay_per_day) ? `$${Number(p.pay_per_day)}/day` : "Unpaid", p.location].filter(Boolean).join(" · ")}</span>
+          </span>
+          <span className="ghost rc-open">Open</span>
+        </button>
+      </li>
+    ))}</ul>
+  );
+}
+
 function Discover({ user }) {
   const list = usePostings();
   const [wanted, setWanted] = useState([]);
@@ -1607,21 +1654,21 @@ function Discover({ user }) {
     api(`/api/profile?email=${encodeURIComponent(user.email)}`)
       .then((r) => setWanted((r.roles_wanted || "").split(", ").filter(Boolean)));
   }, [user.email]);
-  const open = list ? list.filter((p) => p.producer_email !== user.email) : null;
+  const open = list ? list.filter((p) => p.producer_email !== user.email).sort((a, b) => b.id - a.id) : null;
   const picks = open ? open.filter((p) => wanted.some((w) => roleMatches(p.role_text, w))) : null;
   const rest = open && picks ? open.filter((p) => !picks.includes(p)) : null;
   return (
-    <>
-      <div className="card">
-        <h2>Matches Your Roles</h2>
+    <div className="find-cols">
+      <section className="card find-col">
+        <div className="find-head"><h2>Matches Your Roles</h2>{picks && <span className="badge">{picks.length}</span>}</div>
         {!wanted.length && <p className="hint">Add roles to your profile to see matching crew calls here.</p>}
-        <PostingList list={picks} user={user} empty="Nothing matching your roles right now. Check back soon, or browse everything below." />
-      </div>
-      <div className="card">
-        <h2>All Open Crew Calls</h2>
-        <PostingList list={rest} user={user} empty="No other open crew calls yet." />
-      </div>
-    </>
+        <div className="find-scroll"><RoleCards list={picks} empty="Nothing matching your roles right now. Check back soon, or look through Recent Postings." /></div>
+      </section>
+      <section className="card find-col">
+        <div className="find-head"><h2>Recent Postings</h2>{rest && <span className="badge">{rest.length}</span>}</div>
+        <div className="find-scroll"><RoleCards list={rest} empty="No other open crew calls yet." /></div>
+      </section>
+    </div>
   );
 }
 
@@ -1761,9 +1808,9 @@ function ManagePosting({ posting, user }) {
           <button className="ghost" onClick={() => go("mine")}>← Roles You Posted</button>
           <button type="button" className="pp-edit trash-btn" aria-label="Delete this posting" title="Delete" onClick={() => setAsking(true)}><TrashIcon /></button>
         </div>
-        <h2 style={{ marginBottom: 4 }}>{posting.role_text}</h2>
-        <p className="stat" style={{ marginTop: 0 }}>{posting.project_title || posting.project_text}{posting.project_title && ` · ${posting.project_text}`}</p>
-        {posting.logline && <p><i>{posting.logline}</i></p>}
+        <h2 className="pd-title">{posting.role_text}</h2>
+        <p className="pd-sub">{[posting.project_title, posting.project_text].filter(Boolean).join(" · ")}</p>
+        {posting.logline && <p className="pd-desc">{posting.logline}</p>}
         <PostingFacts posting={posting} />
         {posting.details && <p style={{ marginTop: 12 }}>{posting.details}</p>}
       </div>
@@ -2010,16 +2057,12 @@ function PostingDetail({ posting, user, inList }) {
   if (removed) return <div className="panel"><p className="success">Crew call removed. It will be gone from the list next time you open this page.</p></div>;
 
   return (
-    <div className="panel">
-      <h3>{posting.role_text} · {posting.project_title || posting.project_text}</h3>
-      {posting.logline ? (
-        <>
-          <p style={{ marginTop: 0 }}><i>{posting.logline}</i></p>
-          <p className="stat" style={{ marginTop: 0 }}>{posting.project_text}</p>
-          <PostingFacts posting={posting} />
-          {posting.details && <p>{posting.details}</p>}
-        </>
-      ) : <p style={{ marginTop: 0 }}>{posting.description}</p>}
+    <div className={inList ? "panel" : "posting-view"}>
+      <h2 className="pd-title">{posting.role_text}</h2>
+      <p className="pd-sub">{[posting.project_title, posting.project_text].filter(Boolean).join(" · ")}</p>
+      {posting.logline ? <p className="pd-desc">{posting.logline}</p> : posting.description && <p className="pd-desc">{posting.description}</p>}
+      <PostingFacts posting={posting} />
+      {posting.details && <p className="pd-desc">{posting.details}</p>}
       {mine ? (
         <>
           <h3 style={{ marginTop: 18 }}>Applicants ({interested.length})</h3>
@@ -2038,7 +2081,7 @@ function PostingDetail({ posting, user, inList }) {
           ) : <p className="stat">No applicants yet.</p>}
         </>
       ) : (
-        <div className="row" style={{ marginBottom: 18 }}>
+        <div className="row" style={{ marginTop: 20, marginBottom: 18 }}>
           {myApp && myApp.status === "Requested" ? (
             <div className="request-box">
               <span><b>You've been asked to join this crew call.</b>{myApp.note && <span className="stat note"> “{myApp.note}”</span>}</span>
