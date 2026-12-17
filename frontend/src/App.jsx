@@ -2032,47 +2032,88 @@ function Messages({ user, target, onRead }) {
   );
 }
 
+// "Posted by" row on a crew call: the poster's photo and name, opening their profile.
+function PosterRow({ email }) {
+  const go = useContext(Nav);
+  const [who, setWho] = useState(null);
+  const [photo, setPhoto] = useState(null);
+  useEffect(() => {
+    api(`/api/me?email=${encodeURIComponent(email)}`).then(setWho).catch(() => setWho({}));
+    api(`/api/profile?email=${encodeURIComponent(email)}`).then((pr) => setPhoto(pr.photo || null)).catch(() => {});
+  }, [email]);
+  const name = (who && who.display_name) || email;
+  return (
+    <button type="button" className="poster-row" onClick={() => openPerson(go, email)}>
+      <Avatar src={photo} size={44} />
+      <span><span className="stat">Posted by</span><b>{name}</b></span>
+      <span className="link poster-link">View Profile</span>
+    </button>
+  );
+}
+
 function ApplyModal({ posting, user, onClose, onDone }) {
+  const go = useContext(Nav);
   const [prof, setProf] = useState(null);
   const [note, setNote] = useState("");
+  const [available, setAvailable] = useState(false);
   const [err, setErr] = useState("");
   useEffect(() => { api(`/api/profile?email=${encodeURIComponent(user.email)}`).then(setProf); }, [user.email]);
+  useEffect(() => {
+    const esc = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
+  const dates = posting.start_date ? dateRange(posting.start_date, posting.end_date) : "";
   async function submit() {
     setErr("");
+    if (dates && !available) { setErr("Please confirm you're available for the shoot dates."); return; }
     try { onDone(await api(`/api/postings/${posting.id}/interest`, { email: user.email, note })); }
     catch (e) { setErr(e.message); }
   }
-  const exps = (prof && prof.experiences) || [];
+  const exps = [...((prof && prof.experiences) || [])].sort(byRecent);
+  const roles = ((prof && prof.roles_wanted) || "").split(", ").filter(Boolean);
   return (
     <div className="modal-bg" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal apply-modal" role="dialog" aria-modal="true" aria-labelledby="apply-title" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h2>Apply to {posting.role_text}</h2>
-          <button className="ghost" onClick={onClose}>Close</button>
+          <div><h2 id="apply-title" style={{ margin: 0 }}>Apply to {posting.role_text}</h2>
+            <p className="pd-sub" style={{ marginTop: 4 }}>{[posting.project_title, posting.project_text].filter(Boolean).join(" · ")}{dates && ` · ${dates}`}</p></div>
+          <button type="button" className="x-btn" aria-label="Close" onClick={onClose}>×</button>
         </div>
-        <p className="stat">{posting.project_title || posting.project_text}{posting.director_name && ` · Directed by ${posting.director_name}`}</p>
-        <h3 className="section">Contact Info</h3>
-        <div className="who-cell"><Avatar src={user.photo} size={48} />
-          <span><b>{user.display_name}</b><div className="stat">{user.email}{user.phone && ` · ${user.phone}`}{user.grad_year && ` · Class of ${user.grad_year}`}</div></span></div>
-        <h3 className="section">From Your Profile</h3>
-        {!prof ? <p className="stat">Loading…</p> : (
-          <div className="apply-facts">
-            <p><b>Roles:</b> {prof.roles_wanted || "None added"}</p>
-            <p><b>Safety Training:</b> {prof.safety_status || "Not given"}</p>
-            {prof.portfolio_url && <p><b>Portfolio:</b> <a href={prof.portfolio_url} target="_blank" rel="noreferrer">{prof.portfolio_url}</a></p>}
-            <p><b>Experience:</b></p>
-            {exps.length ? <ul>{exps.slice(0, 3).map((x, k) => <li key={k}>{x.role} · {x.project}{x.director && `, dir. ${x.director}`}</li>)}</ul>
-              : <p className="stat">No set experience on your profile yet.</p>}
-          </div>
-        )}
-        <p className="hint">The production sees your full profile.</p>
-        <label className="f">Note to the Production (Optional)
-          <textarea placeholder="Your availability, why you're a fit, or anything they should know" value={note} onChange={(e) => setNote(e.target.value)} />
+
+        <div className="apply-me">
+          <Avatar src={(prof && prof.photo) || user.photo} size={52} />
+          <span><b>{user.display_name}</b>
+            <span className="stat">{[user.email, user.phone, user.grad_year && `Class of ${user.grad_year}`].filter(Boolean).join(" · ")}</span></span>
+        </div>
+
+        <div className="apply-block">
+          <div className="apply-block-head"><h3>What the production sees</h3>
+            <button type="button" className="link" onClick={() => { onClose(); go("account"); }}>View my full profile</button></div>
+          {!prof ? <p className="stat">Loading…</p> : (<>
+            <dl className="apply-dl">
+              <div><dt>Roles</dt><dd>{roles.length ? <span className="chips">{roles.map((r) => <span key={r} className="chip on static">{r}</span>)}</span> : "None added"}</dd></div>
+              <div><dt>Safety Training</dt><dd>{prof.safety_status || "Not given"}</dd></div>
+              <div><dt>Recent Experience</dt><dd>{exps.length
+                ? <ul className="apply-exp">{exps.slice(0, 3).map((x, k) => <li key={k}><b>{x.role}</b> · {x.project}{x.director && <span className="stat">, dir. {x.director}</span>}</li>)}</ul>
+                : <span className="stat">No set experience on your profile yet.</span>}</dd></div>
+            </dl>
+          </>)}
+        </div>
+
+        <label className="f"><span>Note to the Production <span className="stat">(Optional)</span></span>
+          <textarea placeholder="Why you're a fit, or anything they should know" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
+        {dates && (
+          <label className="avail-check">
+            <input type="checkbox" checked={available} onChange={(e) => setAvailable(e.target.checked)} />
+            <span>I'm available for the shoot dates ({dates})<span className="req">*</span></span>
+          </label>
+        )}
         {err && <p className="error">{err}</p>}
-        <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+        <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
           <button className="ghost" onClick={onClose}>Cancel</button>
-          <button className="primary" onClick={submit}>Submit Application</button>
+          <button className="primary" disabled={dates && !available} onClick={submit}>Submit Application</button>
         </div>
       </div>
     </div>
@@ -2108,7 +2149,8 @@ function PostingDetail({ posting, user, inList }) {
     <div className={inList ? "panel" : "posting-view"}>
       <h2 className="pd-title">{posting.role_text}</h2>
       <p className="pd-sub">{[posting.project_title, posting.project_text].filter(Boolean).join(" · ")}</p>
-      {posting.logline ? <p className="pd-desc">{posting.logline}</p> : posting.description && <p className="pd-desc">{posting.description}</p>}
+      {posting.logline ? <p className="pd-desc">{posting.logline}</p>
+        : posting.description && !/^Shooting /.test(posting.description) && <p className="pd-desc">{posting.description}</p>}
       <PostingFacts posting={posting} />
       {posting.details && <p className="pd-desc">{posting.details}</p>}
       {mine ? (
@@ -2129,7 +2171,9 @@ function PostingDetail({ posting, user, inList }) {
           ) : <p className="stat">No applicants yet.</p>}
         </>
       ) : (
-        <div className="row" style={{ marginTop: 20, marginBottom: 18 }}>
+        <>
+        <PosterRow email={posting.producer_email} />
+        <div className="row" style={{ marginTop: 14, marginBottom: 18 }}>
           {myApp && myApp.status === "Requested" ? (
             <div className="request-box">
               <span><b>You've been asked to join this crew call.</b>{myApp.note && <span className="stat note"> “{myApp.note}”</span>}</span>
@@ -2144,6 +2188,7 @@ function PostingDetail({ posting, user, inList }) {
           <button className="ghost" onClick={() => startDM({ email: posting.producer_email, name: posting.producer_email, posting })}>
             Message the Production</button>
         </div>
+        </>
       )}
       {answer && <p className="success">{answer}</p>}
       {!mine && myApp && !myApp.requested && (
