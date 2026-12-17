@@ -2102,7 +2102,7 @@ function Messages({ user, target, onRead }) {
   return (
     <>
     {target && <p className="back-row"><button className="ghost" onClick={() => window.history.back()}>← Back</button></p>}
-    <PageHeader title="Messaging" icon="messages" photo="/photos/neon.jpg" left="52%" pos="center 52%" sub="Talk with productions and crew about a role." />
+    <PageHeader title="Messaging" icon="messages" photo="/photos/neon.jpg" left="50%" pos="center" sub="Talk with productions and crew about a role." />
     <div className="card dm">
       <aside className="dm-list">
         {convos && !list.length && <EmptyState icon="messages" title="No messages yet" text="Message a production from any role, or a person from their profile." />}
