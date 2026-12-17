@@ -947,3 +947,7 @@ tr.dept-row .rg-dept { margin-bottom: 4px; font-size: 11px; padding: 2px 8px; }
 .signup-body { display: flex; flex-direction: column; justify-content: center; }
 .signup-body { padding: 26px 30px; }
 @media (max-width: 720px) { .modal.signup-split { grid-template-columns: 1fr; } .signup-photo { min-height: 140px; } }
+/* Smooth page flow: a short, light fade out of the hero, then warm off-white easing into white */
+.hero.hero-photo::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 52px; pointer-events: none;
+  background: linear-gradient(180deg, rgb(243 242 239 / 0%) 0%, var(--page) 100%); }
+.band-warm { background: linear-gradient(180deg, var(--page) 0%, #fff 100%); }
