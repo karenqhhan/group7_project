@@ -357,7 +357,8 @@ def predict():
     except psycopg2.Error as exc:
         return jsonify({"error": str(exc).strip()}), 500
     try:
-        result = rank_post(conn, post)
+        result = attach_members(conn, rank_post(conn, post))
+        conn.commit()
     except psycopg2.Error as exc:
         conn.rollback()
         return jsonify({"error": str(exc).strip()}), 500
@@ -367,6 +368,32 @@ def predict():
                               "Project_Type": role["Project_Type"], "Project_Label": project_display(project_label)}
     return jsonify(result)
 
+
+
+def attach_members(conn, result):
+    """CrewCall members (crew_id U...) can be messaged and sent role requests: give the top 10's members
+    their email, and list every eligible member (so a producer can reach members outside the top 10 too)."""
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    cur.execute(
+        f"""SELECT e.crew_id, e.name, e.predicted_score, d.email, d.grad_year
+            FROM {result["filtered_table_name"]} e JOIN crew_directory d USING (crew_id)
+            WHERE e.crew_id LIKE 'U%%' AND d.email IS NOT NULL
+            ORDER BY e.predicted_score DESC, e.name LIMIT 25""")
+    members = cur.fetchall()
+    cur.close()
+    emails = {m["crew_id"]: m["email"] for m in members}
+    top_ids = set()
+    for c in result["recommended_crew"]:
+        c["email"] = emails.get(c["crew_id"])   # app members open their CrewCall profile
+        top_ids.add(c["crew_id"])
+        if c.get("grad_year") is not None:
+            c["grad_year"] = int(c["grad_year"])
+    result["members_eligible"] = [
+        {"crew_id": m["crew_id"], "name": m["name"], "email": m["email"],
+         "grad_year": int(m["grad_year"]) if m["grad_year"] is not None else None,
+         "predicted_score": float(m["predicted_score"])}
+        for m in members if m["crew_id"] not in top_ids]
+    return result
 
 @app.route("/api/postings/<int:pid>/suggested")
 def suggested_crew(pid):
@@ -389,16 +416,10 @@ def suggested_crew(pid):
                 "end_date": p["end_date"].isoformat() if p.get("end_date") else None}
         if role_hired not in ROLE_TO_POSITIONS:
             return jsonify({"eligible_count": 0, "recommended_crew": []})
-        result = rank_post(conn, post)
-        ids = [c["crew_id"] for c in result["recommended_crew"]]
-        cur.execute("SELECT crew_id, email FROM crew_directory WHERE crew_id = ANY(%s) AND crew_id LIKE %s AND email IS NOT NULL", (ids, "U%"))
-        emails = {r["crew_id"]: r["email"] for r in cur.fetchall()}
-        for c in result["recommended_crew"]:
-            c["email"] = emails.get(c["crew_id"])   # app members open their CrewCall profile
-            if c.get("grad_year") is not None:
-                c["grad_year"] = int(c["grad_year"])
+        result = attach_members(conn, rank_post(conn, post))
         conn.commit()
         return jsonify({"eligible_count": result["eligible_count"], "recommended_crew": result["recommended_crew"],
+                        "members_eligible": result["members_eligible"],
                         "safety_filter_applied": result["safety_filter_applied"]})
     except psycopg2.Error as exc:
         conn.rollback()

@@ -1383,7 +1383,7 @@ function DirectoryProfile({ crew }) {
             <img className="pp-avatar" src={PLACEHOLDER} alt="" width="132" height="132" />
             <h2>{crew.name}</h2>
             <p className="pp-headline">{crew.year_in_school}</p>
-            <p className="stat">From the CrewCall survey directory. They haven't joined the app yet, so you can't message them here.</p>
+            <p className="stat">From the CrewCall survey directory. Names are anonymized for privacy, and this person hasn't joined CrewCall yet, so you can't message them or send a role request. Anyone marked On CrewCall in your top 10, or listed under Also on CrewCall, can get both.</p>
           </div>
         </div>
       </div>
@@ -1404,7 +1404,7 @@ function DirectoryProfile({ crew }) {
 }
 
 // Poster -> person: "join my crew call". They accept (booked) or decline from the crew call page.
-function RoleRequestModal({ to, name, viewer, onClose }) {
+function RoleRequestModal({ to, name, viewer, onClose, postingId }) {
   const go = useContext(Nav);
   const list = usePostings();
   const mine = list && list.filter((p) => p.producer_email === viewer);
@@ -1413,7 +1413,7 @@ function RoleRequestModal({ to, name, viewer, onClose }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => { if (mine && mine.length && !pick) setPick(String(mine[0].id)); }, [list]);
+  useEffect(() => { if (mine && mine.length && !pick) setPick(String(postingId && mine.some((p) => p.id === postingId) ? postingId : mine[0].id)); }, [list]);
   useEffect(() => {
     const esc = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);
@@ -1471,17 +1471,20 @@ function shootDays(start, end) {
 const md = (iso) => (iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : "");
 const dateRange = (a, b) => (!b || a === b ? md(a) : `${md(a)}–${md(b)}`);
 
+const POST_RESULTS_KEY = "crewcall-post-results";
+
 function PostRole({ user, onUser, goAccount, presetRole }) {
   const [options, setOptions] = useState({ project_suggestions: [] });
-  const [form, setForm] = useState({
+  const saved = (window.history.state || {}).crewcallPostResults ? JSON.parse(sessionStorage.getItem(POST_RESULTS_KEY) || "null") : null;
+  const [form, setForm] = useState(saved ? saved.form : {
     project_title: "", logline: "", director_name: "", production_role: user.production_role || "Producer",
     Project_Text: "", other_contact: user.phone || "",
     start_date: "", end_date: "", location: "", details: "",
     Daily_Hours: 0, Crew_Size: 0, Pay_Per_Day: 0, Required_Hours: 0, Needs_License: false,
   });
-  const [positions, setPositions] = useState(presetRole ? [presetRole] : []);
-  const [other, setOther] = useState("");
-  const [results, setResults] = useState([]);
+  const [positions, setPositions] = useState(saved ? saved.positions : presetRole ? [presetRole] : []);
+  const [other, setOther] = useState(saved ? saved.other : "");
+  const [results, setResults] = useState(saved ? saved.out : []);
   const [roleTab, setRoleTab] = useState(0);
   const [error, setError] = useState("");
   const [choices, setChoices] = useState([]);
@@ -1517,6 +1520,9 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
       }
       set("Project_Text", projectLabel);
       setResults(out); setRoleTab(0);
+      // Remember the results on this history entry, so Back from a profile comes back to the top 10
+      sessionStorage.setItem(POST_RESULTS_KEY, JSON.stringify({ out, form: { ...form, Project_Text: projectLabel }, positions, other }));
+      window.history.replaceState({ ...(window.history.state || {}), crewcallPostResults: true }, "");
     } catch (e2) {
       setError(e2.message);
       const d = e2.data || {};
@@ -1620,6 +1626,38 @@ function PostRole({ user, onUser, goAccount, presetRole }) {
   );
 }
 
+// Top 10 row actions: members can be messaged and requested; survey-directory crew can only be viewed.
+function MemberActions({ c, user, postingId }) {
+  const go = useContext(Nav);
+  const startDM = useContext(DM);
+  const [asking, setAsking] = useState(false);
+  return (<>
+    <button className="ghost" onClick={() => openPerson(go, c.email || c.crew_id)}>Profile</button>
+    {c.email && c.email !== user.email && <>
+      <button className="ghost" onClick={() => startDM({ email: c.email, name: c.name })}>Message</button>
+      <button className="primary" onClick={() => setAsking(true)}>Send Role Request</button></>}
+    {asking && <RoleRequestModal to={c.email} name={c.name} viewer={user.email} postingId={postingId} onClose={() => setAsking(false)} />}
+  </>);
+}
+const OnCrewCall = ({ c }) => (c.email ? <span className="badge ok">On CrewCall</span> : <span className="badge">Survey directory</span>);
+
+function AlsoOnCrewCall({ members, user, postingId }) {
+  if (!members || !members.length) return null;
+  return (
+    <div className="also-members">
+      <h4>Also on CrewCall</h4>
+      <p className="stat" style={{ marginTop: 0 }}>Members who fit this role but aren't in the top 10. You can message them or send a role request.</p>
+      <ul className="person-list">{members.map((c) => (
+        <li key={c.crew_id}>
+          <span className="person"><Avatar size={40} /><span><b>{c.name}</b>
+            <span className="stat">{[c.grad_year && `Class of ${c.grad_year}`, `Predicted ${Number(c.predicted_score).toFixed(2)}`].filter(Boolean).join(" · ")}</span></span></span>
+          <span className="row"><MemberActions c={c} user={user} postingId={postingId} /></span>
+        </li>
+      ))}</ul>
+    </div>
+  );
+}
+
 function RoleResult({ role, result, posting, user }) {
   const go = useContext(Nav);
   const crew = result.recommended_crew;
@@ -1636,17 +1674,16 @@ function RoleResult({ role, result, posting, user }) {
           {crew.map((c, i) => (
             <Fragment key={c.crew_id}>
             <tr>
-              <td>{i + 1}</td><td><span className="who-cell"><Avatar size={28} />{c.name}</span></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
+              <td>{i + 1}</td><td><span className="who-cell"><Avatar size={28} />{c.name}</span><OnCrewCall c={c} /></td><td>{c.year_in_school}</td><td>{c.safety_status}</td>
               <td>{yes(c.portfolio_seen)}</td><td>{yes(c.prior_set_experience)}</td>
               <td>{c.predicted_score ?? c.score}</td>
-              <td className="row">
-                <button className="ghost" onClick={() => openPerson(go, c.crew_id)}>Profile</button>
-              </td>
+              <td className="row top-actions"><MemberActions c={c} user={user} postingId={posting.id} /></td>
             </tr>
             </Fragment>
           ))}
         </tbody>
       </table>
+      <AlsoOnCrewCall members={result.members_eligible} user={user} postingId={posting.id} />
     </div>
   );
 }
@@ -2050,10 +2087,12 @@ function ManagePosting({ posting, user }) {
                 <span><b>{c.name}</b><span className="stat">{[c.grad_year ? `Class of ${c.grad_year}` : c.school_year, c.safety_status === "Completed" && "Safety trained",
                   c.portfolio_seen ? "Has a reel" : null, c.prior_set_experience ? "Set experience" : null].filter(Boolean).join(" · ")}</span></span>
               </button>
+              <OnCrewCall c={c} />
               <span className="stat">{Number(c.predicted_score).toFixed(2)}</span>
-              <button className="ghost" onClick={() => openPerson(go, c.email || c.crew_id)}>Profile</button>
+              <span className="row top-actions"><MemberActions c={c} user={user} postingId={posting.id} /></span>
             </li>
           ))}</ol>
+          <AlsoOnCrewCall members={top.members_eligible} user={user} postingId={posting.id} />
         </>)}
       </div>
 

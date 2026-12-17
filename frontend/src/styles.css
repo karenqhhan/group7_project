@@ -957,3 +957,9 @@ tr.dept-row .rg-dept { margin-bottom: 4px; font-size: 11px; padding: 2px 8px; }
 .band-warm + .band-dir .band-inner { padding-top: 28px; }
 /* How It Works: For Productions / For Crew toggle */
 .how-tabs { margin-top: 0; padding-bottom: 24px; }
+/* Top 10: who is on CrewCall, and what you can do with them */
+td .who-cell + .badge { margin-left: 8px; }
+.top-actions { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.top-actions button { padding: 6px 12px; font-size: 13px; }
+.also-members { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+.also-members h4 { margin: 0 0 4px; font-size: 18px; }
