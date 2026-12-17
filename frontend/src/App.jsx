@@ -451,10 +451,10 @@ function Landing({ go, pickRole, signedIn, signUp }) {
       <section className="band band-white">
         <div className="band-inner">
         <figure className="quote quote-photo">
-          <img src="/alan-parker.jpg" alt="Alan Parker" width="160" height="160" />
+          <img src="/scorsese.jpg" alt="Martin Scorsese" width="160" height="160" />
           <div>
-            <blockquote>“I have total admiration for film crews. They are the true heroes of the filmmaking process.”</blockquote>
-            <figcaption><cite>Alan Parker, British director</cite></figcaption>
+            <blockquote>“Every single person on your set plays a role in making your film. You absolutely need them, and you should trust their expertise.”</blockquote>
+            <figcaption><cite>Martin Scorsese, American director, NYU Tisch alum</cite></figcaption>
           </div>
         </figure>
         </div>
