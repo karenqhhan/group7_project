@@ -508,23 +508,39 @@ function EmailStep({ user, onUser, compact }) {
 
 // Roles grouped by department, head of department first, then down the ladder.
 const DEPARTMENTS = [
-  ["Producing", ["Producer", "UPM / Line Producer", "Production Assistant", "Sustainability Coordinator"]],
+  ["Producing", ["Producer", "UPM / Line Producer", "Production Assistant", "Driver"]],
   ["Directing", ["Assistant Director", "2nd Assistant Director", "Script Supervisor"]],
   ["Camera", ["Director of Photography", "1st Camera Assistant", "2nd Camera Assistant", "Photo / BTS"]],
   ["Grip & Electric", ["Gaffer", "Key Grip", "Grip"]],
-  ["Art & Looks", ["Production Designer", "Art Director", "Art Assistant", "Hair / Makeup / Wardrobe"]],
-  ["Sound & Music", ["Sound", "Music Composer"]],
-  ["Post-Production", ["Editor", "VFX / Colorist", "Animation"]],
-  ["Casting & More", ["Casting Director", "Other creative", "Open to anything"]],
+  ["Art & Looks", ["Production Designer", "Art Director", "Art Assistant", "Hair and Makeup", "Costume Designer / Wardrobe"]],
+  ["Sound & Music", ["Sound Mixer", "Boom Operator", "Music Composer"]],
+  ["Post-Production", ["Editor", "VFX / Colorist"]],
 ];
-const HEAD_ROLES = new Set(["Producer", "Assistant Director", "Director of Photography", "Gaffer", "Production Designer", "Sound", "Editor", "Casting Director"]);
+const OPEN_TO_ANYTHING = "Open to anything";
+const PICKER_ROLES = new Set([...DEPARTMENTS.flatMap(([, r]) => r), OPEN_TO_ANYTHING]);
+const HEAD_ROLES = new Set(["Producer", "Assistant Director", "Director of Photography", "Gaffer", "Production Designer", "Sound Mixer", "Editor"]);
 
-function RolePicker({ picked, onToggle }) {
+// "Other (write your own)": free text the ranker matches by similar words. Shows what it counts as.
+function OtherRoleBox({ value, onChange }) {
+  const [counts, setCounts] = useState(null);
+  useEffect(() => {
+    if (!value.trim()) { setCounts(null); return; }
+    const t = setTimeout(() => fetch(`/api/role-match?text=${encodeURIComponent(value)}`)
+      .then((r) => (r.ok ? r.json() : null)).then((d) => setCounts(d ? d.roles : null)).catch(() => setCounts(null)), 350);
+    return () => clearTimeout(t);
+  }, [value]);
+  return (
+    <label className="f other-role">Other (write your own)
+      <input placeholder="e.g. assistant positions, lighting" value={value} onChange={(e) => onChange(e.target.value)} />
+      {counts && <span className="stat">{counts.length ? <>Counts as: {counts.join(", ")}</> : "No matching crew role yet."}</span>}
+    </label>
+  );
+}
+
+function RolePicker({ picked, onToggle, onOther }) {
+  const other = picked.filter((r) => !PICKER_ROLES.has(r)).join("; ");
   return (
     <>
-      <p className="stat" style={{ margin: "0 0 12px" }}>
-        {picked.length > 0 && <>Picked {picked.length}: <b>{picked.join(", ")}</b></>}
-      </p>
       <div className="dept-grid">
         {DEPARTMENTS.map(([dept, roles]) => {
           const n = roles.filter((r) => picked.includes(r)).length;
@@ -540,6 +556,10 @@ function RolePicker({ picked, onToggle }) {
             </fieldset>
           );
         })}
+      </div>
+      <div className="picker-bottom">
+        <button type="button" className={`chip ${picked.includes(OPEN_TO_ANYTHING) ? "on" : ""}`} onClick={() => onToggle(OPEN_TO_ANYTHING)}>{OPEN_TO_ANYTHING}</button>
+        {onOther && <OtherRoleBox value={other} onChange={onOther} />}
       </div>
     </>
   );
@@ -581,14 +601,6 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
   const [photoErr, setPhotoErr] = useState("");
   const picked = p.roles_wanted ? p.roles_wanted.split(", ").filter(Boolean) : [];
   const toggleRole = (r) => set("roles_wanted", (picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r]).join(", "));
-  const typed = picked.filter((r) => !POSITIONS.includes(r));   // roles written in under "Other"
-  const [otherOpen, setOtherOpen] = useState(false);
-  const [otherRole, setOtherRole] = useState("");
-  const addOther = () => {
-    const add = otherRole.split(",").map((x) => x.trim()).filter((x) => x && !picked.some((y) => y.toLowerCase() === x.toLowerCase()));
-    if (add.length) set("roles_wanted", [...picked, ...add].join(", "));
-    setOtherRole("");
-  };
   async function saveAll(profile, stayOpen) {
     await api("/api/account", { email: user.email, ...a });
     await api("/api/profile", { email: user.email, display_name: a.display_name, ...profile });
@@ -638,20 +650,8 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
       </>)}
       {show("roles") && (<>
       {heading("Interested Roles")}
-      <RolePicker picked={picked} onToggle={toggleRole} />
-      <div className="chips" style={{ marginTop: 12 }}>
-        {typed.map((r) => (
-          <button type="button" key={r} className="chip on" title="Click to remove" onClick={() => toggleRole(r)}>{r} ×</button>
-        ))}
-        <button type="button" className={`chip ${otherOpen ? "on" : ""}`} onClick={() => setOtherOpen(!otherOpen)}>Other (write your own)</button>
-      </div>
-      {otherOpen && (
-        <div className="row" style={{ marginTop: 12 }}>
-          <input placeholder="e.g. DIT, Drone Operator" value={otherRole} onChange={(e) => setOtherRole(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addOther(); } }} />
-          <button type="button" className="ghost" disabled={!otherRole.trim()} onClick={addOther}>Add Role</button>
-        </div>
-      )}
+      <RolePicker picked={picked} onToggle={toggleRole}
+        onOther={(text) => set("roles_wanted", [...picked.filter((r) => PICKER_ROLES.has(r)), text.replace(/,/g, ";")].filter((x) => x.trim()).join(", "))} />
       </>)}
       {show("experience") && (<>
       {heading("Set Experience")}
