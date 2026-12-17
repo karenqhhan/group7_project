@@ -396,7 +396,7 @@ function Landing({ go, pickRole, signedIn, signUp }) {
       <section className="hero">
         <div className="hero-inner hero-split">
           <div className="hero-copy">
-          <h1>Find Your Crew.<br />Find Your Next Set.</h1>
+          <h1>Find Your Crew.<br />Find Your Call.</h1>
           <p className="lede">CrewCall helps NYU film students find crew for their shoots and land roles on set, built by students, for students.</p>
           {signedIn ? (
             <div className="row">
