@@ -235,7 +235,7 @@ const POSITIONS = ["Production Assistant", "2nd Camera Assistant", "1st Camera A
 const BANNERS = Array.from({ length: 16 }, (_, i) => `${i + 1}.jpg`);
 const bannerUrl = (b) => (BANNERS.includes(b) ? `/banners/${b}` : null);
 
-const EMPTY_PROFILE = { photo: "", headline: "", roles_wanted: "", bio: "", experiences: [], skills: "", gear: "", has_license: false, safety_status: "",
+const EMPTY_PROFILE = { photo: "", headline: "", roles_wanted: "", bio: "", experiences: [], skills: "", gear: "", social: "", has_license: false, safety_status: "",
   portfolio_url: "", contact_link: "", min_rate: 0, availability: "" };
 
 function Profile({ user, onUser, go, want }) {
@@ -365,16 +365,19 @@ function RolePicker({ picked, onToggle, onOther }) {
   );
 }
 
-const SECTION_TITLES = { basics: "Edit Intro", roles: "Edit Interested Roles", experience: "Edit Experience", work: "Edit Work Details",
-  skills: "Edit Skills", gear: "Edit Gear Owned", portfolio: "Edit Portfolio" };
+const SECTION_TITLES = { license: "Edit Driver's License", basics: "Edit Intro", roles: "Edit Interested Roles", experience: "Edit Experience", work: "Edit Work Details",
+  skills: "Edit Skills", gear: "Edit Gear Owned", portfolio: "Edit Portfolio & Socials" };
 
 // A list of short items (skills, gear): type one and press Enter to add it, × to take it off.
-function TagInput({ value, onChange, placeholder, label }) {
+// "focus pulling" -> "Focus Pulling"; words already capitalized (FX3, DaVinci) stay as typed.
+const titleCase = (t) => t.replace(/(^|[\s/-])([a-z])/g, (m, a, c) => a + c.toUpperCase());
+
+function TagInput({ value, onChange, placeholder, label, fix = (v) => v }) {
   const items = (value || "").split(/,\s*/).filter(Boolean);
   const [t, setT] = useState("");
   const add = () => {
-    const v = t.trim().replace(/,/g, " ");
-    if (v && !items.some((x) => x.toLowerCase() === v.toLowerCase())) onChange([...items, v].join(", "));
+    const v = fix(t.trim().replace(/,/g, " ").replace(/\s+/g, " "));
+    if (v && !items.some((x) => x.toLowerCase() === v.toLowerCase())) onChange([...items.map(fix), v].join(", "));
     setT("");
   };
   return (
@@ -504,18 +507,22 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
       </>)}
       {show("skills") && (<>
       {heading("Skills")}
-      <TagInput label="Add a skill" placeholder="e.g. Focus pulling, Premiere Pro, Budgeting" value={p.skills} onChange={(v) => set("skills", v)} />
-      <label className="row check"><input type="checkbox" checked={p.has_license} onChange={(e) => set("has_license", e.target.checked)} /> Driver's license (I can drive a production van)</label>
+      <TagInput label="Add a skill" placeholder="e.g. Focus Pulling, Premiere Pro, Budgeting" value={p.skills} onChange={(v) => set("skills", v)} fix={titleCase} />
+      </>)}
+      {show("license") && (<>
+      {heading("Driver's License")}
+      <label className="row check"><input type="checkbox" checked={p.has_license} onChange={(e) => set("has_license", e.target.checked)} /> I have a driver's license and can drive a production van</label>
       </>)}
       {show("gear") && (<>
       {heading("Gear Owned")}
       <TagInput label="Add gear" placeholder="e.g. Sony FX3, Aputure 300d, Zoom F6" value={p.gear} onChange={(v) => set("gear", v)} />
       </>)}
       {show("portfolio") && (<>
-      {heading("Portfolio")}
+      {heading("Portfolio & Socials")}
       <div className="grid2">
-        <label className="f">Reel or Portfolio<input placeholder="e.g. vimeo.com/yourreel" value={p.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} /></label>
-        <label className="f">Website, Vimeo or Social<input placeholder="e.g. yourname.com" value={p.contact_link} onChange={(e) => set("contact_link", e.target.value)} /></label>
+        <label className="f">Reel<input placeholder="e.g. vimeo.com/yourreel" value={p.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} /></label>
+        <label className="f">Portfolio / Website<input placeholder="e.g. yourname.com" value={p.contact_link} onChange={(e) => set("contact_link", e.target.value)} /></label>
+        <label className="f">Instagram or Other Social<input placeholder="e.g. @yourhandle" value={p.social || ""} onChange={(e) => set("social", e.target.value)} /></label>
       </div>
       </>)}
       {only === "experience" && exp != null ? null : only === "experience" ? (
@@ -679,6 +686,16 @@ function ProducerStep({ user, onUser }) {
   );
 }
 
+const fullUrl = (u) => (/^https?:/.test(u) ? u : `https://${u}`);
+const shortUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+// "@handle" or a bare handle means Instagram; a web address (tiktok.com/@you, x.com/you) is used as is.
+const isWebAddress = (v) => !v.trim().startsWith("@") && (/^https?:|\//.test(v.trim()) || /\.(com|net|org|io|co|me|tv|art|studio|site)$/i.test(v.trim()));
+const socialUrl = (v) => (isWebAddress(v) ? fullUrl(v.trim()) : `https://instagram.com/${v.trim().replace(/^@/, "")}`);
+const socialText = (v) => (isWebAddress(v) ? shortUrl(v.trim()) : `@${v.trim().replace(/^@/, "")}`);
+function LinkRow({ label, url, text }) {
+  return <div className="fact-row"><dt>{label}</dt><dd><a href={fullUrl(url)} target="_blank" rel="noreferrer">{text || shortUrl(url)}</a></dd></div>;
+}
+
 function FactRow({ label, value, ok }) {
   return <div className="fact-row"><dt>{label}</dt><dd className={ok ? "ok" : ""}>{ok && <span className="tick">✓ </span>}{value}</dd></div>;
 }
@@ -715,6 +732,14 @@ const ShieldIcon = ({ size = 22 }) => (   // solid badge: fills stay crisp at sm
     <path fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="m8.4 12.2 2.5 2.5 4.8-5" />
   </svg>
 );
+function CarIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 16V11l2-5h10l2 5v5" /><path d="M3 16h18v3H3z" /><circle cx="7.5" cy="13.5" r="1" /><circle cx="16.5" cy="13.5" r="1" />
+    </svg>
+  );
+}
+
 const PencilIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M15.2 5.2l3.6 3.6M4 20l1-4.6L16.4 4a1.8 1.8 0 0 1 2.6 0l1 1a1.8 1.8 0 0 1 0 2.6L8.6 19 4 20z" />
@@ -755,7 +780,7 @@ function PublicProfile({ email, own, onEdit }) {
 
   const roles = (prof.roles_wanted || "").split(", ").filter(Boolean);
   const exps = [...(prof.experiences || [])].sort(byRecent);
-  const skills = (prof.skills || "").split(/,\s*/).filter(Boolean);
+  const skills = (prof.skills || "").split(/,\s*/).filter(Boolean).map(titleCase);
   const gear = (prof.gear || "").split(/,\s*/).filter(Boolean);
   const canEndorse = !own && viewer && viewer !== email;
   const toggleEndorse = (skill) => api("/api/endorsements", { email: viewer, about: email, skill }).then(setEndorse).catch((x) => alert(x.message));
@@ -865,8 +890,12 @@ function PublicProfile({ email, own, onEdit }) {
         </Section></div>
       </>)}
       {tab === "skills" && (<>
-        {(own || skills.length > 0 || prof.has_license) && <div className="card"><Section title="Skills" to="skills">
-          {skills.length || prof.has_license ? <ul className="skill-list">
+        {(own || prof.has_license) && <div className={`card${prof.has_license ? " license-card" : ""}`}><Section title="Driver's License" to="license">
+          {prof.has_license ? <div className="license-row"><span className="license-ico" aria-hidden="true"><CarIcon /></span>
+            <div><b>Licensed driver</b><div className="stat">Can drive a production van</div></div></div> : empty("Add", "license")}
+        </Section></div>}
+        {(own || skills.length > 0) && <div className="card"><Section title="Skills" to="skills">
+          {skills.length ? <ul className="skill-list">
             {skills.map((k) => {
               const by = endorse[k.toLowerCase()] || [];
               const mine = by.some((x) => x.email === viewer);
@@ -878,18 +907,18 @@ function PublicProfile({ email, own, onEdit }) {
                 </li>
               );
             })}
-            {prof.has_license && <li><div><b>Driver's License</b><div className="stat">Can drive a production van</div></div></li>}
           </ul> : empty("Add", "skills")}
         </Section></div>}
         {(own || gear.length > 0) && <div className="card"><Section title="Gear Owned" to="gear">
           {gear.length ? <div className="chips">{gear.map((k) => <span key={k} className="chip static">{k}</span>)}</div> : empty("Add", "gear")}
         </Section></div>}
-        {(own || prof.portfolio_url || prof.contact_link) && <div className="card"><Section title="Portfolio" to="portfolio">
-          {prof.portfolio_url || prof.contact_link ? (
-            <div className="row">
-              {prof.portfolio_url && <a className="ghost pill-link" href={/^https?:/.test(prof.portfolio_url) ? prof.portfolio_url : `https://${prof.portfolio_url}`} target="_blank" rel="noreferrer">Reel / Portfolio</a>}
-              {prof.contact_link && <a className="ghost pill-link" href={/^https?:/.test(prof.contact_link) ? prof.contact_link : `https://${prof.contact_link}`} target="_blank" rel="noreferrer">Website</a>}
-            </div>
+        {(own || prof.portfolio_url || prof.contact_link || prof.social) && <div className="card"><Section title="Portfolio & Socials" to="portfolio">
+          {prof.portfolio_url || prof.contact_link || prof.social ? (
+            <dl className="fact-rows">
+              {prof.portfolio_url && <LinkRow label="Reel" url={prof.portfolio_url} />}
+              {prof.contact_link && <LinkRow label="Portfolio / Website" url={prof.contact_link} />}
+              {prof.social && <LinkRow label="Social" url={socialUrl(prof.social)} text={socialText(prof.social)} />}
+            </dl>
           ) : empty("Add", "portfolio")}
         </Section></div>}
       </>)}

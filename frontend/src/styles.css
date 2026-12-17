@@ -359,3 +359,10 @@ button.link.contact-link:hover { text-decoration: underline; }
 .fact-row dd { margin: 0; font-weight: 600; color: var(--ink); text-align: right; }
 .fact-row dd.ok, .fact-row .tick { color: #1f7a45; }
 @media (max-width: 640px) { .fact-row { flex-direction: column; gap: 2px; } .fact-row dd { text-align: left; } }
+
+/* Driver's license gets its own highlighted card */
+.card.license-card { background: var(--sky-soft); border-color: var(--blue); }
+.license-row { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.license-ico { width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--blue); display: grid; place-items: center; flex: none; }
+.fact-row dd a { color: var(--blue); text-decoration: none; word-break: break-all; }
+.fact-row dd a:hover { text-decoration: underline; }
