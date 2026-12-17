@@ -401,7 +401,7 @@ function Landing({ go, pickRole, signedIn, signUp }) {
 
         <h2 className="section-title">How It Works</h2>
         <div className="trio">
-          <div><span className="num">1</span><h3>Post a Role</h3><p>Post the role you're trying to fill for your production, with the role details and what you're looking for.</p></div>
+          <div><span className="num">1</span><h3>Post a Role</h3><p>Post a role for your production, indicating what you're looking for.</p></div>
           <div><span className="num">2</span><h3>Find Who Fits</h3><p>We search our database of NYU students for those who meet the role's basic requirements.</p></div>
           <div><span className="num">3</span><h3>Get the Top 10</h3><p>We score each match on how well they're likely to perform in the role and show you the top 10.</p></div>
         </div>
