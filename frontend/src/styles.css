@@ -955,3 +955,5 @@ tr.dept-row .rg-dept { margin-bottom: 4px; font-size: 11px; padding: 2px 8px; }
 /* Tighter gap between How It Works and The CrewCall Directory */
 .band-warm .band-inner { padding-bottom: 28px; }
 .band-warm + .band-dir .band-inner { padding-top: 28px; }
+/* How It Works: For Productions / For Crew toggle */
+.how-tabs { margin-top: 0; padding-bottom: 24px; }

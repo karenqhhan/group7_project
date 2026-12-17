@@ -397,6 +397,9 @@ function SignupNudge({ onSignUp }) {
 }
 
 const HOME_ICONS = {
+  send: <><path d="M21 3 10 14" /><path d="M21 3 14.5 21l-4.5-7-7-4.5L21 3z" /></>,
+  me: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.8 7-5.8s6.2 2.2 7 5.8" /></>,
+  track: <><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="m8 9 1.5 1.5L12 8M8 15l1.5 1.5L12 14M14.5 9.5H16M14.5 15.5H16" /></>,
   post: <><path d="M3.5 10h17v9.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V10z" /><path d="M3.3 10 2.8 6.6a1 1 0 0 1 .8-1.1l14.8-2.4a1 1 0 0 1 1.2.8l.5 3.1L3.3 10z" /><path d="m8 4.6 2.3 3.6M13 3.8l2.3 3.6" /></>,
   find: <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /><path d="M8 10.5h5M10.5 8v5" /></>,
   top: <><path d="M7 4h10v4a5 5 0 0 1-10 0V4z" /><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5" /><path d="M12 13v4M8.5 20h7M10 17h4" /></>,
@@ -409,6 +412,7 @@ const HomeIcon = ({ name }) => (
 );
 
 function Landing({ go, pickRole, signedIn, signUp }) {
+  const [side, setSide] = useState("prod");   // How It Works: productions or crew
   const [st, setSt] = useState(null);
   useEffect(() => { api("/api/stats").then(setSt).catch(() => setSt(null)); }, []);
   return (
@@ -442,11 +446,23 @@ function Landing({ go, pickRole, signedIn, signUp }) {
         <div className="band-inner">
           <p className="kicker">The Process</p>
           <h2 className="section-title">How It Works</h2>
-          <div className="trio trio-icons">
-            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="post" /></span><span className="num">1</span><h3>Post a Role</h3><p>Post a role for your production, indicating what you're looking for.</p></div>
-            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="find" /></span><span className="num">2</span><h3>Find Who Fits</h3><p>We find the NYU students who meet the role's basic requirements.</p></div>
-            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="top" /></span><span className="num">3</span><h3>Get the Top 10</h3><p>We score each match on likely performance and show you the top 10.</p></div>
+          <div className="find-tabs how-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={side === "prod"} className={side === "prod" ? "on" : ""} onClick={() => setSide("prod")}>For Productions</button>
+            <button type="button" role="tab" aria-selected={side === "crew"} className={side === "crew" ? "on" : ""} onClick={() => setSide("crew")}>For Crew</button>
           </div>
+          {side === "prod" ? (
+          <div key="prod" className="trio trio-icons">
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="post" /></span><span className="num">1</span><h3>Post a Role</h3><p>Tell us the role, dates, pay and what you need.</p></div>
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="top" /></span><span className="num">2</span><h3>Get Your Top 10</h3><p>We find who fits and rank them on likely performance.</p></div>
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="send" /></span><span className="num">3</span><h3>Send Role Requests</h3><p>Invite the people you want straight from their profile.</p></div>
+          </div>
+          ) : (
+          <div key="crew" className="trio trio-icons">
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="me" /></span><span className="num">1</span><h3>Build Your Profile</h3><p>Add the roles you want, your availability and experience.</p></div>
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="find" /></span><span className="num">2</span><h3>Get Matched to Roles</h3><p>Find a Role shows the crew calls that fit you.</p></div>
+            <div><span className="step-ico" aria-hidden="true"><HomeIcon name="track" /></span><span className="num">3</span><h3>Track Your Applications</h3><p>Apply in a click and watch it go from Sent to Booked.</p></div>
+          </div>
+          )}
         </div>
       </section>
 
