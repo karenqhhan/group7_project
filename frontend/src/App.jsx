@@ -941,7 +941,7 @@ function ExperienceEditor({ list, onChange, start, onCancel }) {
             <label className="f">Project Title<input placeholder="e.g. Night Bus" value={e.project} onChange={(x) => set("project", x.target.value)} /></label>
             <label className="f">Project Type or Class<input list="exp-projects" value={e.project_type} onChange={(x) => set("project_type", x.target.value)} />
               <datalist id="exp-projects">{opts.project_suggestions.map((r) => <option key={r} value={r} />)}</datalist></label>
-            <label className="f">Director or Production Company<input value={e.director} onChange={(x) => set("director", x.target.value)} /></label>
+            <label className="f">Director<input value={e.director} onChange={(x) => set("director", x.target.value)} /></label>
             <label className="f">Location<input placeholder="City, State" value={e.location} onChange={(x) => set("location", x.target.value)} /></label>
             <div className="grid2" style={{ gap: 12 }}>
               <label className="f">Start Date<input type="date" value={asDate(e.start)} onChange={(x) => set("start", x.target.value)} /></label>
