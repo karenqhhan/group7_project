@@ -194,11 +194,22 @@ def producer_verify():
 
 
 # ---------------- 3. Crew profiles: interests and skills ----------------
+BANNERS = [f"{n}.jpg" for n in range(1, 17)]   # campus photos in frontend/public/banners
+
+
+def ensure_banner(row):
+    """Give a profile a random cover photo the first time it is seen, and keep it."""
+    if row and row.get("banner") not in BANNERS:
+        row["banner"] = random.choice(BANNERS)
+        query("UPDATE crew_profiles SET banner = %s WHERE email = %s", (row["banner"], row["email"]))
+    return row
+
+
 @bp.route("/api/profile", methods=["GET", "POST"])
 def profile():
     if request.method == "GET":
         email = request.args.get("email", "").lower()
-        return jsonify(with_experiences(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True)) or {})
+        return jsonify(with_experiences(ensure_banner(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True))) or {})
     body = request.get_json(force=True) or {}
     email = body.get("email", "").lower()
     if not public_user(email).get("email_verified"):
@@ -220,23 +231,25 @@ def profile():
         return jsonify({"error": "Photo must be an image under about 300 KB."}), 400
     query("""INSERT INTO crew_profiles (email, display_name, roles_wanted, skills, has_license, portfolio_url,
                                         min_rate, availability, safety_completed, past_experience,
-                                        bio, safety_status, contact_link, photo, experiences, headline)
-             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                        bio, safety_status, contact_link, photo, experiences, headline, banner)
+             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
              ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name,
                roles_wanted = EXCLUDED.roles_wanted, skills = EXCLUDED.skills,
                has_license = EXCLUDED.has_license, portfolio_url = EXCLUDED.portfolio_url,
                min_rate = EXCLUDED.min_rate, availability = EXCLUDED.availability,
                safety_completed = EXCLUDED.safety_completed, past_experience = EXCLUDED.past_experience,
                bio = EXCLUDED.bio, safety_status = EXCLUDED.safety_status, contact_link = EXCLUDED.contact_link,
-               photo = EXCLUDED.photo, experiences = EXCLUDED.experiences, headline = EXCLUDED.headline""",
+               photo = EXCLUDED.photo, experiences = EXCLUDED.experiences, headline = EXCLUDED.headline,
+               banner = COALESCE(EXCLUDED.banner, crew_profiles.banner)""",
           (email, body.get("display_name") or public_user(email).get("display_name") or "",
            body.get("roles_wanted", ""), body.get("skills", ""),
            bool(body.get("has_license")), body.get("portfolio_url", ""),
            float(body.get("min_rate") or 0), body.get("availability", ""),
            body.get("safety_status") == "Completed", summary,
            body.get("bio", ""), body.get("safety_status", "Not completed"), body.get("contact_link", ""),
-           photo, json.dumps(exps), str(body.get("headline") or "").strip()[:220]))
-    return jsonify(with_experiences(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True)))
+           photo, json.dumps(exps), str(body.get("headline") or "").strip()[:220],
+           body.get("banner") if body.get("banner") in BANNERS else None))
+    return jsonify(with_experiences(ensure_banner(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True))))
 
 
 def with_experiences(row):

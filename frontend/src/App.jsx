@@ -344,6 +344,9 @@ const POSITIONS = ["Production Assistant", "2nd Camera Assistant", "1st Camera A
   "Director of Photography", "Producer", "UPM / Line Producer", "Casting Director", "Production Designer",
   "Art Director", "Animation", "VFX / Colorist", "Sustainability Coordinator", "Sound", "Hair / Makeup / Wardrobe",
   "Photo / BTS", "Music Composer", "Other creative", "Open to anything"];
+const BANNERS = Array.from({ length: 16 }, (_, i) => `${i + 1}.jpg`);
+const bannerUrl = (b) => (BANNERS.includes(b) ? `/banners/${b}` : null);
+
 const EMPTY_PROFILE = { photo: "", headline: "", roles_wanted: "", bio: "", experiences: [], skills: "", has_license: false, safety_status: "",
   portfolio_url: "", contact_link: "", min_rate: 0, availability: "" };
 
@@ -528,6 +531,14 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
             <option value="">Pick one</option>{GRAD_YEARS.map((y) => <option key={y}>{y}</option>)}
           </select>
         </label>
+      </div>
+      <div className="f" style={{ marginTop: 16 }}>Cover Photo
+        <div className="banner-pick" role="radiogroup" aria-label="Cover photo">
+          {BANNERS.map((b) => (
+            <button key={b} type="button" role="radio" aria-checked={p.banner === b} className={p.banner === b ? "on" : ""}
+              style={{ backgroundImage: `url(/banners/${b})` }} onClick={() => set("banner", b)} aria-label={`Cover photo ${b.split(".")[0]}`} />
+          ))}
+        </div>
       </div>
       <label className="f" style={{ marginTop: 16 }}>Headline
         <input maxLength={220} placeholder="e.g. Producer & Script Supervisor · NYU Tisch '26" value={p.headline || ""} onChange={(e) => set("headline", e.target.value)} />
@@ -793,7 +804,7 @@ function PublicProfile({ email, own, onEdit }) {
   return (
     <>
       <div className="card pp">
-        <div className="pp-cover" aria-hidden="true" />
+        <div className="pp-cover" aria-hidden="true" style={bannerUrl(prof.banner) ? { backgroundImage: `url(${bannerUrl(prof.banner)})` } : undefined} />
         <div className="pp-head">
           <div className="pp-main">
             <img className="pp-avatar" src={prof.photo || PLACEHOLDER} alt="" width="132" height="132" />
