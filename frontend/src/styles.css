@@ -870,3 +870,52 @@ tr.dept-row .rg-dept { margin-bottom: 4px; font-size: 11px; padding: 2px 8px; }
 .pp-ico.n-booked { background: #dcf3e2; color: #1f6b36; }
 .pp-ico.n-match { background: #eeecfa; color: #5a4fa8; }
 @media (max-width: 640px) { .page-hero h1 { gap: 10px; } .page-hero-ico { width: 40px; height: 40px; } .card.prod-group { padding: 16px 16px 4px; } }
+
+/* ---------- Home: cinematic pass (white and warm off-white, one blue accent) ---------- */
+.hero.hero-photo::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 120px; pointer-events: none;
+  background: linear-gradient(180deg, rgb(243 242 239 / 0%) 0%, rgb(243 242 239 / 55%) 60%, var(--page) 100%); }
+.band-warm { background: var(--page); }
+.band-dir { background:
+  linear-gradient(90deg, #fff 0%, #fff 48%, rgb(255 255 255 / 70%) 68%, rgb(255 255 255 / 15%) 100%),
+  linear-gradient(180deg, rgb(255 255 255 / 0%) 0%, rgb(255 255 255 / 0%) 220px, #fff 420px),
+  #fff url(/banners/4.jpg) right top / auto 420px no-repeat; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.kicker { margin: 0 0 10px; font-size: 13px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--blue); }
+.band .section-title { font-size: 40px; line-height: 1.08; letter-spacing: -0.025em; font-weight: 800; margin-bottom: 28px; }
+.band .kicker + .section-title { margin-top: 0; }
+.kicker.roles-kicker { margin-top: 72px; padding-top: 56px; border-top: 1px solid var(--line); }
+.band .section-title.roles-title { margin-top: 0; padding-top: 0; border-top: none; margin-bottom: 6px; }
+/* Same card language as Find a Role: white, thin border, subtle shadow, colored left stripe */
+.trio-icons > div, .stats-fun div, .band-dir .bento .tile { position: relative; background: #fff; border: 1px solid var(--line); border-radius: var(--r2);
+  box-shadow: 0 1px 2px rgb(34 49 82 / 5%), 0 8px 24px rgb(34 49 82 / 6%); overflow: hidden; }
+.trio-icons > div::before, .stats-fun div::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--blue); }
+.step-ico, .stat-ico { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+.trio-icons .num { background: var(--ink); color: #fff; }
+.trio h3 { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
+.stats-fun b { color: var(--ink); font-size: 52px; letter-spacing: -0.03em; line-height: 1; margin-top: 6px; }
+.stats-fun span:not(.stat-ico) { color: var(--text-2); }
+/* Roles chart: white tiles, a rank number, and a blue bar for how many crew */
+.band-dir .bento .tile, .band-dir .bento .tile:first-child, .band-dir .bento .t1 { background: #fff; color: var(--ink); border-color: var(--line); }
+.band-dir .bento .tile { padding: 20px 22px 22px; justify-content: flex-start; gap: 4px; }
+.tile-rank { font-size: 13px; font-weight: 800; letter-spacing: .08em; color: var(--blue); }
+.band-dir .tile-role { font-size: 20px; letter-spacing: -0.01em; }
+.band-dir .bento .tile:first-child .tile-role { font-size: 44px; line-height: 1.02; letter-spacing: -0.03em; margin-top: 6px; }
+.band-dir .tile-count { margin-top: auto; color: var(--text-2); font-weight: 600; }
+.band-dir .tile-count b { color: var(--ink); font-weight: 800; }
+.tile-bar { display: block; height: 4px; border-radius: 4px; background: #eef1f5; margin-top: 10px; }
+.tile-bar span { display: block; height: 100%; width: var(--pct); border-radius: 4px; background: var(--blue); }
+.band-dir .bento .tile:first-child .tile-count { font-size: 17px; }
+.band-dir .bento .tile:first-child .tile-bar { height: 6px; }
+.band-dir .bento .tile:hover { box-shadow: 0 12px 28px rgb(34 49 82 / 12%); border-color: var(--line-2); }
+@media (max-width: 600px) {
+  .band .section-title { font-size: 30px; }
+  .band-dir .bento .tile:first-child .tile-role { font-size: 32px; }
+  .band-dir { background: #fff; }
+}
+/* Department tags: white with a colored dot instead of pastel fills */
+.rg-dept { background: #fff; border: 1px solid var(--line); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+.rg-dept::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--dc, var(--blue)); }
+.rg-chip { background: #fff; border: 1px solid var(--line); }
+.d-ge { --dc: #d39a2f; } .d-art { --dc: #7d6fc4; } .d-sound { --dc: #2f9e8f; }
+.band-warm .quote { background: #fff; border: 1px solid var(--line); box-shadow: 0 8px 24px rgb(34 49 82 / 6%); position: relative; overflow: hidden; color: var(--ink); }
+.band-warm .quote::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--blue); }
+.band-warm .quote cite { color: var(--text-3); letter-spacing: .04em; text-transform: uppercase; font-size: 13px; }

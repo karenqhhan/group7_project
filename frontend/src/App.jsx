@@ -417,8 +417,9 @@ function Landing({ go, pickRole, signedIn, signUp }) {
       </section>
       {!signedIn && <SignupNudge onSignUp={signUp} />}
 
-      <section className="band band-white">
+      <section className="band band-warm">
         <div className="band-inner">
+          <p className="kicker">The Process</p>
           <h2 className="section-title">How It Works</h2>
           <div className="trio trio-icons">
             <div><span className="step-ico" aria-hidden="true"><HomeIcon name="post" /></span><span className="num">1</span><h3>Post a Role</h3><p>Post a role for your production, indicating what you're looking for.</p></div>
@@ -428,28 +429,33 @@ function Landing({ go, pickRole, signedIn, signUp }) {
         </div>
       </section>
 
-      <section className="band band-sky">
+      <section className="band band-dir">
         <div className="band-inner">
+          <p className="kicker">The Directory</p>
           <h2 className="section-title">The CrewCall Directory</h2>
           <div className="stats stats-dir stats-fun">
             <div><span className="stat-ico" aria-hidden="true"><HomeIcon name="crew" /></span><b>{st ? st.people : "—"}</b><span>crew in the directory</span></div>
             <div><span className="stat-ico" aria-hidden="true"><HomeIcon name="safety" /></span><b>{st ? st.safety_trained : "—"}</b><span>safety-trained (FMTV-UT 101)</span></div>
             <div><span className="stat-ico" aria-hidden="true"><HomeIcon name="reel" /></span><b>{st ? st.with_portfolio : "—"}</b><span>with a portfolio or reel</span></div>
           </div>
+          <p className="kicker roles-kicker">In Demand</p>
           <h2 className="section-title roles-title">Roles With the Most Available Crew</h2>
           <p className="section-sub">How many crew in the directory are interested in each role.</p>
           <div className="bento">
             {(st ? st.roles : []).map((r, i) => (
-              <button key={r.role} className={`tile t${i % 4}`} onClick={() => pickRole(r.role)}>
+              <button key={r.role} className={`tile t${i % 4}`} onClick={() => pickRole(r.role)}
+                style={{ "--pct": `${Math.round(100 * r.people / Math.max(1, st.roles[0].people))}%` }}>
+                <span className="tile-rank">{String(i + 1).padStart(2, "0")}</span>
                 <span className="tile-role">{r.role}</span>
-                <span className="tile-count">{r.people} people</span>
+                <span className="tile-count"><b>{r.people}</b> crew interested</span>
+                <span className="tile-bar" aria-hidden="true"><span /></span>
               </button>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="band band-white">
+      <section className="band band-warm">
         <div className="band-inner">
         <figure className="quote quote-photo">
           <img src="/scorsese.jpg" alt="Martin Scorsese" width="160" height="160" />
@@ -2095,7 +2101,7 @@ function Messages({ user, target, onRead }) {
   return (
     <>
     {target && <p className="back-row"><button className="ghost" onClick={() => window.history.back()}>← Back</button></p>}
-    <PageHeader title="Messaging" icon="messages" photo="5.jpg" sub="Talk with productions and crew about a role." />
+    <PageHeader title="Messaging" icon="messages" photo="16.jpg" sub="Talk with productions and crew about a role." />
     <div className="card dm">
       <aside className="dm-list">
         {convos && !list.length && <EmptyState icon="messages" title="No messages yet" text="Message a production from any role, or a person from their profile." />}
