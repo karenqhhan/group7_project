@@ -375,15 +375,15 @@ function Landing({ go, pickRole, signedIn, signUp }) {
           <p className="lede">CrewCall helps NYU film students find crew for their shoots and land roles on set, built by students, for students.</p>
           {signedIn ? (
             <div className="row">
+              <button className="cta-quiet" onClick={() => go("discover")}>Find a Role</button>
               <button className="cta" onClick={() => go("post")}>Post a Role</button>
-              <button className="cta-quiet" onClick={() => go("discover")}>Browse Roles</button>
             </div>
           ) : (
             <>
               <div className="row">
                 <button className="cta" onClick={signUp}>Sign Up With Your NYU Email</button>
+                <button className="cta-quiet" onClick={() => go("discover")}>Find a Role</button>
                 <button className="cta-quiet" onClick={() => go("post")}>Post a Role</button>
-                <button className="cta-quiet" onClick={() => go("discover")}>Browse Roles</button>
               </div>
               <p className="hero-note">Already a member? <button className="link" onClick={signUp}>Log in</button></p>
             </>
