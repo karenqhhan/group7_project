@@ -170,6 +170,8 @@ const yes = (v) => (v ? "Yes" : "No");
 // ---------------------------------------------------------------- app shell
 // Each page has its own address (#/discover, #/posting/12, ...) so the browser's back and forward buttons work.
 const OPEN_PAGES = ["home", "account"];
+const SCROLL_MEMORY = {};      // page -> window scroll, restored on Back
+const COLUMN_SCROLL = {};      // Find a Role column -> its own scroll, kept while you look at a role
 const pageFromHash = () => window.location.hash.replace(/^#\/?/, "") || "home";
 
 export default function App() {
@@ -181,9 +183,20 @@ export default function App() {
     setPage(t);
   };
   useEffect(() => {
-    const onHash = () => { setPage(pageFromHash()); setMenu(false); setBurger(false); window.scrollTo(0, 0); };
+    let fromHistory = false;
+    let current = pageFromHash();
+    const onPop = () => { fromHistory = true; };
+    const onHash = () => {
+      SCROLL_MEMORY[current] = window.scrollY;
+      current = pageFromHash();
+      setPage(current); setMenu(false); setBurger(false);
+      const y = fromHistory ? SCROLL_MEMORY[current] || 0 : 0;
+      fromHistory = false;
+      requestAnimationFrame(() => setTimeout(() => window.scrollTo(0, y), 60));
+    };
+    window.addEventListener("popstate", onPop);
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    return () => { window.removeEventListener("popstate", onPop); window.removeEventListener("hashchange", onHash); };
   }, []);
   const [presetRole, setPresetRole] = useState("");
   const [email, setEmail] = useState(localStorage.getItem("email") || "");
@@ -1649,6 +1662,14 @@ function roleMatches(roleText, wanted) {
 }
 
 // Compact crew call cards for Find a Role: role, production, dates, pay, and Open.
+const keepScroll = (key) => (el) => {
+  if (!el || el.dataset.kept) return;
+  el.dataset.kept = "1";
+  el.addEventListener("scroll", () => { COLUMN_SCROLL[key] = el.scrollTop; });
+  const restore = () => { if (COLUMN_SCROLL[key]) el.scrollTop = COLUMN_SCROLL[key]; };
+  restore(); setTimeout(restore, 150); setTimeout(restore, 600);   // after the list loads
+};
+
 function RoleCards({ list, empty }) {
   const go = useContext(Nav);
   if (!list) return <p className="stat">Loading…</p>;
@@ -1684,11 +1705,11 @@ function Discover({ user }) {
       <section className="card find-col">
         <div className="find-head"><h2>Matches Your Roles</h2>{picks && <span className="badge">{picks.length}</span>}</div>
         {!wanted.length && <p className="hint">Add roles to your profile to see matching crew calls here.</p>}
-        <div className="find-scroll"><RoleCards list={picks} empty="Nothing matching your roles right now. Check back soon, or look through Recent Postings." /></div>
+        <div className="find-scroll" ref={keepScroll("picks")}><RoleCards list={picks} empty="Nothing matching your roles right now. Check back soon, or look through Recent Postings." /></div>
       </section>
       <section className="card find-col">
         <div className="find-head"><h2>Recent Postings</h2>{rest && <span className="badge">{rest.length}</span>}</div>
-        <div className="find-scroll"><RoleCards list={rest} empty="No other open crew calls yet." /></div>
+        <div className="find-scroll" ref={keepScroll("rest")}><RoleCards list={rest} empty="No other open crew calls yet." /></div>
       </section>
     </div>
   );
@@ -1931,7 +1952,9 @@ function Messages({ user, target, onRead }) {
   // A new conversation started from a crew call or profile shows up at the top before the first message.
   const list = convos ? [...convos] : [];
   if (target && !list.some((c) => c.email === target.email)) {
-    list.unshift({ email: target.email, display_name: target.name || target.email, photo: target.photo, last_text: "New conversation", unread: 0 });
+    const known = thread && thread.with && thread.with.email === target.email ? thread.with : null;
+    list.unshift({ email: target.email, display_name: (known && known.display_name) || target.name || target.email,
+      photo: (known && known.photo) || target.photo, last_text: "New conversation", unread: 0 });
   }
   const context = thread && [...thread.messages].reverse().find((m) => m.posting_id && m.role_text);
   const pendingPosting = target && target.email === active && target.posting;
@@ -1948,6 +1971,8 @@ function Messages({ user, target, onRead }) {
   }
 
   return (
+    <>
+    {target && <p className="back-row"><button className="ghost" onClick={() => window.history.back()}>← Back</button></p>}
     <div className="card dm">
       <aside className="dm-list">
         <h2>Messages</h2>
@@ -1990,7 +2015,7 @@ function Messages({ user, target, onRead }) {
                   <span className="bubble-time">{timeShort(m.created_at)}</span>
                 </div>
               ))}
-              {thread && !thread.messages.length && <p className="stat">No messages yet.</p>}
+              {thread && !thread.messages.length && <p className="stat">No messages yet. Write one below to start the conversation.</p>}
               <div ref={endRef} />
             </div>
             <div className="dm-input">
@@ -2003,6 +2028,7 @@ function Messages({ user, target, onRead }) {
         )}
       </section>
     </div>
+    </>
   );
 }
 
@@ -2115,7 +2141,7 @@ function PostingDetail({ posting, user, inList }) {
             : myApp && !myApp.requested ? null
             : myApp ? <span className={`badge ${myApp.status === "Booked" ? "ok" : ""}`}>{myApp.status === "Booked" ? "Booked" : myApp.status === "Declined" ? "Declined" : "Applied"}</span>
             : <button className="primary" onClick={() => setApplying(true)}>Apply</button>}
-          <button className="ghost" onClick={() => startDM({ email: posting.producer_email, name: posting.director_name || posting.producer_email, posting })}>
+          <button className="ghost" onClick={() => startDM({ email: posting.producer_email, name: posting.producer_email, posting })}>
             Message the Production</button>
         </div>
       )}
