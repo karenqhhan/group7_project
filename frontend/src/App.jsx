@@ -436,7 +436,8 @@ const BANNERS = Array.from({ length: 16 }, (_, i) => `${i + 1}.jpg`);
 const bannerUrl = (b) => (BANNERS.includes(b) ? `/banners/${b}` : null);
 
 const EMPTY_PROFILE = { photo: "", headline: "", roles_wanted: "", bio: "", experiences: [], skills: "", has_license: false, safety_status: "",
-  portfolio_url: "", contact_link: "", min_rate: 0, availability: "" };
+  portfolio_url: "", contact_link: "", min_rate: 0, availability: "", max_daily_hours: "", available_days: "", work_locations: "" };
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function Profile({ user, onUser, go, want }) {
   const [editing, setEditing] = useState(null);   // { section, exp } while a section's edit pop-up is open
@@ -669,12 +670,29 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
           </select>
         </label>
         <label className="f">Minimum Day Rate ($, 0 = Will Work Unpaid)<NumInput value={p.min_rate} onChange={(v) => set("min_rate", v)} /></label>
-        <label className="f">Availability and Hours<input placeholder="e.g. weekends in March, up to 12 h days" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
+        <label className="f">Availability Notes (Optional)<input placeholder="e.g. free most of March" value={p.availability} onChange={(e) => set("availability", e.target.value)} /></label>
         <label className="f">Other Skills & Gear<input placeholder="e.g. Aputure lights, focus pulling, Premiere" value={p.skills} onChange={(e) => set("skills", e.target.value)} /></label>
         <label className="f">Portfolio / Reel Link (Optional)<input value={p.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} /></label>
         <label className="f">Website or Social (Optional)<input placeholder="e.g. instagram.com/yourhandle" value={p.contact_link} onChange={(e) => set("contact_link", e.target.value)} /></label>
         <label className="f">NYU Email<input value={user.email} disabled /></label>
         <label className="f">Phone (Optional)<input type="tel" placeholder="(212) 555-0123" value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value })} /></label>
+      </div>
+      <h3 className="section">When and Where You Can Work</h3>
+      <div className="grid2">
+        <label className="f">Most Hours a Day
+          <input type="number" min="1" max="24" placeholder="e.g. 12" value={p.max_daily_hours ?? ""} onChange={(e) => set("max_daily_hours", e.target.value)} /></label>
+        <label className="f">Where You Can Work
+          <input placeholder="e.g. Manhattan, Brooklyn, or Anywhere" value={p.work_locations || ""} onChange={(e) => set("work_locations", e.target.value)} /></label>
+      </div>
+      <div className="f" style={{ marginTop: 16 }}>Days You Can Work
+        <div className="chips" style={{ marginTop: 6 }}>
+          {WEEKDAYS.map((d) => {
+            const days = (p.available_days || "").split(";").filter(Boolean);
+            const on = days.includes(d);
+            return <button type="button" key={d} className={`chip ${on ? "on" : ""}`}
+              onClick={() => set("available_days", WEEKDAYS.filter((x) => (x === d ? !on : days.includes(x))).join(";"))}>{d}</button>;
+          })}
+        </div>
       </div>
       <label className="row check"><input type="checkbox" checked={p.has_license} onChange={(e) => set("has_license", e.target.checked)} /> I have a driver's license and can drive a production van</label>
       </>)}
@@ -952,6 +970,9 @@ function PublicProfile({ email, own, onEdit }) {
               <Fact label="Driver's License" value={prof.has_license ? "Yes" : "No"} ok={prof.has_license} />
               <Fact label="Minimum Day Rate" value={Number(prof.min_rate) ? `$${Number(prof.min_rate)}/day` : "Will Work Unpaid"} />
               {prof.availability && <Fact label="Availability" value={prof.availability} />}
+              {prof.max_daily_hours && <Fact label="Most Hours a Day" value={`${Number(prof.max_daily_hours)} h`} />}
+              {prof.available_days && <Fact label="Days" value={prof.available_days.split(";").join(", ")} />}
+              {prof.work_locations && <Fact label="Where" value={prof.work_locations.split(";").slice(0, 3).join(", ") + (prof.work_locations.split(";").length > 3 ? " and more" : "")} />}
             </div>
           </Section>
           <Section title="Links" to="details">

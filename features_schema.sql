@@ -118,3 +118,17 @@ ALTER TABLE interests ADD COLUMN IF NOT EXISTS status_at TIMESTAMP;   -- when th
 
 -- Producer can require a driver's license on any post (Driver posts always require one).
 ALTER TABLE postings ADD COLUMN IF NOT EXISTS needs_license BOOLEAN NOT NULL DEFAULT FALSE;
+-- Feasibility answers the ranker filters on (copied into crew_directory by features.sync_directory).
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS max_daily_hours NUMERIC(4, 1);   -- most hours a day they will work
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS available_days  TEXT;            -- e.g. Fri;Sat;Sun
+ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS work_locations  TEXT;            -- e.g. Manhattan;Brooklyn or Anywhere
+-- Older databases: make sure the directory has the profile columns the ranker reads.
+DO $$ BEGIN
+  IF to_regclass('public.crew_directory') IS NOT NULL THEN
+    ALTER TABLE crew_directory ADD COLUMN IF NOT EXISTS has_license     BOOLEAN;
+    ALTER TABLE crew_directory ADD COLUMN IF NOT EXISTS max_daily_hours NUMERIC(4, 1);
+    ALTER TABLE crew_directory ADD COLUMN IF NOT EXISTS available_days  TEXT;
+    ALTER TABLE crew_directory ADD COLUMN IF NOT EXISTS min_day_rate    NUMERIC(8, 2);
+    ALTER TABLE crew_directory ADD COLUMN IF NOT EXISTS work_locations  TEXT;
+  END IF;
+END $$;

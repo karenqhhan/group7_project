@@ -23,6 +23,7 @@ _ready = False
 
 display_role = lambda text: text        # replaced by app.py with the clean-name versions
 display_project = lambda text: text
+role_tokens = lambda text: []           # replaced by app.py: typed role -> crew_directory pos_* tokens
 
 CANCEL_WINDOW_HOURS = 48     # cancelling within 48 h of call time triggers the fee
 CANCEL_FEE_SHARE = 0.25      # 25% of the posted pay for the shoot
@@ -37,6 +38,10 @@ def db():
             cur.execute(f.read())
             seed_sample_calls(cur)
         _ready = True
+        try:
+            sync_all_profiles(conn)   # backfill: every saved profile is in the ranker's directory
+        except psycopg2.Error:
+            conn.rollback()
     return conn
 
 
@@ -107,6 +112,96 @@ def query(sql, args=(), one=False, write=False):
         conn.close()
 
 
+# ---------------- Ranker sync: app profiles -> crew_directory ----------------
+# The ranker (model/algorithm.py) only reads crew_directory. Every member who saves a crew
+# profile gets a row there (crew_id "U" + 8 hex), so new sign-ups are ranked and the
+# feasibility filters (license, hours, days, pay, location) see their answers.
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+NYC_PLACES = ("New York", "NYC", "Manhattan", "Brooklyn", "Queens", "Bronx", "Staten Island")
+
+
+def app_crew_id(email):
+    import hashlib
+    return "U" + hashlib.md5(email.encode()).hexdigest()[:8]
+
+
+def clean_days(text):
+    picked = {d.strip()[:3].title() for d in re.split(r"[;,\s]+", text or "") if d.strip()}
+    return ";".join(d for d in WEEKDAYS if d in picked) or None
+
+
+def split_places(text):
+    return ";".join(p.strip() for p in re.split(r"[;,]+", text or "") if p.strip()) or None
+
+
+def clean_locations(text):
+    """For the ranker: 'NYC' (or New York) counts for every borough, since posts name the borough."""
+    places = [p.strip() for p in re.split(r"[;,]+", text or "") if p.strip()]
+    if any(p.lower() in ("nyc", "new york", "new york city") for p in places):
+        places += [p for p in NYC_PLACES if p not in places]
+    return ";".join(places) or None
+
+
+def _directory_row(prof, user):
+    name = (prof.get("display_name") or user.get("display_name") or "").strip() or prof["email"].split("@")[0]
+    first, _, last = name.partition(" ")
+    tokens = []
+    for role in (prof.get("roles_wanted") or "").split(","):
+        for t in role_tokens(role.strip()) if role.strip() else []:
+            if t not in tokens:
+                tokens.append(t)
+    exps = json.loads(prof.get("experiences") or "[]") if isinstance(prof.get("experiences"), str) else (prof.get("experiences") or [])
+    return {
+        "crew_id": app_crew_id(prof["email"]), "first_name": first, "last_name": last, "email": prof["email"],
+        "grad_year": user.get("grad_year") or None, "year_in_school": user.get("year_in_school"),
+        "safety_status": prof.get("safety_status") or "Not completed",
+        "portfolio_seen": 1 if (prof.get("portfolio_url") or "").strip() else 0,
+        "prior_set_experience": 1 if (exps or (prof.get("past_experience") or "").strip()) else 0,
+        "positions": ";".join(tokens),
+        "has_license": bool(prof.get("has_license")),
+        "max_daily_hours": prof.get("max_daily_hours"),
+        "available_days": prof.get("available_days") or None,
+        "min_day_rate": prof.get("min_rate") if prof.get("min_rate") is not None else None,
+        "work_locations": clean_locations(prof.get("work_locations")),
+    }
+
+
+def _upsert_directory(cur, row):
+    cols = list(row)
+    cur.execute(
+        f"INSERT INTO crew_directory ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))}) "
+        f"ON CONFLICT (crew_id) DO UPDATE SET " + ", ".join(f"{c} = EXCLUDED.{c}" for c in cols if c != "crew_id"),
+        [row[c] for c in cols])
+
+
+def sync_directory(email):
+    """Copy one member's profile into crew_directory (called after every profile/account save)."""
+    prof = query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True)
+    user = query("SELECT * FROM app_users WHERE email = %s", (email,), one=True) or {}
+    if not prof or not query("SELECT to_regclass('public.crew_directory') AS t", one=True)["t"]:
+        return
+    conn = db()
+    try:
+        with conn, conn.cursor() as cur:
+            _upsert_directory(cur, _directory_row(prof, user))
+    finally:
+        conn.close()
+
+
+def sync_all_profiles(conn):
+    with conn, conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('public.crew_directory')")
+        if cur.fetchone()[0] is None:
+            return
+        cur.execute("SELECT c.*, u.grad_year AS u_grad_year, u.year_in_school AS u_year, u.display_name AS u_name "
+                    "FROM crew_profiles c JOIN app_users u ON u.email = c.email")
+        cols = [d[0] for d in cur.description]
+        for r in cur.fetchall():
+            prof = dict(zip(cols, r))
+            user = {"grad_year": prof["u_grad_year"], "year_in_school": prof["u_year"], "display_name": prof["u_name"]}
+            _upsert_directory(cur, _directory_row(prof, user))
+
+
 # ---------------- 1. Student email verification ----------------
 @bp.route("/api/verify/start", methods=["POST"])
 def verify_start():
@@ -167,6 +262,7 @@ def account():
     phone = re.sub(r"[^0-9+() -]", "", body.get("phone", ""))[:30]
     query("UPDATE app_users SET display_name = %s, phone = %s, grad_year = %s, wants_work = %s, wants_post = %s "
           "WHERE email = %s", (name, phone, grad_year, wants_work, wants_post, email))
+    sync_directory(email)
     return jsonify(public_user(email))
 
 
@@ -249,6 +345,15 @@ def profile():
            body.get("bio", ""), body.get("safety_status", "Not completed"), body.get("contact_link", ""),
            photo, json.dumps(exps), str(body.get("headline") or "").strip()[:220],
            body.get("banner") if body.get("banner") in BANNERS else None))
+    try:
+        max_hours = float(body.get("max_daily_hours")) if str(body.get("max_daily_hours") or "").strip() else None
+    except (TypeError, ValueError):
+        max_hours = None
+    if max_hours is not None and not 1 <= max_hours <= 24:
+        max_hours = None
+    query("UPDATE crew_profiles SET max_daily_hours = %s, available_days = %s, work_locations = %s WHERE email = %s",
+          (max_hours, clean_days(body.get("available_days")), split_places(body.get("work_locations")), email))
+    sync_directory(email)
     return jsonify(with_experiences(ensure_banner(query("SELECT * FROM crew_profiles WHERE email = %s", (email,), one=True))))
 
 
@@ -356,8 +461,14 @@ def applicant_status(pid):
     if not p or p["producer_email"] != body.get("email", "").lower():
         return jsonify({"error": "Only the poster can update applicants."}), 403
     status = body.get("status") if body.get("status") in ("Applied", "Booked") else "Applied"
-    query("UPDATE interests SET status = %s, status_at = NOW() WHERE posting_id = %s AND email = %s",
-          (status, pid, body.get("applicant", "").lower()))
+    applicant = body.get("applicant", "").lower()
+    query("UPDATE interests SET status = %s, status_at = NOW() WHERE posting_id = %s AND email = %s", (status, pid, applicant))
+    # Booking an applicant also books their directory row, so the ranker's overlap rule sees it.
+    if status == "Booked":
+        query("INSERT INTO bookings (posting_id, crew_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (pid, app_crew_id(applicant)))
+        query("UPDATE bookings SET status = 'booked' WHERE posting_id = %s AND crew_id = %s", (pid, app_crew_id(applicant)))
+    else:
+        query("UPDATE bookings SET status = 'cancelled' WHERE posting_id = %s AND crew_id = %s", (pid, app_crew_id(applicant)))
     return applicants(pid)
 
 
