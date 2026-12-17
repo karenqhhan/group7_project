@@ -326,12 +326,12 @@ export default function App() {
         </nav>
       </header>
       {signupFor && <SignupModal want={signupFor} onUser={verifiedFromPopup} onClose={() => { setSignupFor(null); setWant(null); }} />}
-      {canSee("home") && <Landing signedIn={!!user.email} signUp={() => go("account")} go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
+      {canSee("home") && <Landing signedIn={!!user.email} signUp={() => go("account")} logIn={() => go("account/login")} go={go} pickRole={(r) => { setPresetRole(r); go("post"); }} />}
       <DM.Provider value={startDM}><Nav.Provider value={go}>
       <main>
         {onboarded && (tab === "posting" || tab === "person" || (tab === "messages" && dmTarget)
           || (tab === "account" && historyDepth() > 0 && !(window.history.state || {}).crewcallNav)) && <BackRow />}
-        {canSee("account") && <Profile user={user} onUser={signedIn} go={go} want={want && want.split("/")[0]} />}
+        {canSee("account") && <Profile key={pageArg || "signup"} user={user} onUser={signedIn} go={go} want={want && want.split("/")[0]} loginMode={pageArg === "login"} />}
         {canSee("post") && <PostRole key={presetRole} presetRole={presetRole} user={user} onUser={signedIn} goAccount={() => go("account")} />}
         {canSee("discover") && <Discover user={user} />}
         {canSee("search") && <Search key={pageArg || ""} user={user} initial={pageArg ? decodeURIComponent(pageArg) : ""} />}
@@ -411,7 +411,7 @@ const HomeIcon = ({ name }) => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{HOME_ICONS[name]}</svg>
 );
 
-function Landing({ go, pickRole, signedIn, signUp }) {
+function Landing({ go, pickRole, signedIn, signUp, logIn }) {
   const [side, setSide] = useState("prod");   // How It Works: productions or crew
   const [st, setSt] = useState(null);
   useEffect(() => { api("/api/stats").then(setSt).catch(() => setSt(null)); }, []);
@@ -436,7 +436,7 @@ function Landing({ go, pickRole, signedIn, signUp }) {
               <div className="row hero-signup">
                 <button className="cta" onClick={signUp}>Sign Up With Your NYU Email</button>
               </div>
-              <p className="hero-note">Already a member? <button className="link" onClick={signUp}>Log in</button></p>
+              <p className="hero-note">Already a member? <button className="link" onClick={logIn}>Log in</button></p>
             </>
           )}
           </div>
@@ -528,7 +528,8 @@ const EMPTY_PROFILE = { photo: "", headline: "", roles_wanted: "", bio: "", expe
   portfolio_url: "", contact_link: "", min_rate: 0, availability: "", max_daily_hours: "", available_days: "", work_locations: "" };
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-function Profile({ user, onUser, go, want }) {
+function Profile({ user, onUser, go, want, loginMode }) {
+  const [login, setLogin] = useState(!!loginMode);   // "Log in" opens the email step without the sign-up steps
   const [editing, setEditing] = useState(null);   // { section, exp } while a section's edit pop-up is open
   const [saved, setSaved] = useState(0);          // bump to reload the profile after a save
   const step = !user.email_verified ? "email" : (!user.display_name || !user.has_crew_profile) ? "profile" : "done";
@@ -543,14 +544,14 @@ function Profile({ user, onUser, go, want }) {
   return (
     <>
       {want && <p className="gate">{user.email_verified ? "Almost there. Finish your profile to" : "Sign up first to"} {{ post: "post a role", discover: "discover crew calls", search: "search crew calls", mine: "see your postings", messages: "see your messages" }[want] || "continue"}.{!user.email_verified && " Already have an account? Use the same NYU email to log in."}</p>}
-      {(
+      {!(step === "email" && login) && (
         <ol className="steps">
           {["NYU Email", "Your Profile", "Discover or Post Roles"].map((label, i) => (
             <li key={label} className={i < idx ? "done" : i === idx ? "now" : ""}><span>{i < idx ? "✓" : i + 1}</span>{label}</li>
           ))}
         </ol>
       )}
-      {step === "email" && <EmailStep user={user} onUser={onUser} />}
+      {step === "email" && <EmailStep user={user} onUser={onUser} login={login} setLogin={setLogin} />}
       {step === "profile" && <ProfileStep user={user} onUser={onUser} />}
     </>
   );
@@ -567,15 +568,15 @@ function useRun() {
   return [run, notes];
 }
 
-function EmailStep({ user, onUser, compact }) {
+function EmailStep({ user, onUser, compact, login, setLogin }) {
   const [email, setEmail] = useState(user.email || "");
   const [code, setCode] = useState("");
   const [demoCode, setDemoCode] = useState("");
   const [run, notes] = useRun();
   return (
     <div className={compact ? "" : "card"}>
-      {!compact && <h2>Sign Up With Your NYU Email</h2>}
-      {!compact && <p className="hint">CrewCall is only for NYU students. Demo: the code is shown here instead of emailed.</p>}
+      {!compact && <h2>{login ? "Log In With Your NYU Email" : "Sign Up With Your NYU Email"}</h2>}
+      {!compact && <p className="hint">{login ? "Welcome back. " : "CrewCall is only for NYU students. "}Demo: the code is shown here instead of emailed.</p>}
       <div className="row">
         <input autoFocus={compact} placeholder="netid@nyu.edu" value={email} onChange={(e) => setEmail(e.target.value)} />
         <button className="primary" onClick={() => run(async () => {
@@ -591,6 +592,8 @@ function EmailStep({ user, onUser, compact }) {
         </div>
       )}
       {notes}
+      {!compact && setLogin && <p className="stat switch-auth">{login ? "New to CrewCall? " : "Already a member? "}
+        <button type="button" className="link" onClick={() => setLogin(!login)}>{login ? "Sign up" : "Log in"}</button></p>}
     </div>
   );
 }
