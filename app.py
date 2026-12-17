@@ -469,7 +469,7 @@ TOKEN_LABELS = {
     "pos_gaffer": "Gaffer", "pos_key_grip": "Key Grip", "pos_grip": "Grip", "pos_art_assistant": "Art Assistant",
     "pos_art_director": "Art Director", "pos_production_designer": "Production Designer",
     "pos_hair_makeup_wardrobe": "Hair / Makeup / Wardrobe", "pos_hair_makeup": "Hair and Makeup",
-    "pos_costume_wardrobe": "Costume Designer / Wardrobe", "pos_sound": "Sound", "pos_music_composer": "Music Composer",
+    "pos_costume_wardrobe": "Costume Designer", "pos_sound": "Sound", "pos_music_composer": "Music Composer",
     "pos_editor": "Editor", "pos_vfx_colorist": "VFX / Colorist", "pos_producer": "Producer",
     "pos_upm_line_producer": "UPM / Line Producer", "pos_driver": "Driver",
     "pos_casting_director": "Casting Director", "pos_animation": "Animation",

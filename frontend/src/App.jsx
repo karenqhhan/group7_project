@@ -430,7 +430,7 @@ const GRAD_YEARS = [2026, 2027, 2028, 2029, 2030];
 const POSITIONS = ["Production Assistant", "2nd Camera Assistant", "1st Camera Assistant", "2nd Assistant Director",
   "Assistant Director", "Script Supervisor", "Art Assistant", "Grip", "Key Grip", "Gaffer", "Editor",
   "Director of Photography", "Producer", "UPM / Line Producer", "Production Designer",
-  "Art Director", "VFX / Colorist", "Sound Mixer", "Boom Operator", "Hair and Makeup", "Costume Designer / Wardrobe",
+  "Art Director", "VFX / Colorist", "Sound Mixer", "Boom Operator", "Hair and Makeup", "Costume Designer",
   "Photo / BTS", "Music Composer", "Driver", "Open to anything"];
 const BANNERS = Array.from({ length: 16 }, (_, i) => `${i + 1}.jpg`);
 const bannerUrl = (b) => (BANNERS.includes(b) ? `/banners/${b}` : null);
@@ -512,7 +512,7 @@ const DEPARTMENTS = [
   ["Directing", ["Assistant Director", "2nd Assistant Director", "Script Supervisor"]],
   ["Camera", ["Director of Photography", "1st Camera Assistant", "2nd Camera Assistant", "Photo / BTS"]],
   ["Grip & Electric", ["Gaffer", "Key Grip", "Grip", "Driver"]],
-  ["Art & Looks", ["Production Designer", "Art Director", "Art Assistant", "Hair and Makeup", "Costume Designer / Wardrobe"]],
+  ["Art & Looks", ["Production Designer", "Art Director", "Art Assistant", "Hair and Makeup", "Costume Designer"]],
   ["Sound & Music", ["Sound Mixer", "Boom Operator", "Music Composer"]],
   ["Post-Production", ["Editor", "VFX / Colorist"]],
 ];
@@ -628,7 +628,7 @@ function ProfileStep({ user, onUser, only, exp, onCancel }) {
   const set = (k, v) => setP({ ...p, [k]: v });
   const [cropSrc, setCropSrc] = useState(null);
   const [photoErr, setPhotoErr] = useState("");
-  const picked = p.roles_wanted ? p.roles_wanted.split(", ").filter(Boolean) : [];
+  const picked = p.roles_wanted ? p.roles_wanted.replace("Costume Designer / Wardrobe", "Costume Designer").split(", ").filter(Boolean) : [];
   const toggleRole = (r) => set("roles_wanted", (picked.includes(r) ? picked.filter((x) => x !== r) : [...picked, r]).join(", "));
   async function saveAll(profile, stayOpen) {
     await api("/api/account", { email: user.email, ...a });
@@ -1021,7 +1021,7 @@ function PublicProfile({ email, own, onEdit }) {
   }, [email]);
   if (!who || !prof) return <div className="card"><p className="stat">Loading profile…</p></div>;
 
-  const roles = (prof.roles_wanted || "").split(", ").filter(Boolean);
+  const roles = (prof.roles_wanted || "").replace("Costume Designer / Wardrobe", "Costume Designer").split(", ").filter(Boolean);
   const exps = [...(prof.experiences || [])].sort(byRecent);
   const skills = (prof.skills || "").split(/,\s*/).filter(Boolean).map(titleCase);
   const gear = (prof.gear || "").split(/,\s*/).filter(Boolean);
@@ -1225,7 +1225,7 @@ const CALL_POSITIONS = ["Producer", "Assistant Director", "Director of Photograp
   "2nd Assistant Camera", "Production Designer", "Art Director", "Gaffer", "Key Grip", "Grip", "Script Supervisor",
   "Editor", "Assistant Editor", "Location Sound Mixer", "Boom Operator", "Sound Designer",
   "VFX Technical Director / Compositor / Colorist", "On-Set Still Photographer",
-  "Production Assistant", "Art Assistant", "Hair & Makeup", "Costume Designer / Wardrobe", "Driver"];
+  "Production Assistant", "Art Assistant", "Hair & Makeup", "Costume Designer", "Driver"];
 
 function shootDays(start, end) {
   if (!start || !end) return 1;

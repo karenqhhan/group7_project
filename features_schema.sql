@@ -151,3 +151,7 @@ CREATE TABLE IF NOT EXISTS skill_endorsements (
     PRIMARY KEY (about_email, skill, endorser_email)
 );
 ALTER TABLE crew_profiles ADD COLUMN IF NOT EXISTS social TEXT;
+-- "Costume Designer / Wardrobe" is now just "Costume Designer" (same crew position for matching).
+UPDATE crew_profiles SET roles_wanted = replace(roles_wanted, 'Costume Designer / Wardrobe', 'Costume Designer')
+  WHERE roles_wanted LIKE '%Costume Designer / Wardrobe%';
+UPDATE postings SET role_text = 'Costume Designer' WHERE role_text = 'Costume Designer / Wardrobe';

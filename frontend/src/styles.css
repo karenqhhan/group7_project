@@ -563,3 +563,8 @@ input.switch:checked::after { left: 23px; }
 input.switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (max-width: 640px) { .post-cover { margin: calc(-1 * var(--s3)) -18px 16px; height: 150px; } }
 .fact-note { display: block; margin-top: 4px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+/* Role names stay on one line next to the HEAD tag */
+.dept-role span:first-of-type { white-space: nowrap; }
+.dept-role { font-size: 14px; gap: 7px; }
+.dept-head { font-size: 10px; letter-spacing: .03em; }
+.dept-role input { flex: none; }
