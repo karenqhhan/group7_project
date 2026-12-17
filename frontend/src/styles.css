@@ -305,3 +305,9 @@ button.link.more-link:hover { color: var(--ink); text-decoration: underline; }
 .rec-list li + li { border-top: 1px solid var(--line); }
 .rec-list .avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
 .rec-text { margin: 8px 0 0; white-space: pre-line; line-height: 1.55; }
+
+/* Role picker bottom row: Open to anything + Other text box */
+.picker-bottom { display: flex; align-items: flex-end; gap: var(--s3); margin-top: var(--s3); flex-wrap: wrap; }
+.picker-bottom .chip { height: 46px; }
+.picker-bottom .other-role { flex: 1 1 260px; }
+.other-role .stat { font-weight: 500; }
